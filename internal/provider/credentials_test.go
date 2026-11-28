@@ -319,13 +319,18 @@ func TestACredentialsFileThatCantBeUsedFailsTheConfiguration(t *testing.T) {
 
 // A private key never lands in the state: no resource or data source has
 // an attribute that holds a service account key's credentials file, nor
-// any sensitive attribute but those listed here, each a value the API
-// generates once that isn't a credential to the API.
+// any sensitive attribute but those listed here, each a value that isn't a
+// credential to the API: one it generates once, or one the user gives it.
 func TestNoResourceOrDataSourceReturnsAPrivateKey(t *testing.T) {
 	sensitive := map[string]bool{
 		// An SSH key pair's generated private key: a login to the
 		// instances launched with it, not to the API.
 		"origincloud_compute_key_pair.private_key": true,
+		// A secret version's value, which the user gives the API to keep:
+		// arguments the API never returns, the second write-only, so never in
+		// the state at all.
+		"origincloud_secret_manager_secret_version.payload":    true,
+		"origincloud_secret_manager_secret_version.payload_wo": true,
 	}
 	ctx := context.Background()
 	p := New("test")()

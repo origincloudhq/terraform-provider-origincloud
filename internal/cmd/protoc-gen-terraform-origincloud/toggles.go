@@ -15,8 +15,8 @@ import (
 // Nothing in the API says which methods pair up this way, so each toggle is
 // declared here by the API's names, and checked against the API when
 // generating: a toggle whose resource, methods or state value is missing,
-// or whose methods don't take the resource's name and answer with an
-// operation on it, fails generation.
+// or whose methods don't take the resource's name and answer with the
+// resource or an operation on it, fails generation.
 type toggle struct {
 	// resource is the message, such as origincloud.pvs.v1beta1.Snapshot.
 	resource protoreflect.FullName
@@ -50,6 +50,18 @@ var toggles = []toggle{
 			"until done. The API refuses to unprotect a snapshot while a volume or an image is created from it. " +
 			"Destroying a protected snapshot unprotects it first. Left out, the snapshot's protection is left as it is.",
 	},
+	{
+		resource:  "origincloud.secretmanager.v1beta1.SecretVersion",
+		attribute: "enabled",
+		set:       "EnableSecretVersion",
+		clear:     "DisableSecretVersion",
+		state:     "state",
+		on:        "ENABLED",
+		off:       "DISABLED",
+		doc: "Whether the version's payload can be accessed. Setting it to `false` disables the version and `true` enables it again, " +
+			"in place: a disabled version keeps its payload, which no read returns until it is enabled. A new version is enabled; " +
+			"`false` adds it and disables it at once. Left out, the version keeps its state. A destroyed version can't be enabled.",
+	},
 }
 
 // A toggle resolved against the API.
@@ -80,8 +92,10 @@ func togglesOf(t resourceType) ([]resolvedToggle, error) {
 			if m == nil {
 				return nil, fmt.Errorf("toggle %s: %s has no method %s or %s", d.attribute, t.service.Desc.Name(), d.set, d.clear)
 			}
-			if fieldNamed(m.Input, "name") == nil || operationResult(m) != t.message.Desc.FullName() {
-				return nil, fmt.Errorf("toggle %s: %s doesn't take a name and answer with an operation whose result is the %s", d.attribute, m.Desc.Name(), t.message.Desc.Name())
+			// An operation on the resource, or the resource itself.
+			answers := operationResult(m) == t.message.Desc.FullName() || operationResult(m) == "" && m.Output == t.message
+			if fieldNamed(m.Input, "name") == nil || !answers {
+				return nil, fmt.Errorf("toggle %s: %s doesn't take a name and answer with the %s or an operation whose result is the %[3]s", d.attribute, m.Desc.Name(), t.message.Desc.Name())
 			}
 		}
 		r.state = fieldNamed(t.message, string(d.state))

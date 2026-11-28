@@ -5,7 +5,12 @@ package secretmanagerv1beta1
 
 import (
 	context "context"
-	schema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	schema1 "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	boolplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	int64planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	stringplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	validator "github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	framework "github.com/origincloudhq/terraform-provider-origincloud/internal/framework"
@@ -15,11 +20,19 @@ import (
 
 // secretVersionModel is origincloud_secret_manager_secret_version's state.
 type secretVersionModel struct {
-	ID          types.String `tfsdk:"id"`
-	Name        types.String `tfsdk:"name"`
-	State       types.String `tfsdk:"state"`
-	CreateTime  types.String `tfsdk:"create_time"`
-	DestroyTime types.String `tfsdk:"destroy_time"`
+	ID               types.String `tfsdk:"id"`
+	Project          types.String `tfsdk:"project"`
+	Region           types.String `tfsdk:"region"`
+	Secret           types.String `tfsdk:"secret"`
+	Name             types.String `tfsdk:"name"`
+	State            types.String `tfsdk:"state"`
+	CreateTime       types.String `tfsdk:"create_time"`
+	DestroyTime      types.String `tfsdk:"destroy_time"`
+	Enabled          types.Bool   `tfsdk:"enabled"`
+	Version          types.Int64  `tfsdk:"version"`
+	Payload          types.String `tfsdk:"payload"`
+	PayloadWo        types.String `tfsdk:"payload_wo"`
+	PayloadWoVersion types.Int64  `tfsdk:"payload_wo_version"`
 }
 
 func secretVersionSchema() schema.Schema {
@@ -29,10 +42,28 @@ func secretVersionSchema() schema.Schema {
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The secret version's full resource name, `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}/versions/{version}`: what an argument that refers to the secret version takes. `name` is the relative name, without the host.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"project": schema.StringAttribute{
+				MarkdownDescription: "The project the secret version is in. Changing it replaces the secret version.",
+				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"region": schema.StringAttribute{
+				MarkdownDescription: "The region the secret version is in. Changing it replaces the secret version.",
+				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"secret": schema.StringAttribute{
+				MarkdownDescription: "The secret the secret version is in. Its `id`, the full resource name `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`. `project` and `region` must be the ones it is in. Changing it replaces the secret version.",
+				Required:            true,
+				Validators:          []validator.String{framework.ParentReference("secretmanager", "projects/{project}/regions/{region}/secrets/{secret}", "secret")},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
 				MarkdownDescription: "The version's resource name, `projects/{project}/regions/{region}/secrets/{secret}/versions/{version}`, numbered from 1 in the order the versions were added. A request may name `versions/latest` instead of a number; a response always names the number.",
-				Required:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"state": schema.StringAttribute{
 				MarkdownDescription: "Whether the version's payload can be accessed. One of `ENABLED`, `DISABLED`, `DELETED`.",
@@ -46,11 +77,160 @@ func secretVersionSchema() schema.Schema {
 				MarkdownDescription: "When the version's payload was destroyed; unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 				Computed:            true,
 			},
+			"enabled": schema.BoolAttribute{
+				MarkdownDescription: "Whether the version's payload can be accessed. Setting it to `false` disables the version and `true` enables it again, in place: a disabled version keeps its payload, which no read returns until it is enabled. A new version is enabled; `false` adds it and disables it at once. Left out, the version keeps its state. A destroyed version can't be enabled.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
+			"version": schema.Int64Attribute{
+				MarkdownDescription: "The version's number, the last segment of its `name`, numbered from 1 in the order the versions were added.",
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+			},
+			"payload": schema.StringAttribute{
+				MarkdownDescription: "The version's value, at most 64 KiB, as text: its UTF-8 bytes. **It is stored in the state**, in plain text, where anyone who can read the state can read it, so prefer `payload_wo`. Exactly one of `payload` and `payload_wo` is set. The API never returns it: an imported version has none, which the first plan shows as a change. Changing it replaces the secret version.",
+				Optional:            true,
+				Sensitive:           true,
+				Validators:          []validator.String{framework.ExactlyOne("payload", "payload_wo")},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"payload_wo": schema.StringAttribute{
+				MarkdownDescription: "The version's value, at most 64 KiB, as text: its UTF-8 bytes, as a write-only argument: it is sent to the API and is never in the plan or the state, so Terraform can't tell whether it changed: change `payload_wo_version` to add a new version with the value. Needs Terraform 1.11 or later (OpenTofu 1.11 or later). Exactly one of `payload` and `payload_wo` is set.",
+				Optional:            true,
+				Sensitive:           true,
+				WriteOnly:           true,
+			},
+			"payload_wo_version": schema.Int64Attribute{
+				MarkdownDescription: "Any number that, when changed, adds a new version with the current `payload_wo`: the replacement of this resource. A version is immutable, so the old one is destroyed and the new one added, which makes it the secret's newest. Changing it replaces the secret version.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.RequiresReplace()},
+			},
 		},
 	}
 }
 
+func secretVersionToProto(m *secretVersionModel) *v1beta1.SecretVersion {
+	return &v1beta1.SecretVersion{
+		Name: m.Name.ValueString(),
+	}
+}
+
 func secretVersionFromProto(p *v1beta1.SecretVersion, m *secretVersionModel) error {
+	values, err := framework.NameValues("projects/{project}/regions/{region}/secrets/{secret}/versions/{version}", p.GetName())
+	if err != nil {
+		return err
+	}
+	id, err := framework.FullName("secretmanager", p.GetName())
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	m.Project = types.StringValue(values[0])
+	m.Region = types.StringValue(values[1])
+	m.Secret = framework.ParentOf("secretmanager", p.GetName())
+	m.Name = types.StringValue(p.GetName())
+	m.State = types.StringValue(p.GetState().String())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.DestroyTime = framework.Timestamp(p.GetDestroyTime(), types.StringNull())
+	m.Enabled = types.BoolValue(p.GetState() == v1beta1.SecretVersion_ENABLED)
+	number, err := framework.NameNumber(values[3])
+	if err != nil {
+		return err
+	}
+	m.Version = types.Int64Value(number)
+	return nil
+}
+
+func secretVersionResource() framework.ResourceSpec[secretVersionModel, *v1beta1.SecretVersion] {
+	return framework.ResourceSpec[secretVersionModel, *v1beta1.SecretVersion]{
+		TypeName:  "_secret_manager_secret_version",
+		Pattern:   "projects/{project}/regions/{region}/secrets/{secret}/versions/{version}",
+		Service:   "secretmanager",
+		Parent:    "secret",
+		Schema:    secretVersionSchema(),
+		Name:      func(m *secretVersionModel) string { return m.Name.ValueString() },
+		ToProto:   secretVersionToProto,
+		FromProto: secretVersionFromProto,
+		UpdateMask: func(plan, state *secretVersionModel) []string {
+			var mask []string
+			return mask
+		},
+		Gone: func(p *v1beta1.SecretVersion) bool { return p.GetState() == v1beta1.SecretVersion_DELETED },
+		CreateSync: func(ctx context.Context, client *core.Client, plan *secretVersionModel) (*v1beta1.SecretVersion, error) {
+			payload := plan.Payload
+			if payload.IsNull() {
+				payload = plan.PayloadWo
+			}
+			return v1beta1.NewSecretManagerClient(client).AddSecretVersion(ctx, &v1beta1.AddSecretVersionRequest{
+				Parent:  framework.ParentPath(plan.Secret),
+				Payload: &v1beta1.SecretPayload{Data: []byte(payload.ValueString())},
+			})
+		},
+		WriteOnly: []framework.WriteOnly[secretVersionModel]{
+			{Attribute: "payload_wo", Value: func(m *secretVersionModel) *types.String { return &m.PayloadWo }},
+		},
+		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.SecretVersion, error) {
+			return v1beta1.NewSecretManagerClient(client).GetSecretVersion(ctx, &v1beta1.GetSecretVersionRequest{Name: name})
+		},
+		Delete: func(ctx context.Context, client *core.Client, name string) error {
+			_, err := v1beta1.NewSecretManagerClient(client).DestroySecretVersion(ctx, &v1beta1.DestroySecretVersionRequest{Name: name})
+			return err
+		},
+		Toggles: []framework.Toggle[secretVersionModel, *v1beta1.SecretVersion]{
+			{
+				Planned: func(m *secretVersionModel) types.Bool { return m.Enabled },
+				IsSet:   func(p *v1beta1.SecretVersion) bool { return p.GetState() == v1beta1.SecretVersion_ENABLED },
+				IsClear: func(p *v1beta1.SecretVersion) bool { return p.GetState() == v1beta1.SecretVersion_DISABLED },
+				SetSync: func(ctx context.Context, client *core.Client, name string) (*v1beta1.SecretVersion, error) {
+					return v1beta1.NewSecretManagerClient(client).EnableSecretVersion(ctx, &v1beta1.EnableSecretVersionRequest{Name: name})
+				},
+				ClearSync: func(ctx context.Context, client *core.Client, name string) (*v1beta1.SecretVersion, error) {
+					return v1beta1.NewSecretManagerClient(client).DisableSecretVersion(ctx, &v1beta1.DisableSecretVersionRequest{Name: name})
+				},
+			},
+		},
+	}
+}
+
+// secretVersionByNameModel is origincloud_secret_manager_secret_version's state.
+type secretVersionByNameModel struct {
+	ID          types.String `tfsdk:"id"`
+	Name        types.String `tfsdk:"name"`
+	State       types.String `tfsdk:"state"`
+	CreateTime  types.String `tfsdk:"create_time"`
+	DestroyTime types.String `tfsdk:"destroy_time"`
+}
+
+func secretVersionByNameSchema() schema1.Schema {
+	return schema1.Schema{
+		MarkdownDescription: "A version of a secret: one payload, which never changes.",
+		Attributes: map[string]schema1.Attribute{
+			"id": schema1.StringAttribute{
+				MarkdownDescription: "The secret version's full resource name, `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}/versions/{version}`: what an argument that refers to the secret version takes. `name` is the relative name, without the host.",
+				Computed:            true,
+			},
+			"name": schema1.StringAttribute{
+				MarkdownDescription: "The version's resource name, `projects/{project}/regions/{region}/secrets/{secret}/versions/{version}`, numbered from 1 in the order the versions were added. A request may name `versions/latest` instead of a number; a response always names the number.",
+				Required:            true,
+			},
+			"state": schema1.StringAttribute{
+				MarkdownDescription: "Whether the version's payload can be accessed. One of `ENABLED`, `DISABLED`, `DELETED`.",
+				Computed:            true,
+			},
+			"create_time": schema1.StringAttribute{
+				MarkdownDescription: "When the version was added. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"destroy_time": schema1.StringAttribute{
+				MarkdownDescription: "When the version's payload was destroyed; unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+		},
+	}
+}
+
+func secretVersionByNameFromProto(p *v1beta1.SecretVersion, m *secretVersionByNameModel) error {
 	id, err := framework.FullName("secretmanager", p.GetName())
 	if err != nil {
 		return err
@@ -63,65 +243,87 @@ func secretVersionFromProto(p *v1beta1.SecretVersion, m *secretVersionModel) err
 	return nil
 }
 
-func secretVersionDataSource() framework.DataSourceSpec[secretVersionModel, *v1beta1.SecretVersion] {
-	return framework.DataSourceSpec[secretVersionModel, *v1beta1.SecretVersion]{
+func secretVersionByNameDataSource() framework.DataSourceSpec[secretVersionByNameModel, *v1beta1.SecretVersion] {
+	return framework.DataSourceSpec[secretVersionByNameModel, *v1beta1.SecretVersion]{
 		TypeName:  "_secret_manager_secret_version",
-		Schema:    secretVersionSchema(),
-		Name:      func(m *secretVersionModel) string { return m.Name.ValueString() },
-		FromProto: secretVersionFromProto,
+		Schema:    secretVersionByNameSchema(),
+		Name:      func(m *secretVersionByNameModel) string { return m.Name.ValueString() },
+		FromProto: secretVersionByNameFromProto,
 		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.SecretVersion, error) {
 			return v1beta1.NewSecretManagerClient(client).GetSecretVersion(ctx, &v1beta1.GetSecretVersionRequest{Name: name})
 		},
 	}
 }
 
-// secretVersionListModel is origincloud_secret_manager_secret_versions's state.
-type secretVersionListModel struct {
-	Project        types.String         `tfsdk:"project"`
-	Region         types.String         `tfsdk:"region"`
-	Secret         types.String         `tfsdk:"secret"`
-	SecretVersions []secretVersionModel `tfsdk:"secret_versions"`
+// secretVersionItemModel is an item of origincloud_secret_manager_secret_versions.
+type secretVersionItemModel struct {
+	ID          types.String `tfsdk:"id"`
+	Name        types.String `tfsdk:"name"`
+	State       types.String `tfsdk:"state"`
+	CreateTime  types.String `tfsdk:"create_time"`
+	DestroyTime types.String `tfsdk:"destroy_time"`
 }
 
-func secretVersionListSchema() schema.Schema {
-	return schema.Schema{
+func secretVersionItemFromProto(p *v1beta1.SecretVersion, m *secretVersionItemModel) error {
+	id, err := framework.FullName("secretmanager", p.GetName())
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	m.Name = types.StringValue(p.GetName())
+	m.State = types.StringValue(p.GetState().String())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.DestroyTime = framework.Timestamp(p.GetDestroyTime(), types.StringNull())
+	return nil
+}
+
+// secretVersionListModel is origincloud_secret_manager_secret_versions's state.
+type secretVersionListModel struct {
+	Project        types.String             `tfsdk:"project"`
+	Region         types.String             `tfsdk:"region"`
+	Secret         types.String             `tfsdk:"secret"`
+	SecretVersions []secretVersionItemModel `tfsdk:"secret_versions"`
+}
+
+func secretVersionListSchema() schema1.Schema {
+	return schema1.Schema{
 		MarkdownDescription: "Lists a secret's versions, newest first, without their payloads. Destroyed ones are listed only when `show_deleted` is set. Needs `secretmanager.secret_version.list` on the secret.",
-		Attributes: map[string]schema.Attribute{
-			"project": schema.StringAttribute{
+		Attributes: map[string]schema1.Attribute{
+			"project": schema1.StringAttribute{
 				MarkdownDescription: "The project whose secret versions to list.",
 				Required:            true,
 			},
-			"region": schema.StringAttribute{
+			"region": schema1.StringAttribute{
 				MarkdownDescription: "The region whose secret versions to list.",
 				Required:            true,
 			},
-			"secret": schema.StringAttribute{
+			"secret": schema1.StringAttribute{
 				MarkdownDescription: "The secret whose secret versions to list. Its `id`, the full resource name `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`. `project` and `region` must be the ones it is in.",
 				Required:            true,
 				Validators:          []validator.String{framework.ParentReference("secretmanager", "projects/{project}/regions/{region}/secrets/{secret}", "secret")},
 			},
-			"secret_versions": schema.ListNestedAttribute{
+			"secret_versions": schema1.ListNestedAttribute{
 				MarkdownDescription: "The secret versions listed, from every page.",
 				Computed:            true,
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						"id": schema.StringAttribute{
+				NestedObject: schema1.NestedAttributeObject{
+					Attributes: map[string]schema1.Attribute{
+						"id": schema1.StringAttribute{
 							MarkdownDescription: "The secret version's full resource name, `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}/versions/{version}`: what an argument that refers to the secret version takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
-						"name": schema.StringAttribute{
+						"name": schema1.StringAttribute{
 							MarkdownDescription: "The version's resource name, `projects/{project}/regions/{region}/secrets/{secret}/versions/{version}`, numbered from 1 in the order the versions were added. A request may name `versions/latest` instead of a number; a response always names the number.",
 							Computed:            true,
 						},
-						"state": schema.StringAttribute{
+						"state": schema1.StringAttribute{
 							MarkdownDescription: "Whether the version's payload can be accessed. One of `ENABLED`, `DISABLED`, `DELETED`.",
 							Computed:            true,
 						},
-						"create_time": schema.StringAttribute{
+						"create_time": schema1.StringAttribute{
 							MarkdownDescription: "When the version was added. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 							Computed:            true,
 						},
-						"destroy_time": schema.StringAttribute{
+						"destroy_time": schema1.StringAttribute{
 							MarkdownDescription: "When the version's payload was destroyed; unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 							Computed:            true,
 						},
@@ -137,7 +339,7 @@ func secretVersionListDataSource() framework.ListDataSourceSpec[secretVersionLis
 		TypeName: "_secret_manager_secret_versions",
 		Schema:   secretVersionListSchema(),
 		List: func(ctx context.Context, client *core.Client, m *secretVersionListModel) error {
-			m.SecretVersions = []secretVersionModel{}
+			m.SecretVersions = []secretVersionItemModel{}
 			for p, err := range v1beta1.NewSecretManagerClient(client).AllSecretVersions(ctx, &v1beta1.ListSecretVersionsRequest{Parent: framework.ParentPath(m.Secret)}) {
 				if err != nil {
 					return err
@@ -145,8 +347,8 @@ func secretVersionListDataSource() framework.ListDataSourceSpec[secretVersionLis
 				if p.GetState() == v1beta1.SecretVersion_DELETED {
 					continue
 				}
-				var item secretVersionModel
-				if err := secretVersionFromProto(p, &item); err != nil {
+				var item secretVersionItemModel
+				if err := secretVersionItemFromProto(p, &item); err != nil {
 					return err
 				}
 				m.SecretVersions = append(m.SecretVersions, item)

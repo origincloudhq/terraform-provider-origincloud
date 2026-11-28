@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 
 	"cloud.google.com/go/longrunning/autogen/longrunningpb"
@@ -107,4 +108,14 @@ func (v int32Validator) ValidateInt64(ctx context.Context, req validator.Int64Re
 	if n := req.ConfigValue.ValueInt64(); n < math.MinInt32 || n > math.MaxInt32 {
 		resp.Diagnostics.AddAttributeError(req.Path, "Value out of range", fmt.Sprintf("%s, got %d", v.Description(ctx), n))
 	}
+}
+
+// NameNumber returns the number a resource name's last segment holds, such as
+// 3 for a secret's `.../versions/3`.
+func NameNumber(segment string) (int64, error) {
+	n, err := strconv.ParseInt(segment, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("%q isn't a number", segment)
+	}
+	return n, nil
 }
