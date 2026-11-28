@@ -331,6 +331,9 @@ func TestNoResourceOrDataSourceReturnsAPrivateKey(t *testing.T) {
 		// the state at all.
 		"origincloud_secret_manager_secret_version.payload":    true,
 		"origincloud_secret_manager_secret_version.payload_wo": true,
+		// What the data source reads of one: its value, through
+		// AccessSecretVersion, in the state of the configuration that reads it.
+		"data.origincloud_secret_manager_secret_version.payload": true,
 	}
 	ctx := context.Background()
 	p := New("test")()

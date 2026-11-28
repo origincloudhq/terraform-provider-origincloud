@@ -13,10 +13,26 @@ A version of a secret: one payload, which never changes.
 ## Example Usage
 
 ```terraform
-# One version of a secret, by its resource name; `latest` names the newest
-# enabled one. Its state and times, never its payload.
+# The newest enabled version of a secret, with its payload: `latest` in place
+# of a number, or the secret's own name, which means the same. The payload is
+# sensitive, and stored in the state of this configuration.
 data "origincloud_secret_manager_secret_version" "latest" {
   name = "projects/my-project-123/regions/eu-central1/secrets/billing-db-password/versions/latest"
+}
+
+# One version, by its number.
+data "origincloud_secret_manager_secret_version" "first" {
+  name = "projects/my-project-123/regions/eu-central1/secrets/billing-db-password/versions/1"
+}
+
+output "db_password_version" {
+  value = data.origincloud_secret_manager_secret_version.latest.name
+}
+
+# Hand the value on without printing it.
+output "db_password" {
+  value     = data.origincloud_secret_manager_secret_version.latest.payload
+  sensitive = true
 }
 ```
 
@@ -32,4 +48,5 @@ data "origincloud_secret_manager_secret_version" "latest" {
 - `create_time` (String) When the version was added. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `destroy_time` (String) When the version's payload was destroyed; unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `id` (String) The secret version's full resource name, `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}/versions/{version}`: what an argument that refers to the secret version takes. `name` is the relative name, without the host.
+- `payload` (String, Sensitive) The version's value, as text (its bytes read as UTF-8). **Sensitive, and stored in the state** of a configuration that reads it, where anyone who can read the state can read it. Reading it needs `secretmanager.secret_version.access` on the secret. A version that isn't `ENABLED` has no payload to read: reading it fails with the API's `CONFLICT`.
 - `state` (String) Whether the version's payload can be accessed. One of `ENABLED`, `DISABLED`, `DELETED`.

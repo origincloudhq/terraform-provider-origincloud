@@ -309,6 +309,21 @@ to the plugin or `internal/framework`.
   create is given) and the state is written without it. An imported resource
   has none of the three, so the first plan after an import shows them as a
   change, which replaces the resource.
+- A method that reads a resource's secret value, which the plain Get never
+  answers with, such as a secret version's payload (`AccessSecretVersion`), is
+  an **access**, declared in `accesses.go` with the bytes field of its answer
+  (`payload.data`) and the attribute (`payload`), which generation checks
+  against the API: the service must have the method, taking a `name` and
+  answering with the resource's value, not an operation, and the resource a
+  Get. Only the data source that reads the resource by its name has it: the
+  Get, then the access with the name the Get answered with, so that `latest`
+  is one version for both. The attribute is computed and sensitive, text (the
+  bytes as UTF-8), and, as the state keeps it, documented so. A name of the
+  resource's parent alone, such as the secret's, reads its `latest`. No
+  resource or list has it. A test over the provider's schema
+  (`TestNoResourceOrDataSourceReturnsAPrivateKey`) fails on a sensitive
+  attribute that isn't listed in it, so the value is added there with the data
+  source's name.
 - A resource that keeps a history of one field, such as a launch template's
   recipe (AIP-162), is a **revision**: the field is `REQUIRED` and
   `IMMUTABLE`, which would replace the resource when it changes, so each is
