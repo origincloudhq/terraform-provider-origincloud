@@ -102,6 +102,11 @@ type attribute struct {
 	// of an attribute that isn't a field but a part of the name: a parent's
 	// variable, or the id the client chooses.
 	nameValue int
+	// number is a computed number that is the last segment of the resource's
+	// name; input is an argument of the resource's add that isn't a field of
+	// it (additions.go), which the answer doesn't hold: the state keeps the
+	// plan's. writeOnly is one that never reaches the plan or the state.
+	number, input, writeOnly bool
 }
 
 // A parentReference is the resource a child resource is a child of.
@@ -250,6 +255,14 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 			name: r.attribute, goName: camel(r.attribute), kind: "Bool", doc: r.doc,
 			optional: true, computed: true, keep: true, toggle: r,
 		})
+	}
+	if t.addition != nil {
+		for _, a := range additionAttributes(t) {
+			if slices.ContainsFunc(attrs, func(b attribute) bool { return b.name == a.name }) {
+				return nil, fmt.Errorf("addition: the attribute %s is already a field's", a.name)
+			}
+			attrs = append(attrs, a)
+		}
 	}
 	options, err := deleteOptionsOf(t)
 	if err != nil {
@@ -579,6 +592,9 @@ func generateAttributes(g *protogen.GeneratedFile, schemaPackage protogen.GoImpo
 		if a.sensitive {
 			g.P("Sensitive: true,")
 		}
+		if a.writeOnly {
+			g.P("WriteOnly: true,")
+		}
 		if a.collection() && a.message == nil {
 			g.P("ElementType: ", c.types(a.elem+"Type"), ",")
 		}
@@ -747,7 +763,7 @@ func generateConversions(g *protogen.GeneratedFile, t resourceType, name, model,
 		// The name's values set the attributes that are parts of it; a
 		// name of no such part is checked all the same.
 		used := slices.ContainsFunc(attrs, func(a attribute) bool {
-			return a.field == nil && a.name != "id" && a.toggle == nil && a.deleteOption == nil
+			return a.field == nil && a.name != "id" && a.toggle == nil && a.deleteOption == nil && !a.input
 		})
 		if used {
 			g.P("values, err := ", c.framework("NameValues"), "(", fmt.Sprintf("%q", t.pattern), ", p.GetName())")
@@ -763,8 +779,16 @@ func generateConversions(g *protogen.GeneratedFile, t resourceType, name, model,
 			g.P("m.", a.goName, " = ", c.types("BoolValue"), "(p.Get", a.toggle.state.GoName, "() == ", g.QualifiedGoIdent(a.toggle.on.GoIdent), ")")
 			continue
 		}
-		if a.deleteOption != nil {
+		if a.deleteOption != nil || a.input {
 			continue // not in the answer: the state keeps the plan's
+		}
+		if a.number {
+			g.P("number, err := ", c.framework("NameNumber"), "(values[", a.nameValue, "])")
+			g.P("if err != nil {")
+			g.P("return err")
+			g.P("}")
+			g.P("m.", a.goName, " = ", c.types("Int64Value"), "(number)")
+			continue
 		}
 		if a.field == nil {
 			if a.name == "id" {

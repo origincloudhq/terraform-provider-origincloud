@@ -30,18 +30,31 @@ var secretIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 // secret at once and frees its id, and refuses pendingDays beside it.
 // RestoreSecret brings a deleted secret back. UpdateSecret changes its tags
 // alone, and refuses a deleted secret.
+//
+// A secret's versions (fake_secretmanager_versions_test.go) are added with
+// :addVersion, numbered from 1, and disabled, enabled and destroyed with
+// :disable, :enable and :destroy, which answer with the version, as the
+// API's do.
 type fakeSecretManager struct {
 	*httptest.Server
 
 	mu      sync.Mutex
 	secrets map[string]*secretmanagerv1beta1.Secret
+	// versions are the secrets' versions by name, and payloads what each
+	// holds until it is destroyed.
+	versions map[string]*secretmanagerv1beta1.SecretVersion
+	payloads map[string][]byte
 	// calls are the mutations received, such as
 	// "DELETE projects/p-1/regions/eu-central1/secrets/db?force=true".
 	calls []string
 }
 
 func newFakeSecretManager(t *testing.T) *fakeSecretManager {
-	f := &fakeSecretManager{secrets: map[string]*secretmanagerv1beta1.Secret{}}
+	f := &fakeSecretManager{
+		secrets:  map[string]*secretmanagerv1beta1.Secret{},
+		versions: map[string]*secretmanagerv1beta1.SecretVersion{},
+		payloads: map[string][]byte{},
+	}
 	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.Close)
 	return f
@@ -116,6 +129,12 @@ func (f *fakeSecretManager) serve(w http.ResponseWriter, r *http.Request) {
 		f.create(w, strings.Join(s[:4], "/"), r.URL.Query().Get("secretId"), body)
 	case len(s) == 6 && strings.HasSuffix(s[5], ":restore") && r.Method == http.MethodPost:
 		f.restore(w, strings.TrimSuffix(path, ":restore"))
+	case len(s) == 6 && strings.HasSuffix(s[5], ":addVersion") && r.Method == http.MethodPost:
+		f.addVersion(w, strings.TrimSuffix(path, ":addVersion"), body)
+	case len(s) == 7 && s[6] == "versions" && r.Method == http.MethodGet:
+		f.listVersions(w, r, strings.Join(s[:6], "/"))
+	case len(s) == 8 && s[6] == "versions":
+		f.version(w, r, path)
 	case len(s) == 6:
 		f.secret(w, r, path, body)
 	default:
@@ -189,6 +208,12 @@ func (f *fakeSecretManager) delete(w http.ResponseWriter, r *http.Request, name 
 	}
 	if force {
 		delete(f.secrets, name)
+		for version := range f.versions {
+			if strings.HasPrefix(version, name+"/") {
+				delete(f.versions, version)
+				delete(f.payloads, version)
+			}
+		}
 		secret.State = secretmanagerv1beta1.Secret_DELETED
 		writeMessage(w, secret)
 		return

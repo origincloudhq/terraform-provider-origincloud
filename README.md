@@ -120,6 +120,7 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_kms_grants` | A key's grants that haven't expired |
 | Data source | `origincloud_kms_public_key` | A signing key version's public key |
 | Resource | `origincloud_secret_manager_secret` | A regional secret: its id, KMS key and tags, deleted with a recovery window unless `force_delete` is set |
+| Resource | `origincloud_secret_manager_secret_version` | A version of a secret, added with a write-only payload (`payload_wo`, Terraform 1.11 or later) or a payload kept in the state, disabled and enabled in place, destroyed with the resource |
 | Data source | `origincloud_secret_manager_secrets` | A project's secrets in a region, without any payload |
 | Data source | `origincloud_secret_manager_secret_version` | One version of a secret: its state and times, without the payload |
 | Data source | `origincloud_secret_manager_secret_versions` | A secret's versions, without any payload |

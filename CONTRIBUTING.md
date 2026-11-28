@@ -222,10 +222,11 @@ to the plugin or `internal/framework`.
   mutable members updates it, naming both in the mask.
 - A boolean that a pair of custom methods sets and clears, rather than an
   update, is a **toggle**, such as a snapshot's `protected`
-  (`ProtectSnapshot`, `UnprotectSnapshot`). Nothing in the API marks such a
-  pair, so each is declared in the plugin's `toggles.go`, which generation
-  checks against the API. The methods answer with operations, which are
-  waited on.
+  (`ProtectSnapshot`, `UnprotectSnapshot`), or a secret version's `enabled`
+  (`EnableSecretVersion`, `DisableSecretVersion`). Nothing in the API marks
+  such a pair, so each is declared in the plugin's `toggles.go`, which
+  generation checks against the API. The methods answer with operations,
+  which are waited on, or with the resource itself.
 - An output-only string the API answers with only in the create's response,
   such as a generated private key, is a **secret**: sensitive, and kept from
   the create on, though the API never answers with it again. Nothing in the
@@ -281,6 +282,33 @@ to the plugin or `internal/framework`.
   secret with that id is refused by the API with `CONFLICT`, which the
   provider passes on: it doesn't call `RestoreSecret`, which would bring the
   old versions back with the secret.
+- A resource type that custom methods (AIP-136) add to its parent and
+  destroy, instead of a standard create and delete, such as a secret's
+  version (`AddSecretVersion`, `DestroySecretVersion`), is an **addition**,
+  declared in `additions.go` with the two methods, which generation checks
+  against the API: they must answer with the resource or an operation on it,
+  the add must take the `parent`, the destroy the `name`, and the service
+  must have no standard create, update or delete for it. The add is the
+  resource's create and the destroy its delete, and the API chooses the name,
+  so there is no argument for the id, and a change that replaces the
+  resource adds one with another name. The last segment of the name, when the
+  declaration says it is a number, is a computed attribute (the version's
+  `version`). The type also gets a data source of the same name, which reads
+  one by its name, in any form the API takes, such as `.../versions/latest`.
+- An argument of an addition that is a field of the add's request, not of the
+  resource, which the API never returns, is an **input**, declared with the
+  addition. A field of bytes, or of a message holding one (`payload.data`),
+  is a string, sent as its UTF-8 bytes. Each input is three arguments: one
+  kept in the state, sensitive, which replaces the resource when it changes
+  (`payload`); a **write-only** one beside it (`payload_wo`), and a version
+  that replaces the resource when it changes (`payload_wo_version`), as
+  Terraform can't compare a write-only value. Exactly one of the first two is
+  set. A write-only argument (Terraform 1.11 and later) is in the
+  configuration alone, never in the plan or the state: the create reads it
+  from the configuration (`framework.WriteOnly` copies it into the model the
+  create is given) and the state is written without it. An imported resource
+  has none of the three, so the first plan after an import shows them as a
+  change, which replaces the resource.
 - A resource that keeps a history of one field, such as a launch template's
   recipe (AIP-162), is a **revision**: the field is `REQUIRED` and
   `IMMUTABLE`, which would replace the resource when it changes, so each is

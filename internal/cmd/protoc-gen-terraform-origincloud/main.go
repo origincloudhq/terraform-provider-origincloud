@@ -90,6 +90,9 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkTogglesFound(); err != nil {
 		return err
 	}
+	if err := checkAdditionsFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkDeleteOptionsFound(gen.Files); err != nil {
 		return err
 	}
@@ -148,6 +151,9 @@ type resourceType struct {
 	// of a field, or is launched from a recipe (revisions.go, launches.go).
 	revision *resolvedRevision
 	launch   *resolvedLaunch
+	// addition is set for a resource type that custom methods add and
+	// destroy (additions.go): they are its create and delete.
+	addition *resolvedAddition
 }
 
 // A package of the provider, one per API package: its resources and data
@@ -277,6 +283,9 @@ func generateFile(gen *protogen.Plugin, f *protogen.File, packages *[]*servicePa
 		}
 		shortcode, _, _ := strings.Cut(host, ".")
 		for _, t := range resourceTypes(f, s, shortcode) {
+			if err := applyAddition(&t); err != nil {
+				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
+			}
 			if err := applyOutside(&t); err != nil {
 				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
 			}
@@ -309,6 +318,12 @@ func generateFile(gen *protogen.Plugin, f *protogen.File, packages *[]*servicePa
 				// Another pattern's, such as a public image, can only be
 				// read: by name, through a data source.
 				if err == nil && len(t.patterns) > 1 {
+					err = generateDataSource(g, t, name+"ByName")
+					p.dataSources = append(p.dataSources, constructor{"NewDataSource", name + "ByNameDataSource"})
+				}
+				// One added is read by its name, in any form the API takes, such
+				// as a version's `latest`.
+				if err == nil && t.addition != nil {
 					err = generateDataSource(g, t, name+"ByName")
 					p.dataSources = append(p.dataSources, constructor{"NewDataSource", name + "ByNameDataSource"})
 				}
@@ -573,6 +588,10 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 	// Create
 	if t.create == nil {
 		if err := generateSingletonCreate(g, t, model, message, client, attrs); err != nil {
+			return err
+		}
+	} else if t.addition != nil {
+		if err := generateAdd(g, t, model, message, client); err != nil {
 			return err
 		}
 	} else if err := generateCreate(g, t, model, message, client); err != nil {
@@ -857,7 +876,12 @@ func generateToggles(g *protogen.GeneratedFile, t resourceType, model, message, 
 			field  string
 			method *protogen.Method
 		}{{"Set", a.toggle.set}, {"Clear", a.toggle.clear}} {
-			g.P(m.field, ": func(ctx ", ctx, ", client ", coreClient, ", name string) (", operation, ", error) {")
+			// A method that answers with the resource itself, not an operation.
+			if operationResult(m.method) == "" {
+				g.P(m.field, "Sync: func(ctx ", ctx, ", client ", coreClient, ", name string) (", message, ", error) {")
+			} else {
+				g.P(m.field, ": func(ctx ", ctx, ", client ", coreClient, ", name string) (", operation, ", error) {")
+			}
 			g.P("return ", client, ".", m.method.GoName, "(ctx, &", g.QualifiedGoIdent(m.method.Input.GoIdent), "{Name: name})")
 			g.P("},")
 		}

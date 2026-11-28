@@ -67,6 +67,11 @@ type ResourceSpec[M any, P proto.Message] struct {
 	// own set and clear, rather than an update.
 	Toggles []Toggle[M, P]
 
+	// WriteOnly are the attributes that only the configuration holds, which
+	// never reach the plan or the state (Terraform 1.11 and later): the create
+	// finds their values in the model it is given.
+	WriteOnly []WriteOnly[M]
+
 	// Service is the short code of the service the resource is on, such as
 	// "pvs": its full name is //{service}.origincloudapis.eu/{name}.
 	Service string
@@ -137,10 +142,36 @@ type Toggle[M any, P proto.Message] struct {
 	// IsSet and IsClear say that the resource is set or clear. It can be
 	// neither, while a change is under way or after one failed.
 	IsSet, IsClear func(P) bool
-	Set, Clear     func(ctx context.Context, client *core.Client, name string) (*core.Operation[P], error)
+	// Set and Clear answer with an operation to wait on; SetSync and
+	// ClearSync, for methods that answer with the resource, instead.
+	Set, Clear         func(ctx context.Context, client *core.Client, name string) (*core.Operation[P], error)
+	SetSync, ClearSync func(ctx context.Context, client *core.Client, name string) (P, error)
 	// ClearBeforeDelete clears a resource that isn't clear before deleting
 	// it, as the API refuses to delete a protected snapshot.
 	ClearBeforeDelete bool
+}
+
+// A WriteOnly is an attribute of a model that only the configuration holds.
+type WriteOnly[M any] struct {
+	Attribute string
+	Value     func(*M) *types.String
+}
+
+// change sets or clears the resource named name, and waits until done.
+func (t Toggle[M, P]) change(ctx context.Context, client *core.Client, name string, set bool) (P, error) {
+	var zero P
+	method, sync := t.Clear, t.ClearSync
+	if set {
+		method, sync = t.Set, t.SetSync
+	}
+	if sync != nil {
+		return sync(ctx, client, name)
+	}
+	op, err := method(ctx, client, name)
+	if err != nil {
+		return zero, err
+	}
+	return op.Wait(ctx)
 }
 
 // NewResource returns the constructor of the resource spec describes.
@@ -189,10 +220,22 @@ func (r *Resource[M, P]) Create(ctx context.Context, req resource.CreateRequest,
 	if resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...); resp.Diagnostics.HasError() {
 		return
 	}
+	// The create sees the write-only values the configuration holds; the plan,
+	// which becomes the state, never does.
+	sent := m
+	if len(r.spec.WriteOnly) > 0 {
+		var config M
+		if resp.Diagnostics.Append(req.Config.Get(ctx, &config)...); resp.Diagnostics.HasError() {
+			return
+		}
+		for _, w := range r.spec.WriteOnly {
+			*w.Value(&sent) = *w.Value(&config)
+		}
+	}
 	var created P
 	if r.spec.CreateSync != nil {
 		var err error
-		if created, err = r.spec.CreateSync(ctx, r.client, &m); err != nil {
+		if created, err = r.spec.CreateSync(ctx, r.client, &sent); err != nil {
 			// A create the API refuses as a repeat of one that created the
 			// resource, as when the SDK sent it again after losing the
 			// answer, names the resource; it goes into the state, tainted.
@@ -207,7 +250,7 @@ func (r *Resource[M, P]) Create(ctx context.Context, req resource.CreateRequest,
 		r.ownIfDone(ctx, req.Config, resp.Private, &resp.Diagnostics)
 		return
 	}
-	op, err := r.spec.Create(ctx, r.client, &m)
+	op, err := r.spec.Create(ctx, r.client, &sent)
 	if err != nil {
 		resp.Diagnostics.AddError(r.summary("create"), err.Error())
 		return
@@ -416,19 +459,14 @@ func (r *Resource[M, P]) toggle(ctx context.Context, plan *M, name string, got P
 		if want.IsNull() || want.IsUnknown() {
 			continue
 		}
-		change := t.Set
+		set := want.ValueBool()
 		switch {
-		case want.ValueBool() && !t.IsSet(got):
-		case !want.ValueBool() && !t.IsClear(got):
-			change = t.Clear
+		case set && !t.IsSet(got):
+		case !set && !t.IsClear(got):
 		default:
 			continue
 		}
-		op, err := change(ctx, r.client, name)
-		if err != nil {
-			return got, err
-		}
-		changed, err := op.Wait(ctx)
+		changed, err := t.change(ctx, r.client, name, set)
 		if err != nil {
 			return got, err
 		}
@@ -457,11 +495,7 @@ func (r *Resource[M, P]) clearBeforeDelete(ctx context.Context, name string) (bo
 		if !t.ClearBeforeDelete || t.IsClear(got) {
 			continue
 		}
-		op, err := t.Clear(ctx, r.client, name)
-		if err != nil {
-			return false, err
-		}
-		if got, err = op.Wait(ctx); err != nil {
+		if got, err = t.change(ctx, r.client, name, false); err != nil {
 			return false, err
 		}
 	}

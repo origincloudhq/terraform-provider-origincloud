@@ -117,3 +117,35 @@ func (v ElementCheck) check(ctx context.Context, p path.Path, e attr.Value, diag
 		}
 	}
 }
+
+// ExactlyOne validates that exactly one of the named top-level attributes of
+// the configuration is set, which the attribute it is on is one of: a value
+// not known yet counts as set. It is an attribute's validator, so that it
+// runs once, for the resource.
+func ExactlyOne(names ...string) validator.String { return exactlyOneValidator{names} }
+
+type exactlyOneValidator struct{ names []string }
+
+func (v exactlyOneValidator) Description(context.Context) string {
+	return "exactly one of " + strings.Join(v.names, ", ") + " must be set"
+}
+
+func (v exactlyOneValidator) MarkdownDescription(ctx context.Context) string {
+	return v.Description(ctx)
+}
+
+func (v exactlyOneValidator) ValidateString(ctx context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	set := 0
+	for _, name := range v.names {
+		var value attr.Value
+		if resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(name), &value)...); resp.Diagnostics.HasError() {
+			return
+		}
+		if !value.IsNull() {
+			set++
+		}
+	}
+	if set != 1 {
+		resp.Diagnostics.AddAttributeError(req.Path, "Exactly one is required", fmt.Sprintf("Set exactly one of %s; %d are set.", strings.Join(v.names, " and "), set))
+	}
+}
