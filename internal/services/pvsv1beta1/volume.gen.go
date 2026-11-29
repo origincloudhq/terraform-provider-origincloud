@@ -39,6 +39,7 @@ type volumeModel struct {
 	Creator         types.String `tfsdk:"creator"`
 	Tags            types.Map    `tfsdk:"tags"`
 	Encryption      types.Object `tfsdk:"encryption"`
+	SourceSha256    types.String `tfsdk:"source_sha256"`
 }
 
 func volumeSchema() schema.Schema {
@@ -144,6 +145,10 @@ func volumeSchema() schema.Schema {
 					},
 				},
 			},
+			"source_sha256": schema.StringAttribute{
+				MarkdownDescription: "For a volume made by ImportVolume, the SHA-256 of its source file as it was served, before any conversion: 64 lowercase hex digits. Empty for a volume that wasn't imported, and while its import is under way.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -207,6 +212,7 @@ func volumeFromProto(p *v1beta1.Volume, m *volumeModel) error {
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
 	m.Encryption = framework.Object(p.GetEncryption(), types.ObjectNull(volume_EncryptionAttrTypes()), volume_EncryptionAttrTypes(), volume_EncryptionFromProto)
+	m.SourceSha256 = types.StringValue(p.GetSourceSha256())
 	return nil
 }
 
@@ -277,6 +283,7 @@ type volumeItemModel struct {
 	Creator         types.String `tfsdk:"creator"`
 	Tags            types.Map    `tfsdk:"tags"`
 	Encryption      types.Object `tfsdk:"encryption"`
+	SourceSha256    types.String `tfsdk:"source_sha256"`
 }
 
 func volumeItem_EncryptionAttrTypes() map[string]attr.Type {
@@ -322,6 +329,7 @@ func volumeItemFromProto(p *v1beta1.Volume, m *volumeItemModel) error {
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.StringMap(p.GetTags())
 	m.Encryption = framework.Object(p.GetEncryption(), types.ObjectNull(volumeItem_EncryptionAttrTypes()), volumeItem_EncryptionAttrTypes(), volumeItem_EncryptionFromProto)
+	m.SourceSha256 = types.StringValue(p.GetSourceSha256())
 	return nil
 }
 
@@ -427,6 +435,10 @@ func volumeListSchema() schema1.Schema {
 									Computed:            true,
 								},
 							},
+						},
+						"source_sha256": schema1.StringAttribute{
+							MarkdownDescription: "For a volume made by ImportVolume, the SHA-256 of its source file as it was served, before any conversion: 64 lowercase hex digits. Empty for a volume that wasn't imported, and while its import is under way.",
+							Computed:            true,
 						},
 					},
 				},
