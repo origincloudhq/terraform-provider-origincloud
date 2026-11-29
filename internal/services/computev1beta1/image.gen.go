@@ -109,7 +109,7 @@ func imageSchema() schema.Schema {
 				Computed:            true,
 			},
 			"state": schema.StringAttribute{
-				MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`.",
+				MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.",
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
@@ -357,7 +357,7 @@ func imageListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"state": schema1.StringAttribute{
-							MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`.",
+							MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.",
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{

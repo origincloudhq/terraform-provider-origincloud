@@ -26,6 +26,8 @@ type publicImageModel struct {
 	State         types.String `tfsdk:"state"`
 	ImageFamily   types.String `tfsdk:"image_family"`
 	FamilyCurrent types.Bool   `tfsdk:"family_current"`
+	DeprecateTime types.String `tfsdk:"deprecate_time"`
+	ObsoleteTime  types.String `tfsdk:"obsolete_time"`
 }
 
 func publicImageSchema() schema.Schema {
@@ -77,7 +79,7 @@ func publicImageSchema() schema.Schema {
 				Computed:            true,
 			},
 			"state": schema.StringAttribute{
-				MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`.",
+				MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.",
 				Computed:            true,
 			},
 			"image_family": schema.StringAttribute{
@@ -86,6 +88,14 @@ func publicImageSchema() schema.Schema {
 			},
 			"family_current": schema.BoolAttribute{
 				MarkdownDescription: "Whether `image_family` launches this image now.",
+				Computed:            true,
+			},
+			"deprecate_time": schema.StringAttribute{
+				MarkdownDescription: "When a newer build of its family replaced it, and `state` became `DEPRECATED`; unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"obsolete_time": schema.StringAttribute{
+				MarkdownDescription: "When `state` becomes `OBSOLETE` and new launches from it are refused: its deprecation plus the platform's retention period. Unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 				Computed:            true,
 			},
 		},
@@ -129,6 +139,8 @@ func publicImageFromProto(p *v1beta1.PublicImage, m *publicImageModel) error {
 	m.State = types.StringValue(p.GetState().String())
 	m.ImageFamily = types.StringValue(p.GetImageFamily())
 	m.FamilyCurrent = types.BoolValue(p.GetFamilyCurrent())
+	m.DeprecateTime = framework.Timestamp(p.GetDeprecateTime(), types.StringNull())
+	m.ObsoleteTime = framework.Timestamp(p.GetObsoleteTime(), types.StringNull())
 	return nil
 }
 
@@ -208,7 +220,7 @@ func publicImageListSchema() schema.Schema {
 							Computed:            true,
 						},
 						"state": schema.StringAttribute{
-							MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`.",
+							MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.",
 							Computed:            true,
 						},
 						"image_family": schema.StringAttribute{
@@ -217,6 +229,14 @@ func publicImageListSchema() schema.Schema {
 						},
 						"family_current": schema.BoolAttribute{
 							MarkdownDescription: "Whether `image_family` launches this image now.",
+							Computed:            true,
+						},
+						"deprecate_time": schema.StringAttribute{
+							MarkdownDescription: "When a newer build of its family replaced it, and `state` became `DEPRECATED`; unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+							Computed:            true,
+						},
+						"obsolete_time": schema.StringAttribute{
+							MarkdownDescription: "When `state` becomes `OBSOLETE` and new launches from it are refused: its deprecation plus the platform's retention period. Unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 							Computed:            true,
 						},
 					},
