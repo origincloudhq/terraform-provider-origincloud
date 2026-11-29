@@ -31,14 +31,16 @@ Read-Only:
 - `architecture` (String) The CPU architecture it boots on. One of `X86_64`.
 - `block_devices` (Attributes List) The image's disks, each created for an instance launched from it. (see [below for nested schema](#nestedatt--public_images--block_devices))
 - `default_user` (String) The account an instance launched from the image logs in as, unless the launch names another.
+- `deprecate_time` (String) When a newer build of its family replaced it, and `state` became `DEPRECATED`; unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `description` (String) What the image holds.
 - `family_current` (Boolean) Whether `image_family` launches this image now.
 - `id` (String) The public image's full resource name, `//compute.origincloudapis.eu/zones/{zone}/images/{image}`: what an argument that refers to the public image takes. `name` is the relative name, without the host.
 - `image_family` (String) The full name of the family the image belongs to, `//compute.origincloudapis.eu/imageFamilies/{image_family}`; empty for an image of none.
 - `name` (String) The image's resource name, `zones/{zone}/images/{image}`.
+- `obsolete_time` (String) When `state` becomes `OBSOLETE` and new launches from it are refused: its deprecation plus the platform's retention period. Unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `platform` (String) Its operating system family. One of `LINUX_UNIX`.
 - `root_device` (String) The device name of the disk the image boots from.
-- `state` (String) Where it is in its lifecycle. One of `AVAILABLE`.
+- `state` (String) Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.
 
 <a id="nestedatt--public_images--block_devices"></a>
 ### Nested Schema for `public_images.block_devices`

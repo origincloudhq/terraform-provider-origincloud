@@ -35,7 +35,7 @@ A project's own image, which an instance's boot volume can be created from.
 - `id` (String) The image's full resource name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/images/{image}`: what an argument that refers to the image takes. `name` is the relative name, without the host.
 - `name` (String) The image's resource name.
 - `platform` (String) Its operating system family. One of `LINUX_UNIX`.
-- `state` (String) Where it is in its lifecycle. One of `AVAILABLE`.
+- `state` (String) Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.
 
 <a id="nestedatt--block_devices"></a>
 ### Nested Schema for `block_devices`
