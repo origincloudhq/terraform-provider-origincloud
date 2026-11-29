@@ -52,6 +52,7 @@ Read-Only:
 - `resize_state` (String) Where the last resize is. One of `RESIZE_COMPLETED`, `RESIZING`, `RESIZE_FAILED`.
 - `retention_note` (String) Why the volume is still here after the instance it was created with was terminated; empty in every other case. Most often a snapshot of it exists, and a snapshot depends on its volume's data.
 - `size_gib` (Number) The size in GiB, at least 1. Growing it resizes the volume; it never shrinks.
+- `source_sha256` (String) For a volume made by ImportVolume, the SHA-256 of its source file as it was served, before any conversion: 64 lowercase hex digits. Empty for a volume that wasn't imported, and while its import is under way.
 - `source_snapshot` (String) The full name of the snapshot the volume was created from, in the same project and zone; empty for an empty volume. The volume is at least the snapshot's size.
 - `state` (String) Where the volume is in its lifecycle. One of `CREATING`, `AVAILABLE`, `IN_USE`, `DELETING`, `DELETED`, `ERROR`.
 - `state_reason` (String) Why the volume is in `ERROR`; empty otherwise.
