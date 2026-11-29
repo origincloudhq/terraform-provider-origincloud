@@ -200,6 +200,7 @@ type secretVersionByNameModel struct {
 	State       types.String `tfsdk:"state"`
 	CreateTime  types.String `tfsdk:"create_time"`
 	DestroyTime types.String `tfsdk:"destroy_time"`
+	Payload     types.String `tfsdk:"payload"`
 }
 
 func secretVersionByNameSchema() schema1.Schema {
@@ -226,6 +227,11 @@ func secretVersionByNameSchema() schema1.Schema {
 				MarkdownDescription: "When the version's payload was destroyed; unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 				Computed:            true,
 			},
+			"payload": schema1.StringAttribute{
+				MarkdownDescription: "The version's value, as text (its bytes read as UTF-8). **Sensitive, and stored in the state** of a configuration that reads it, where anyone who can read the state can read it. Reading it needs `secretmanager.secret_version.access` on the secret. A version that isn't `ENABLED` has no payload to read: reading it fails with the API's `CONFLICT`.",
+				Computed:            true,
+				Sensitive:           true,
+			},
 		},
 	}
 }
@@ -250,7 +256,16 @@ func secretVersionByNameDataSource() framework.DataSourceSpec[secretVersionByNam
 		Name:      func(m *secretVersionByNameModel) string { return m.Name.ValueString() },
 		FromProto: secretVersionByNameFromProto,
 		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.SecretVersion, error) {
+			name = framework.DefaultLatest(name, "/versions/")
 			return v1beta1.NewSecretManagerClient(client).GetSecretVersion(ctx, &v1beta1.GetSecretVersionRequest{Name: name})
+		},
+		Access: func(ctx context.Context, client *core.Client, name string, m *secretVersionByNameModel) error {
+			got, err := v1beta1.NewSecretManagerClient(client).AccessSecretVersion(ctx, &v1beta1.AccessSecretVersionRequest{Name: name})
+			if err != nil {
+				return err
+			}
+			m.Payload = types.StringValue(string(got.GetPayload().GetData()))
+			return nil
 		},
 	}
 }

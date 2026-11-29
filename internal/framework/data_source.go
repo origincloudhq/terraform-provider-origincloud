@@ -3,6 +3,7 @@ package framework
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -22,6 +23,21 @@ type DataSourceSpec[M any, P proto.Message] struct {
 	Name      func(*M) string
 	FromProto func(P, *M) error
 	Get       func(ctx context.Context, client *core.Client, name string) (P, error)
+	// Access, when set, reads a secret value the Get doesn't answer with,
+	// such as a secret version's payload, into m. It is called after
+	// FromProto with the name the Get answered with, so that `latest` is
+	// the same version for both.
+	Access func(ctx context.Context, client *core.Client, name string, m *M) error
+}
+
+// DefaultLatest returns name, or, when it names the resource's parent
+// rather than a member of its collection (collection is the segment the
+// members are under, such as "/versions/"), the member `latest`.
+func DefaultLatest(name, collection string) string {
+	if strings.Contains(name, collection) {
+		return name
+	}
+	return strings.TrimSuffix(name, "/") + collection + "latest"
 }
 
 // NewDataSource returns the constructor of the data source spec describes.
@@ -73,6 +89,9 @@ func (d *DataSource[M, P]) Read(ctx context.Context, req datasource.ReadRequest,
 	got, err := d.spec.Get(ctx, d.client, d.spec.Name(&m))
 	if err == nil {
 		err = d.spec.FromProto(got, &m)
+	}
+	if err == nil && d.spec.Access != nil {
+		err = d.spec.Access(ctx, d.client, d.spec.Name(&m), &m)
 	}
 	if err != nil {
 		resp.Diagnostics.AddError(fmt.Sprintf("Couldn't read %s%s", providerTypeName, d.spec.TypeName), err.Error())

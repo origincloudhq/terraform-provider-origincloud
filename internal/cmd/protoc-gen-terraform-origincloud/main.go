@@ -93,6 +93,9 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkAdditionsFound(gen.Files); err != nil {
 		return err
 	}
+	if err := checkAccessesFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkDeleteOptionsFound(gen.Files); err != nil {
 		return err
 	}
@@ -154,6 +157,9 @@ type resourceType struct {
 	// addition is set for a resource type that custom methods add and
 	// destroy (additions.go): they are its create and delete.
 	addition *resolvedAddition
+	// access is set for a resource type whose secret value a method of its
+	// own reads (accesses.go): its by-name data source calls it.
+	access *resolvedAccess
 }
 
 // A package of the provider, one per API package: its resources and data
@@ -284,6 +290,9 @@ func generateFile(gen *protogen.Plugin, f *protogen.File, packages *[]*servicePa
 		shortcode, _, _ := strings.Cut(host, ".")
 		for _, t := range resourceTypes(f, s, shortcode) {
 			if err := applyAddition(&t); err != nil {
+				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
+			}
+			if err := applyAccess(&t); err != nil {
 				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
 			}
 			if err := applyOutside(&t); err != nil {
@@ -900,6 +909,11 @@ func generateDataSource(g *protogen.GeneratedFile, t resourceType, name string) 
 	if err != nil {
 		return err
 	}
+	// The value a method of its own reads is the by-name data source's.
+	byName := t.access != nil && strings.HasSuffix(name, "ByName")
+	if byName {
+		attrs = append(attrs, accessAttribute(t))
+	}
 	model := name + "Model"
 	message := "*" + g.QualifiedGoIdent(t.message.GoIdent)
 	client := g.QualifiedGoIdent(t.file.GoImportPath.Ident("New"+strings.TrimSuffix(t.service.GoName, "Service")+"Client")) + "(client)"
@@ -918,11 +932,23 @@ func generateDataSource(g *protogen.GeneratedFile, t resourceType, name string) 
 	g.P("Name: func(m *", model, ") string { return m.Name.ValueString() },")
 	g.P("FromProto: ", name, "FromProto,")
 	g.P("Get: func(ctx ", g.QualifiedGoIdent(contextPackage.Ident("Context")), ", client *", g.QualifiedGoIdent(corePackage.Ident("Client")), ", name string) (", message, ", error) {")
+	if byName {
+		g.P("name = ", g.QualifiedGoIdent(frameworkPackage.Ident("DefaultLatest")), "(name, ", fmt.Sprintf("%q", "/"+collectionOf(t)+"/"), ")")
+	}
 	g.P("return ", client, ".", t.get.GoName, "(ctx, &", g.QualifiedGoIdent(t.get.Input.GoIdent), "{Name: name})")
 	g.P("},")
+	if byName {
+		generateAccess(g, t, model, client)
+	}
 	g.P("}")
 	g.P("}")
 	return nil
+}
+
+// collectionOf is the collection segment of t's name, such as "versions".
+func collectionOf(t resourceType) string {
+	segments := strings.Split(t.pattern, "/")
+	return segments[len(segments)-2]
 }
 
 // generateListDataSource writes the data source that reads everything a

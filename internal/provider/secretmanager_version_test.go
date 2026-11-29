@@ -329,3 +329,109 @@ data "origincloud_secret_manager_secret_versions" "all" {
 		}},
 	})
 }
+
+// The version data source reads `latest` after versions were added, a numbered
+// one, and the secret's name alone, which is `latest` too; its payload is
+// sensitive.
+func TestSecretVersionDataSourceReadsLatestAndNumbered(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeSecretManager(t)
+	const data = "data.origincloud_secret_manager_secret_version."
+	reads := `
+data "origincloud_secret_manager_secret_version" "latest" {
+  name       = "${origincloud_secret_manager_secret.db.name}/versions/latest"
+  depends_on = [origincloud_secret_manager_secret_version.v]
+}
+
+data "origincloud_secret_manager_secret_version" "first" {
+  name       = "${origincloud_secret_manager_secret.db.name}/versions/1"
+  depends_on = [origincloud_secret_manager_secret_version.v]
+}
+
+data "origincloud_secret_manager_secret_version" "default" {
+  name       = origincloud_secret_manager_secret.db.name
+  depends_on = [origincloud_secret_manager_secret_version.v]
+}
+`
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{
+				Config: secretVersionConfig(fake, `payload = "one"`, reads),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(data+"latest", "name", versionPrefix+"1"),
+					resource.TestCheckResourceAttr(data+"latest", "payload", "one"),
+					resource.TestCheckResourceAttr(data+"latest", "state", "ENABLED"),
+					resource.TestCheckResourceAttr(data+"default", "name", versionPrefix+"1"),
+					resource.TestCheckResourceAttr(data+"default", "payload", "one"),
+				),
+			},
+			// Another version, which `latest` follows; the numbered one is still
+			// the first.
+			{
+				Config: secretVersionConfig(fake, `payload = "one"`, `
+resource "origincloud_secret_manager_secret_version" "w" {
+  project    = "p-1"
+  region     = "eu-central1"
+  secret     = origincloud_secret_manager_secret.db.id
+  payload    = "two"
+  depends_on = [origincloud_secret_manager_secret_version.v]
+}
+`+strings.ReplaceAll(reads, "origincloud_secret_manager_secret_version.v]", "origincloud_secret_manager_secret_version.w]")),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(data+"latest", "name", versionPrefix+"2"),
+					resource.TestCheckResourceAttr(data+"latest", "payload", "two"),
+					resource.TestCheckResourceAttr(data+"default", "payload", "two"),
+					resource.TestCheckResourceAttr(data+"first", "name", versionPrefix+"1"),
+					resource.TestCheckResourceAttr(data+"first", "payload", "one"),
+				),
+			},
+		},
+	})
+}
+
+// The payload is a sensitive attribute: the plan and the output hide it, and
+// a version that isn't enabled has none to read.
+func TestSecretVersionDataSourcePayloadIsSensitive(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeSecretManager(t)
+	reads := `
+data "origincloud_secret_manager_secret_version" "latest" {
+  name       = "${origincloud_secret_manager_secret.db.name}/versions/latest"
+  depends_on = [origincloud_secret_manager_secret_version.v]
+}
+
+output "payload" {
+  value = data.origincloud_secret_manager_secret_version.latest.payload
+}
+`
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			// An output of a sensitive value must be marked sensitive: without
+			// it Terraform refuses the configuration.
+			{
+				Config:      secretVersionConfig(fake, `payload = "s3cret"`, reads),
+				ExpectError: regexp.MustCompile(`(?s)sensitive`),
+			},
+			{
+				Config: secretVersionConfig(fake, `payload = "s3cret"`, strings.Replace(reads, `latest.payload
+}`, `latest.payload
+  sensitive = true
+}`, 1)),
+				Check: resource.TestCheckResourceAttr("data.origincloud_secret_manager_secret_version.latest", "payload", "s3cret"),
+			},
+			// Disabled, the version has no payload to read: the API's answer
+			// reaches the user.
+			{
+				Config: secretVersionConfig(fake, "payload = \"s3cret\"\n  enabled = false", `
+data "origincloud_secret_manager_secret_version" "one" {
+  name       = "${origincloud_secret_manager_secret.db.name}/versions/1"
+  depends_on = [origincloud_secret_manager_secret_version.v]
+}
+`),
+				ExpectError: regexp.MustCompile(`CONFLICT`),
+			},
+		},
+	})
+}
