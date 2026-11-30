@@ -32,6 +32,8 @@ One of the platform's images, in one zone.
 - `obsolete_time` (String) When `state` becomes `OBSOLETE` and new launches from it are refused: its deprecation plus the platform's retention period. Unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `platform` (String) Its operating system family. One of `LINUX_UNIX`.
 - `root_device` (String) The device name of the disk the image boots from.
+- `source_sha256` (String) The SHA-256 of the file at `source_uri` as it was downloaded, before any conversion: 64 lowercase hex digits, comparable with the vendor's `SHA256SUMS`. Set with `source_uri`, and empty without it.
+- `source_uri` (String) The URL the image's disk file was downloaded from when the image was made. Empty for an image that doesn't record one.
 - `state` (String) Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.
 
 <a id="nestedatt--block_devices"></a>
