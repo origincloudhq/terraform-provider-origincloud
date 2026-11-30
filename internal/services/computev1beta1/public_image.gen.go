@@ -28,6 +28,8 @@ type publicImageModel struct {
 	FamilyCurrent types.Bool   `tfsdk:"family_current"`
 	DeprecateTime types.String `tfsdk:"deprecate_time"`
 	ObsoleteTime  types.String `tfsdk:"obsolete_time"`
+	SourceUri     types.String `tfsdk:"source_uri"`
+	SourceSha256  types.String `tfsdk:"source_sha256"`
 }
 
 func publicImageSchema() schema.Schema {
@@ -98,6 +100,14 @@ func publicImageSchema() schema.Schema {
 				MarkdownDescription: "When `state` becomes `OBSOLETE` and new launches from it are refused: its deprecation plus the platform's retention period. Unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 				Computed:            true,
 			},
+			"source_uri": schema.StringAttribute{
+				MarkdownDescription: "The URL the image's disk file was downloaded from when the image was made. Empty for an image that doesn't record one.",
+				Computed:            true,
+			},
+			"source_sha256": schema.StringAttribute{
+				MarkdownDescription: "The SHA-256 of the file at `source_uri` as it was downloaded, before any conversion: 64 lowercase hex digits, comparable with the vendor's `SHA256SUMS`. Set with `source_uri`, and empty without it.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -141,6 +151,8 @@ func publicImageFromProto(p *v1beta1.PublicImage, m *publicImageModel) error {
 	m.FamilyCurrent = types.BoolValue(p.GetFamilyCurrent())
 	m.DeprecateTime = framework.Timestamp(p.GetDeprecateTime(), types.StringNull())
 	m.ObsoleteTime = framework.Timestamp(p.GetObsoleteTime(), types.StringNull())
+	m.SourceUri = types.StringValue(p.GetSourceUri())
+	m.SourceSha256 = types.StringValue(p.GetSourceSha256())
 	return nil
 }
 
@@ -237,6 +249,14 @@ func publicImageListSchema() schema.Schema {
 						},
 						"obsolete_time": schema.StringAttribute{
 							MarkdownDescription: "When `state` becomes `OBSOLETE` and new launches from it are refused: its deprecation plus the platform's retention period. Unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+							Computed:            true,
+						},
+						"source_uri": schema.StringAttribute{
+							MarkdownDescription: "The URL the image's disk file was downloaded from when the image was made. Empty for an image that doesn't record one.",
+							Computed:            true,
+						},
+						"source_sha256": schema.StringAttribute{
+							MarkdownDescription: "The SHA-256 of the file at `source_uri` as it was downloaded, before any conversion: 64 lowercase hex digits, comparable with the vendor's `SHA256SUMS`. Set with `source_uri`, and empty without it.",
 							Computed:            true,
 						},
 					},
