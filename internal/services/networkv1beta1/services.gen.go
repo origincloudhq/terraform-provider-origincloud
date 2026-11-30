@@ -30,6 +30,7 @@ func Resources() []func() resource.Resource {
 		framework.NewResource(securityGroupRuleResource()),
 		framework.NewResource(subnetResource()),
 		framework.NewResource(vpcResource()),
+		framework.NewResource(vpnConnectionResource()),
 		framework.NewResource(vpnGatewayResource()),
 	}
 }
@@ -56,6 +57,7 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(securityGroupRuleListDataSource()),
 		framework.NewListDataSource(subnetListDataSource()),
 		framework.NewListDataSource(vpcListDataSource()),
+		framework.NewListDataSource(vpnConnectionListDataSource()),
 		framework.NewListDataSource(vpnGatewayListDataSource()),
 	}
 }
