@@ -14,6 +14,7 @@ func Resources() []func() resource.Resource {
 		framework.NewResource(aclResource()),
 		framework.NewResource(aclAssociationResource()),
 		framework.NewResource(aclRuleResource()),
+		framework.NewResource(customerGatewayResource()),
 		framework.NewResource(floatingIpResource()),
 		framework.NewResource(floatingIpAssociationResource()),
 		framework.NewResource(internetGatewayResource()),
@@ -29,6 +30,7 @@ func Resources() []func() resource.Resource {
 		framework.NewResource(securityGroupRuleResource()),
 		framework.NewResource(subnetResource()),
 		framework.NewResource(vpcResource()),
+		framework.NewResource(vpnGatewayResource()),
 	}
 }
 
@@ -38,6 +40,7 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(aclListDataSource()),
 		framework.NewListDataSource(aclAssociationListDataSource()),
 		framework.NewListDataSource(aclRuleListDataSource()),
+		framework.NewListDataSource(customerGatewayListDataSource()),
 		framework.NewListDataSource(floatingIpListDataSource()),
 		framework.NewListDataSource(floatingIpAssociationListDataSource()),
 		framework.NewListDataSource(internetGatewayListDataSource()),
@@ -53,5 +56,6 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(securityGroupRuleListDataSource()),
 		framework.NewListDataSource(subnetListDataSource()),
 		framework.NewListDataSource(vpcListDataSource()),
+		framework.NewListDataSource(vpnGatewayListDataSource()),
 	}
 }
