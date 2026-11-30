@@ -3,12 +3,12 @@
 page_title: "origincloud_network_route Resource - origincloud"
 subcategory: ""
 description: |-
-  A route: traffic to destination leaves through one gateway. Set exactly one of internet_gateway and nat_gateway: they are the oneof target.
+  A route: traffic to destination leaves through one gateway. Set exactly one of internet_gateway, nat_gateway and vpn_gateway: they are the oneof target.
 ---
 
 # origincloud_network_route (Resource)
 
-A route: traffic to `destination` leaves through one gateway. Set exactly one of `internet_gateway` and `nat_gateway`: they are the oneof `target`.
+A route: traffic to `destination` leaves through one gateway. Set exactly one of `internet_gateway`, `nat_gateway` and `vpn_gateway`: they are the oneof `target`.
 
 
 
@@ -17,7 +17,7 @@ A route: traffic to `destination` leaves through one gateway. Set exactly one of
 
 ### Required
 
-- `destination` (String) The destination: the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`. A route table decides only where traffic to the internet goes. Changing it replaces the route.
+- `destination` (String) The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`. Changing it replaces the route.
 - `project` (String) The project the route is in. Changing it replaces the route.
 - `region` (String) The region the route is in. Changing it replaces the route.
 - `route_table` (String) The route table the route is in. Its `id`, the full resource name `//network.origincloudapis.eu/projects/{project}/regions/{region}/routeTables/{route_table}`. `project` and `region` must be the ones it is in. Changing it replaces the route.
@@ -26,6 +26,7 @@ A route: traffic to `destination` leaves through one gateway. Set exactly one of
 
 - `internet_gateway` (String) The full name of the internet gateway of the table's VPC to send the traffic to. Changing it replaces the route.
 - `nat_gateway` (String) The full name of the NAT gateway in the table's VPC to send the traffic to, for the IPv4 default route only: a NAT gateway translates IPv4 only. Named in the gateway's own zone; a name with another zone is refused with `INVALID_ARGUMENT`. Changing it replaces the route.
+- `vpn_gateway` (String) The full name of the VPN gateway of the table's VPC to send the traffic to, for an IPv4 block that isn't the default and doesn't overlap the VPC's own IPv4 range: the network behind the gateway's tunnels. IPv6 destinations aren't taken yet. Named in the gateway's own zone; a name with another zone is refused with `INVALID_ARGUMENT`. Changing it replaces the route.
 
 ### Read-Only
 
