@@ -107,6 +107,9 @@ type attribute struct {
 	// it (additions.go), which the answer doesn't hold: the state keeps the
 	// plan's. writeOnly is one that never reaches the plan or the state.
 	number, input, writeOnly bool
+	// bytes is "text" or "base64" for one of the two attributes of a bytes
+	// field (bytes.go); both name the field, and are sent as one.
+	bytes string
 }
 
 // A parentReference is the resource a child resource is a child of.
@@ -214,7 +217,17 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 		if isCredentialField(t, f) {
 			continue // never in the state
 		}
-		a, err := fieldAttribute(s, f)
+		fields, err := fieldAttributes(s, f)
+		var a attribute
+		if err == nil && len(fields) == 0 {
+			continue // a bytes field the API never answers with: not in a data source
+		}
+		if err == nil {
+			if len(fields) > 1 {
+				err = fmt.Errorf("a bytes field is supported only in a nested message")
+			}
+			a = fields[0]
+		}
 		if err == nil {
 			err = applySecret(t, &a, forResource)
 		}
@@ -280,6 +293,17 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 		})
 	}
 	return attrs, nil
+}
+
+// fieldAttributes returns the attributes of f: one, but for a bytes field
+// two (bytesAttributes), and none for one the API never answers with, in a
+// data source.
+func fieldAttributes(s scope, f *protogen.Field) ([]attribute, error) {
+	if f.Desc.Kind() == protoreflect.BytesKind && !f.Desc.IsList() {
+		return bytesAttributes(s, f)
+	}
+	a, err := fieldAttribute(s, f)
+	return []attribute{a}, err
 }
 
 func fieldAttribute(s scope, f *protogen.Field) (attribute, error) {
@@ -527,12 +551,14 @@ func nestedAttributes(s scope, a *attribute, m *protogen.Message) error {
 	child.seen = append(slices.Clone(s.seen), m.Desc.FullName())
 	a.message, a.prefix, a.nested = m, child.prefix, []attribute{}
 	for _, f := range m.Fields {
-		n, err := fieldAttribute(child, f)
+		fields, err := fieldAttributes(child, f)
 		if err != nil {
 			return fmt.Errorf("%s: field %s: %w", m.Desc.Name(), f.Desc.Name(), err)
 		}
-		n.inNested = true
-		a.nested = append(a.nested, n)
+		for _, n := range fields {
+			n.inNested = true
+			a.nested = append(a.nested, n)
+		}
 	}
 	return nil
 }
@@ -877,11 +903,21 @@ func generateNested(g *protogen.GeneratedFile, attrs []attribute) {
 // set after, as the one set of them.
 func generateToProtoBody(g *protogen.GeneratedFile, m *protogen.Message, sent []attribute, valueOf func(attribute) string) {
 	c := conv{g}
+	// A bytes field's two attributes are sent as one value.
+	both := sent
+	value := func(a attribute) string {
+		if a.bytes == "text" {
+			i := slices.IndexFunc(both, func(b attribute) bool { return b.bytes == "base64" && b.field == a.field })
+			return c.framework("Bytes") + "(" + valueOf(a) + ", " + valueOf(both[i]) + ")"
+		}
+		return c.toProto(a, valueOf(a))
+	}
+	sent = slices.DeleteFunc(slices.Clone(sent), func(a attribute) bool { return a.bytes == "base64" })
 	literal := "&" + g.QualifiedGoIdent(m.GoIdent) + "{"
 	if !slices.ContainsFunc(sent, func(a attribute) bool { return a.oneof != nil }) {
 		g.P("return ", literal)
 		for _, a := range sent {
-			g.P(a.field.GoName, ": ", c.toProto(a, valueOf(a)), ",")
+			g.P(a.field.GoName, ": ", value(a), ",")
 		}
 		g.P("}")
 		return
@@ -889,7 +925,7 @@ func generateToProtoBody(g *protogen.GeneratedFile, m *protogen.Message, sent []
 	g.P("out := ", literal)
 	for _, a := range sent {
 		if a.oneof == nil {
-			g.P(a.field.GoName, ": ", c.toProto(a, valueOf(a)), ",")
+			g.P(a.field.GoName, ": ", value(a), ",")
 		}
 	}
 	g.P("}")

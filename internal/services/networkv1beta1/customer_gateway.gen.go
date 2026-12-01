@@ -7,6 +7,7 @@ import (
 	context "context"
 	schema1 "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	int64planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	stringplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	validator "github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -29,11 +30,12 @@ type customerGatewayModel struct {
 	CreateTime         types.String `tfsdk:"create_time"`
 	Creator            types.String `tfsdk:"creator"`
 	Tags               types.Map    `tfsdk:"tags"`
+	WireguardPort      types.Int64  `tfsdk:"wireguard_port"`
 }
 
 func customerGatewaySchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "The far end of a site-to-site VPN tunnel. A different device, or the same device with a new address or key, is a new customer gateway.",
+		MarkdownDescription: "The far end of a site-to-site VPN tunnel. A different device, or the same device with a new address, key or port, is a new customer gateway.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The customer gateway's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/customerGateways/{customer_gateway}`: what an argument that refers to the customer gateway takes. `name` is the relative name, without the host.",
@@ -85,6 +87,13 @@ func customerGatewaySchema() schema.Schema {
 				ElementType:         types.StringType,
 				Validators:          []validator.Map{framework.ElementCheck{}},
 			},
+			"wireguard_port": schema.Int64Attribute{
+				MarkdownDescription: "The UDP port the device's WireGuard listens on, 1 to 65535: its `ListenPort`. Only with `wireguard_public_key` and `ip_address`; none of them can be added later. With it, the VPN gateway starts the tunnel too, also after it moves to another host. Without it, only the device starts it: after a move, the tunnel is down until the device's next handshake, about 15 seconds after it sends traffic that gets no answer, otherwise up to about 2 minutes. 0 or unset: not set. Changing it replaces the customer gateway.",
+				Optional:            true,
+				Computed:            true,
+				Validators:          []validator.Int64{framework.Int32()},
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown(), int64planmodifier.RequiresReplaceIfConfigured()},
+			},
 		},
 	}
 }
@@ -96,6 +105,7 @@ func customerGatewayToProto(m *customerGatewayModel) *v1beta1.CustomerGateway {
 		WireguardPublicKey: m.WireguardPublicKey.ValueString(),
 		DisplayName:        m.DisplayName.ValueString(),
 		Tags:               framework.StringMapToProto(m.Tags),
+		WireguardPort:      int32(m.WireguardPort.ValueInt64()),
 	}
 }
 
@@ -118,6 +128,7 @@ func customerGatewayFromProto(p *v1beta1.CustomerGateway, m *customerGatewayMode
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
+	m.WireguardPort = types.Int64Value(int64(p.GetWireguardPort()))
 	return nil
 }
 
@@ -177,6 +188,7 @@ type customerGatewayItemModel struct {
 	CreateTime         types.String `tfsdk:"create_time"`
 	Creator            types.String `tfsdk:"creator"`
 	Tags               types.Map    `tfsdk:"tags"`
+	WireguardPort      types.Int64  `tfsdk:"wireguard_port"`
 }
 
 func customerGatewayItemFromProto(p *v1beta1.CustomerGateway, m *customerGatewayItemModel) error {
@@ -192,6 +204,7 @@ func customerGatewayItemFromProto(p *v1beta1.CustomerGateway, m *customerGateway
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.StringMap(p.GetTags())
+	m.WireguardPort = types.Int64Value(int64(p.GetWireguardPort()))
 	return nil
 }
 
@@ -251,6 +264,10 @@ func customerGatewayListSchema() schema1.Schema {
 							MarkdownDescription: "Labels of your own, at most 50. The `origin:name` tag is the name the console shows.",
 							Computed:            true,
 							ElementType:         types.StringType,
+						},
+						"wireguard_port": schema1.Int64Attribute{
+							MarkdownDescription: "The UDP port the device's WireGuard listens on, 1 to 65535: its `ListenPort`. Only with `wireguard_public_key` and `ip_address`; none of them can be added later. With it, the VPN gateway starts the tunnel too, also after it moves to another host. Without it, only the device starts it: after a move, the tunnel is down until the device's next handshake, about 15 seconds after it sends traffic that gets no answer, otherwise up to about 2 minutes. 0 or unset: not set.",
+							Computed:            true,
 						},
 					},
 				},

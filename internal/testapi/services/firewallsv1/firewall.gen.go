@@ -245,6 +245,18 @@ func firewallSchema() schema.Schema {
 						MarkdownDescription: "",
 						Optional:            true,
 					},
+					"payload": schema.StringAttribute{
+						MarkdownDescription: "A payload for the firewall's host, at most 8 KiB (8192 bytes) once decoded. Set as text, sent as its UTF-8 bytes; `payload_base64` sets it as base64 instead, and only one of them may be set. At most 8192 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported firewall has none.",
+						Optional:            true,
+						Sensitive:           true,
+						Validators:          []validator.String{framework.BytesText(8192, "payload_base64")},
+					},
+					"payload_base64": schema.StringAttribute{
+						MarkdownDescription: "A payload for the firewall's host, at most 8 KiB (8192 bytes) once decoded. Set as base64 (the standard alphabet, padded), for data that isn't text, such as gzip; `payload` sets it as text instead, and only one of them may be set. At most 8192 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported firewall has none.",
+						Optional:            true,
+						Sensitive:           true,
+						Validators:          []validator.String{framework.BytesBase64(8192, "payload")},
+					},
 				},
 			},
 			"peers": schema.ListNestedAttribute{
@@ -487,17 +499,21 @@ func firewall_PlacementToProto(o types.Object) *firewallsv1.Placement {
 
 func firewall_OptionsAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"tier":  types.StringType,
-		"slots": types.Int64Type,
-		"note":  types.StringType,
+		"tier":           types.StringType,
+		"slots":          types.Int64Type,
+		"note":           types.StringType,
+		"payload":        types.StringType,
+		"payload_base64": types.StringType,
 	}
 }
 
 func firewall_OptionsFromProto(p *firewallsv1.Options, prior types.Object) types.Object {
 	return types.ObjectValueMust(firewall_OptionsAttrTypes(), map[string]attr.Value{
-		"tier":  types.StringValue(p.GetTier()),
-		"slots": types.Int64Value(int64(p.GetSlots())),
-		"note":  framework.Optional(framework.Attr(prior, "note", types.StringNull()), types.StringValue(p.GetNote()), p.GetNote() == ""),
+		"tier":           types.StringValue(p.GetTier()),
+		"slots":          types.Int64Value(int64(p.GetSlots())),
+		"note":           framework.Optional(framework.Attr(prior, "note", types.StringNull()), types.StringValue(p.GetNote()), p.GetNote() == ""),
+		"payload":        framework.Attr(prior, "payload", types.StringNull()),
+		"payload_base64": framework.Attr(prior, "payload_base64", types.StringNull()),
 	})
 }
 
@@ -506,9 +522,10 @@ func firewall_OptionsToProto(o types.Object) *firewallsv1.Options {
 		return nil
 	}
 	return &firewallsv1.Options{
-		Tier:  framework.Attr(o, "tier", types.StringNull()).ValueString(),
-		Slots: int32(framework.Attr(o, "slots", types.Int64Null()).ValueInt64()),
-		Note:  framework.Attr(o, "note", types.StringNull()).ValueString(),
+		Tier:    framework.Attr(o, "tier", types.StringNull()).ValueString(),
+		Slots:   int32(framework.Attr(o, "slots", types.Int64Null()).ValueInt64()),
+		Note:    framework.Attr(o, "note", types.StringNull()).ValueString(),
+		Payload: framework.Bytes(framework.Attr(o, "payload", types.StringNull()), framework.Attr(o, "payload_base64", types.StringNull())),
 	}
 }
 

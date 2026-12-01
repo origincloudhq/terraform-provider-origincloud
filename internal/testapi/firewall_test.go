@@ -1,8 +1,11 @@
 package testapi
 
 import (
+	"bytes"
+	"encoding/base64"
 	"fmt"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
@@ -381,6 +384,74 @@ func TestImmutableNestedFields(t *testing.T) {
   options = { note = "y", tier = "premium" }`, plancheck.ResourceActionUpdate,
 				resource.TestCheckResourceAttr(firewall, "peers.0.port", "8443"),
 			),
+		},
+	})
+}
+
+// A bytes field is two sensitive attributes, as text and as base64, sent
+// as its bytes. The API never answers with it, so the state keeps what was
+// configured, and the plan checks its size and its base64.
+func TestBytesFields(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeFirewalls(t)
+	sent := func(want []byte) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			if got := fake.lastPayload(); !bytes.Equal(got, want) {
+				return fmt.Errorf("the API got %d bytes, want %d", len(got), len(want))
+			}
+			return nil
+		}
+	}
+	payload := tfjsonpath.New("options").AtMapKey("payload")
+	gzip := []byte{0x1f, 0x8b, 0x08, 0x00, 0xff, 0x00}
+	encoded := base64.StdEncoding.EncodeToString(gzip)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{
+				Config:      firewallConfig(fake, `options = { payload = "a", payload_base64 = "YQ==" }`),
+				ExpectError: regexp.MustCompile(`cannot be set together with`),
+			},
+			{
+				Config:      firewallConfig(fake, `options = { payload_base64 = "not base64" }`),
+				ExpectError: regexp.MustCompile(`Invalid base64`),
+			},
+			{
+				Config:      firewallConfig(fake, `options = { payload = "`+strings.Repeat("x", 8193)+`" }`),
+				ExpectError: regexp.MustCompile(`The value is 8193 bytes, at most 8192`),
+			},
+			{
+				Config:      firewallConfig(fake, `options = { payload_base64 = "`+base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 8193))+`" }`),
+				ExpectError: regexp.MustCompile(`The value is 8193 bytes, at most 8192`),
+			},
+			// Text is sent as its UTF-8 bytes, and kept in the state.
+			{
+				Config: firewallConfig(fake, `options = { payload = "#cloud-config\nä" }`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectSensitiveValue(firewall, payload),
+					plancheck.ExpectSensitiveValue(firewall, tfjsonpath.New("options").AtMapKey("payload_base64")),
+				}},
+				Check: resource.ComposeTestCheckFunc(
+					sent([]byte("#cloud-config\nä")),
+					resource.TestCheckResourceAttr(firewall, "options.payload", "#cloud-config\nä"),
+					resource.TestCheckNoResourceAttr(firewall, "options.payload_base64"),
+				),
+			},
+			// Read back without it, the state still has it: nothing to do.
+			{
+				Config:             firewallConfig(fake, `options = { payload = "#cloud-config\nä" }`),
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: false,
+			},
+			// Binary data goes as base64, decoded.
+			{
+				Config: firewallConfig(fake, `options = { payload_base64 = "`+encoded+`" }`),
+				Check: resource.ComposeTestCheckFunc(
+					sent(gzip),
+					resource.TestCheckResourceAttr(firewall, "options.payload_base64", encoded),
+					resource.TestCheckNoResourceAttr(firewall, "options.payload"),
+				),
+			},
 		},
 	})
 }

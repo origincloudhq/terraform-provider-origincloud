@@ -17,9 +17,8 @@ A VPC's end of its site-to-site VPN tunnels.
 
 ### Required
 
-- `floating_ip` (String) The full name of the floating IP the tunnels use as the gateway's public address, of the same project and zone. While the gateway holds it, the floating IP can be neither associated with a network interface nor deleted. It stays allocated when the gateway is deleted. Changing it replaces the vpn gateway.
 - `project` (String) The project the vpn gateway is in. Changing it replaces the vpn gateway.
-- `vpc` (String) The full name of the VPC the gateway serves, of the same project, in the zone's region. A VPC has at most one VPN gateway. Changing it replaces the vpn gateway.
+- `vpc` (String) The full name of the VPC the gateway serves, of the same project, in the zone's region. A VPC may have several VPN gateways. Changing it replaces the vpn gateway.
 - `zone` (String) The zone the vpn gateway is in. Changing it replaces the vpn gateway.
 
 ### Optional

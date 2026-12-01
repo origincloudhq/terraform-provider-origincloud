@@ -31,9 +31,8 @@ Read-Only:
 
 - `create_time` (String) When the VPN gateway was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The principal that created the VPN gateway, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
-- `floating_ip` (String) The full name of the floating IP the tunnels use as the gateway's public address, of the same project and zone. While the gateway holds it, the floating IP can be neither associated with a network interface nor deleted. It stays allocated when the gateway is deleted.
 - `id` (String) The vpn gateway's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/vpnGateways/{vpn_gateway}`: what an argument that refers to the vpn gateway takes. `name` is the relative name, without the host.
 - `name` (String) The gateway's resource name.
 - `state` (String) Where the gateway is in serving its tunnels. One of `PLACING`, `ACTIVE`, `UNPLACEABLE`.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
-- `vpc` (String) The full name of the VPC the gateway serves, of the same project, in the zone's region. A VPC has at most one VPN gateway.
+- `vpc` (String) The full name of the VPC the gateway serves, of the same project, in the zone's region. A VPC may have several VPN gateways.

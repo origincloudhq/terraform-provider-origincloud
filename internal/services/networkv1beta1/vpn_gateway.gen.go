@@ -24,7 +24,6 @@ type vpnGatewayModel struct {
 	Zone       types.String `tfsdk:"zone"`
 	Name       types.String `tfsdk:"name"`
 	Vpc        types.String `tfsdk:"vpc"`
-	FloatingIp types.String `tfsdk:"floating_ip"`
 	State      types.String `tfsdk:"state"`
 	CreateTime types.String `tfsdk:"create_time"`
 	Creator    types.String `tfsdk:"creator"`
@@ -56,13 +55,7 @@ func vpnGatewaySchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"vpc": schema.StringAttribute{
-				MarkdownDescription: "The full name of the VPC the gateway serves, of the same project, in the zone's region. A VPC has at most one VPN gateway. Changing it replaces the vpn gateway.",
-				Required:            true,
-				Validators:          []validator.String{framework.FullNameReference()},
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"floating_ip": schema.StringAttribute{
-				MarkdownDescription: "The full name of the floating IP the tunnels use as the gateway's public address, of the same project and zone. While the gateway holds it, the floating IP can be neither associated with a network interface nor deleted. It stays allocated when the gateway is deleted. Changing it replaces the vpn gateway.",
+				MarkdownDescription: "The full name of the VPC the gateway serves, of the same project, in the zone's region. A VPC may have several VPN gateways. Changing it replaces the vpn gateway.",
 				Required:            true,
 				Validators:          []validator.String{framework.FullNameReference()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
@@ -91,10 +84,9 @@ func vpnGatewaySchema() schema.Schema {
 
 func vpnGatewayToProto(m *vpnGatewayModel) *v1beta1.VpnGateway {
 	return &v1beta1.VpnGateway{
-		Name:       m.Name.ValueString(),
-		Vpc:        m.Vpc.ValueString(),
-		FloatingIp: m.FloatingIp.ValueString(),
-		Tags:       framework.StringMapToProto(m.Tags),
+		Name: m.Name.ValueString(),
+		Vpc:  m.Vpc.ValueString(),
+		Tags: framework.StringMapToProto(m.Tags),
 	}
 }
 
@@ -112,7 +104,6 @@ func vpnGatewayFromProto(p *v1beta1.VpnGateway, m *vpnGatewayModel) error {
 	m.Zone = types.StringValue(values[1])
 	m.Name = types.StringValue(p.GetName())
 	m.Vpc = types.StringValue(p.GetVpc())
-	m.FloatingIp = types.StringValue(p.GetFloatingIp())
 	m.State = types.StringValue(p.GetState().String())
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
@@ -125,7 +116,7 @@ func vpnGatewayResource() framework.ResourceSpec[vpnGatewayModel, *v1beta1.VpnGa
 		TypeName:   "_network_vpn_gateway",
 		Pattern:    "projects/{project}/zones/{zone}/vpnGateways/{vpn_gateway}",
 		Service:    "network",
-		References: map[string]string{"vpc": "network", "floating_ip": "network"},
+		References: map[string]string{"vpc": "network"},
 		Schema:     vpnGatewaySchema(),
 		Name:       func(m *vpnGatewayModel) string { return m.Name.ValueString() },
 		ToProto:    vpnGatewayToProto,
@@ -169,7 +160,6 @@ type vpnGatewayItemModel struct {
 	ID         types.String `tfsdk:"id"`
 	Name       types.String `tfsdk:"name"`
 	Vpc        types.String `tfsdk:"vpc"`
-	FloatingIp types.String `tfsdk:"floating_ip"`
 	State      types.String `tfsdk:"state"`
 	CreateTime types.String `tfsdk:"create_time"`
 	Creator    types.String `tfsdk:"creator"`
@@ -184,7 +174,6 @@ func vpnGatewayItemFromProto(p *v1beta1.VpnGateway, m *vpnGatewayItemModel) erro
 	m.ID = id
 	m.Name = types.StringValue(p.GetName())
 	m.Vpc = types.StringValue(p.GetVpc())
-	m.FloatingIp = types.StringValue(p.GetFloatingIp())
 	m.State = types.StringValue(p.GetState().String())
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
@@ -225,11 +214,7 @@ func vpnGatewayListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"vpc": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the VPC the gateway serves, of the same project, in the zone's region. A VPC has at most one VPN gateway.",
-							Computed:            true,
-						},
-						"floating_ip": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the floating IP the tunnels use as the gateway's public address, of the same project and zone. While the gateway holds it, the floating IP can be neither associated with a network interface nor deleted. It stays allocated when the gateway is deleted.",
+							MarkdownDescription: "The full name of the VPC the gateway serves, of the same project, in the zone's region. A VPC may have several VPN gateways.",
 							Computed:            true,
 						},
 						"state": schema1.StringAttribute{

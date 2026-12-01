@@ -165,6 +165,18 @@ func launchTemplateSchema() schema.Schema {
 						Validators:          []validator.String{framework.OneOf("STOP", "TERMINATE")},
 						PlanModifiers:       []planmodifier.String{stringplanmodifier.UseNonNullStateForUnknown()},
 					},
+					"user_data": schema.StringAttribute{
+						MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as text, sent as its UTF-8 bytes; `user_data_base64` sets it as base64 instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported launch template has none.",
+						Optional:            true,
+						Sensitive:           true,
+						Validators:          []validator.String{framework.BytesText(16384, "user_data_base64")},
+					},
+					"user_data_base64": schema.StringAttribute{
+						MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as base64 (the standard alphabet, padded), for data that isn't text, such as gzip; `user_data` sets it as text instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported launch template has none.",
+						Optional:            true,
+						Sensitive:           true,
+						Validators:          []validator.String{framework.BytesBase64(16384, "user_data")},
+					},
 				},
 			},
 			"default_version": schema.Int64Attribute{
@@ -217,6 +229,8 @@ func launchTemplate_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 		"network_interfaces": types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
 		"local_disks":        types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()}},
 		"shutdown_behavior":  types.StringType,
+		"user_data":          types.StringType,
+		"user_data_base64":   types.StringType,
 	}
 }
 
@@ -233,6 +247,8 @@ func launchTemplate_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateData, p
 		"network_interfaces": framework.Optional(framework.Attr(prior, "network_interfaces", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()})), framework.MessageList(launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), framework.Attr(prior, "network_interfaces", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()})), launchTemplate_LaunchTemplateData_NetworkInterfacesFromProto), len(p.GetNetworkInterfaces()) == 0),
 		"local_disks":        framework.Optional(framework.Attr(prior, "local_disks", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()})), framework.MessageList(launchTemplate_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), framework.Attr(prior, "local_disks", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()})), launchTemplate_LaunchTemplateData_LocalDisksFromProto), len(p.GetLocalDisks()) == 0),
 		"shutdown_behavior":  framework.ChosenEnum(p.GetShutdownBehavior()),
+		"user_data":          framework.Attr(prior, "user_data", types.StringNull()),
+		"user_data_base64":   framework.Attr(prior, "user_data_base64", types.StringNull()),
 	})
 }
 
@@ -256,6 +272,7 @@ func launchTemplate_LaunchTemplateDataToProto(o types.Object) *v1beta1.LaunchTem
 			return launchTemplate_LaunchTemplateData_LocalDisksToProto(e.(types.Object))
 		}),
 		ShutdownBehavior: v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[framework.Attr(o, "shutdown_behavior", types.StringNull()).ValueString()]),
+		UserData:         framework.Bytes(framework.Attr(o, "user_data", types.StringNull()), framework.Attr(o, "user_data_base64", types.StringNull())),
 	}
 }
 

@@ -717,10 +717,12 @@ func (x *Placement) GetHost() string {
 }
 
 type Options struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Tier          string                 `protobuf:"bytes,1,opt,name=tier,proto3" json:"tier,omitempty"`
-	Slots         int32                  `protobuf:"varint,2,opt,name=slots,proto3" json:"slots,omitempty"`
-	Note          string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Tier  string                 `protobuf:"bytes,1,opt,name=tier,proto3" json:"tier,omitempty"`
+	Slots int32                  `protobuf:"varint,2,opt,name=slots,proto3" json:"slots,omitempty"`
+	Note  string                 `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// A payload for the firewall's host, at most 8 KiB (8192 bytes) once decoded.
+	Payload       []byte `protobuf:"bytes,4,opt,name=payload,proto3" json:"payload,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -774,6 +776,13 @@ func (x *Options) GetNote() string {
 		return x.Note
 	}
 	return ""
+}
+
+func (x *Options) GetPayload() []byte {
+	if x != nil {
+		return x.Payload
+	}
+	return nil
 }
 
 type Peer struct {
@@ -2425,11 +2434,12 @@ const file_test_firewalls_v1_firewalls_proto_rawDesc = "" +
 	"\x04note\x18\x02 \x01(\tB\x03\xe0A\x01R\x04note\"?\n" +
 	"\tPlacement\x12\x19\n" +
 	"\x05group\x18\x01 \x01(\tB\x03\xe0A\x02R\x05group\x12\x17\n" +
-	"\x04host\x18\x02 \x01(\tB\x03\xe0A\x03R\x04host\"V\n" +
+	"\x04host\x18\x02 \x01(\tB\x03\xe0A\x03R\x04host\"x\n" +
 	"\aOptions\x12\x17\n" +
 	"\x04tier\x18\x01 \x01(\tB\x03\xe0A\x05R\x04tier\x12\x19\n" +
 	"\x05slots\x18\x02 \x01(\x05B\x03\xe0A\x05R\x05slots\x12\x17\n" +
-	"\x04note\x18\x03 \x01(\tB\x03\xe0A\x01R\x04note\"]\n" +
+	"\x04note\x18\x03 \x01(\tB\x03\xe0A\x01R\x04note\x12 \n" +
+	"\apayload\x18\x04 \x01(\fB\x06\xe0A\x01\xe0A\x04R\apayload\"]\n" +
 	"\x04Peer\x12\x1d\n" +
 	"\aaddress\x18\x01 \x01(\tB\x03\xe0A\x02R\aaddress\x12\x1d\n" +
 	"\alatency\x18\x02 \x01(\x05B\x03\xe0A\x03R\alatency\x12\x17\n" +
