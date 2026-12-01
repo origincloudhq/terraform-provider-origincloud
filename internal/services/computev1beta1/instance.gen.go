@@ -46,6 +46,8 @@ type instanceModel struct {
 	LaunchTemplate     types.String `tfsdk:"launch_template"`
 	LocalDisks         types.List   `tfsdk:"local_disks"`
 	ShutdownBehavior   types.String `tfsdk:"shutdown_behavior"`
+	UserData           types.String `tfsdk:"user_data"`
+	UserDataBase64     types.String `tfsdk:"user_data_base64"`
 }
 
 func instanceSchema() schema.Schema {
@@ -261,6 +263,20 @@ func instanceSchema() schema.Schema {
 				Validators:          []validator.String{framework.OneOf("STOP", "TERMINATE")},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"user_data": schema.StringAttribute{
+				MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as text, sent as its UTF-8 bytes; `user_data_base64` sets it as base64 instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported instance has it only if the caller holds the permission to read it, which `GetInstanceUserData` needs. Changing it replaces the instance, unless its `state` is `STOPPED`: then it is changed in place.",
+				Optional:            true,
+				Sensitive:           true,
+				Validators:          []validator.String{framework.BytesText(16384, "user_data_base64")},
+				PlanModifiers:       []planmodifier.String{framework.BytesReplaceUnlessIn("user_data", "user_data_base64", "state", "STOPPED")},
+			},
+			"user_data_base64": schema.StringAttribute{
+				MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as base64 (the standard alphabet, padded), for data that isn't text, such as gzip; `user_data` sets it as text instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported instance has it only if the caller holds the permission to read it, which `GetInstanceUserData` needs. Changing it replaces the instance, unless its `state` is `STOPPED`: then it is changed in place.",
+				Optional:            true,
+				Sensitive:           true,
+				Validators:          []validator.String{framework.BytesBase64(16384, "user_data")},
+				PlanModifiers:       []planmodifier.String{framework.BytesReplaceUnlessIn("user_data", "user_data_base64", "state", "STOPPED")},
+			},
 		},
 	}
 }
@@ -463,12 +479,35 @@ func instanceResource() framework.ResourceSpec[instanceModel, *v1beta1.Instance]
 			return mask
 		},
 		Gone: func(p *v1beta1.Instance) bool { return p.GetState() == v1beta1.Instance_TERMINATED },
+		Input: &framework.BytesInput[instanceModel, *v1beta1.Instance]{
+			Singular: "user data",
+			Text:     func(m *instanceModel) *types.String { return &m.UserData },
+			Base64:   func(m *instanceModel) *types.String { return &m.UserDataBase64 },
+			Set: func(ctx context.Context, client *core.Client, name string, data []byte) (*core.Operation[*v1beta1.Instance], error) {
+				return v1beta1.NewInstanceClient(client).SetInstanceUserData(ctx, &v1beta1.SetInstanceUserDataRequest{Name: name + "/userData", UserData: data})
+			},
+			Get: func(ctx context.Context, client *core.Client, name string) ([]byte, error) {
+				got, err := v1beta1.NewInstanceClient(client).GetInstanceUserData(ctx, &v1beta1.GetInstanceUserDataRequest{Name: name + "/userData"})
+				if err != nil {
+					return nil, err
+				}
+				return got.GetUserData(), nil
+			},
+		},
 		Create: func(ctx context.Context, client *core.Client, plan *instanceModel) (*core.Operation[*v1beta1.Instance], error) {
+			recipe := instanceLaunchOverrides(instanceToProto(plan))
+			recipe.UserData = framework.Bytes(plan.UserData, plan.UserDataBase64)
 			if plan.LaunchTemplate.ValueString() != "" {
 				return v1beta1.NewInstanceClient(client).LaunchInstance(ctx, &v1beta1.LaunchInstanceRequest{
 					Parent:             "projects/" + plan.Project.ValueString() + "/zones/" + plan.Zone.ValueString(),
 					LaunchTemplate:     plan.LaunchTemplate.ValueString(),
-					LaunchTemplateData: instanceLaunchOverrides(instanceToProto(plan)),
+					LaunchTemplateData: recipe,
+				})
+			}
+			if len(recipe.UserData) > 0 {
+				return v1beta1.NewInstanceClient(client).LaunchInstance(ctx, &v1beta1.LaunchInstanceRequest{
+					Parent:             "projects/" + plan.Project.ValueString() + "/zones/" + plan.Zone.ValueString(),
+					LaunchTemplateData: recipe,
 				})
 			}
 			return v1beta1.NewInstanceClient(client).CreateInstance(ctx, &v1beta1.CreateInstanceRequest{

@@ -331,6 +331,13 @@ func TestNoResourceOrDataSourceReturnsAPrivateKey(t *testing.T) {
 		// the state at all.
 		"origincloud_secret_manager_secret_version.payload":    true,
 		"origincloud_secret_manager_secret_version.payload_wo": true,
+		// An instance's user data, which the user gives the API as its recipe:
+		// arguments the API never returns, which an import reads back when the
+		// caller may. Anyone on the instance can read it, so it is no place
+		// for a secret, but it is sensitive all the same, so it doesn't show
+		// in plans.
+		"origincloud_compute_instance.user_data":        true,
+		"origincloud_compute_instance.user_data_base64": true,
 		// What the data source reads of one: its value, through
 		// AccessSecretVersion, in the state of the configuration that reads it.
 		"data.origincloud_secret_manager_secret_version.payload": true,

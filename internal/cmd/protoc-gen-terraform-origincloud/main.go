@@ -111,6 +111,9 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkRevisionsFound(gen.Files); err != nil {
 		return err
 	}
+	if err := checkUserInputsFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkLaunchesFound(gen.Files); err != nil {
 		return err
 	}
@@ -157,6 +160,10 @@ type resourceType struct {
 	// of a field, or is launched from a recipe (revisions.go, launches.go).
 	revision *resolvedRevision
 	launch   *resolvedLaunch
+	// userInput is set for a launch with a bytes field of its recipe that
+	// no answer returns, which methods of its own read and change
+	// (userdata.go).
+	userInput *resolvedUserInput
 	// addition is set for a resource type that custom methods add and
 	// destroy (additions.go): they are its create and delete.
 	addition *resolvedAddition
@@ -311,6 +318,9 @@ func generateFile(gen *protogen.Plugin, f *protogen.File, packages *[]*servicePa
 				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
 			}
 			if err := applyLaunch(&t); err != nil {
+				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
+			}
+			if err := applyUserInput(&t); err != nil {
 				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
 			}
 			g := gen.NewGeneratedFile(path.Join(servicesDir, pkg, snake(t.singular)+".gen.go"), p.importPath())
@@ -599,6 +609,9 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 
 	generateMoves(g, t)
 	generateRevision(g, t, message, client)
+	if t.userInput != nil {
+		generateUserInput(g, t, model, message, client)
+	}
 
 	// Create
 	if t.create == nil {
@@ -724,6 +737,7 @@ func generateSpelled(g *protogen.GeneratedFile, model string, attrs []attribute)
 
 // generateCreate writes the spec's create.
 func generateCreate(g *protogen.GeneratedFile, t resourceType, model, message, client string) error {
+	c := conv{g}
 	ctx := g.QualifiedGoIdent(contextPackage.Ident("Context"))
 	coreClient := "*" + g.QualifiedGoIdent(corePackage.Ident("Client"))
 	createInput := t.create.Input
@@ -742,15 +756,31 @@ func generateCreate(g *protogen.GeneratedFile, t resourceType, model, message, c
 	}
 	if t.launch != nil {
 		// Launched from a template when one is set, with the arguments
-		// the configuration sets as its overrides.
+		// the configuration sets as its overrides. The user input is part
+		// of the recipe, so a launch without a template that sets one is a
+		// launch from the recipe alone: CreateInstance has no field for it.
+		recipe := t.launch.overrides + "(" + lowerFirst(t.message.GoIdent.GoName) + "ToProto(plan))"
+		if t.userInput != nil {
+			g.P("recipe := ", recipe)
+			g.P("recipe.", t.userInput.recipe.GoName, " = ", c.framework("Bytes"), "(plan.", camel(string(t.userInput.field)), ", plan.", camel(string(t.userInput.field)), "Base64)")
+			recipe = "recipe"
+		}
 		template := "plan." + camel(string(t.launch.template))
 		g.P("if ", template, ".ValueString() != \"\" {")
 		g.P("return ", client, ".", t.launch.method.GoName, "(ctx, &", g.QualifiedGoIdent(t.launch.method.Input.GoIdent), "{")
 		g.P("Parent: ", parentExpression(g, t, "plan"), ",")
 		g.P(fieldNamed(t.launch.method.Input, string(t.launch.template)).GoName, ": ", template, ".ValueString(),")
-		g.P(fieldNamed(t.launch.method.Input, string(t.launch.data)).GoName, ": ", t.launch.overrides, "(", lowerFirst(t.message.GoIdent.GoName), "ToProto(plan)),")
+		g.P(fieldNamed(t.launch.method.Input, string(t.launch.data)).GoName, ": ", recipe, ",")
 		g.P("})")
 		g.P("}")
+		if t.userInput != nil {
+			g.P("if len(recipe.", t.userInput.recipe.GoName, ") > 0 {")
+			g.P("return ", client, ".", t.launch.method.GoName, "(ctx, &", g.QualifiedGoIdent(t.launch.method.Input.GoIdent), "{")
+			g.P("Parent: ", parentExpression(g, t, "plan"), ",")
+			g.P(fieldNamed(t.launch.method.Input, string(t.launch.data)).GoName, ": recipe,")
+			g.P("})")
+			g.P("}")
+		}
 	}
 	g.P("return ", client, ".", t.create.GoName, "(ctx, &", g.QualifiedGoIdent(createInput.GoIdent), "{")
 	if id := t.idField(); id != nil {

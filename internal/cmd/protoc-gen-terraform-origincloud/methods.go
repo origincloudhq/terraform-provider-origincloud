@@ -44,8 +44,6 @@ var methodsNotManaged = []notManaged{
 	{"origincloud.billing.v1beta1.LegalAcceptanceService.QueryLegalRequirements", "what an organization still has to accept at the moment it asks, not state"},
 	{"origincloud.billing.v1beta1.PriceListService.GetPriceList", "the prices in effect now, which no configuration sets or refers to"},
 	{"origincloud.compute.v1beta1.LaunchTemplateService.DeleteLaunchTemplateVersion", "a version is a revision of the template's recipe and stays with the template's history; deleting origincloud_compute_launch_template deletes them all"},
-	{"origincloud.compute.v1beta1.InstanceService.GetInstanceUserData", "the instance's user data is a type not exposed: its read needs a permission of its own"},
-	{"origincloud.compute.v1beta1.InstanceService.SetInstanceUserData", "the instance's user data is a type not exposed: it changes only while the instance is stopped"},
 	{"origincloud.compute.v1beta1.InstanceService.StartInstance", "a change of an instance's power state, an action rather than configuration"},
 	{"origincloud.compute.v1beta1.InstanceService.StopInstance", "a change of an instance's power state, an action rather than configuration"},
 	{"origincloud.dns.v1beta1.HostedZoneService.VerifyHostedZone", "checks a public zone's challenge now, which the platform also checks on its own; the TXT record it checks is created after the zone, often with another provider"},

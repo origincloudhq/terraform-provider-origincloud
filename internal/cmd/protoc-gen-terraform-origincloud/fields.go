@@ -277,6 +277,18 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 			attrs = append(attrs, a)
 		}
 	}
+	if t.userInput != nil && forResource {
+		more, err := userInputAttributes(t)
+		if err != nil {
+			return nil, err
+		}
+		for _, a := range more {
+			if slices.ContainsFunc(attrs, func(b attribute) bool { return b.name == a.name }) {
+				return nil, fmt.Errorf("user input: the attribute %s is already a field's", a.name)
+			}
+			attrs = append(attrs, a)
+		}
+	}
 	options, err := deleteOptionsOf(t)
 	if err != nil {
 		return nil, err

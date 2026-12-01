@@ -349,6 +349,18 @@ to the plugin or `internal/framework`.
   it names the same template, and a number differing from the answered one
   replaces the resource. The arguments the API requires are required only
   without a recipe, and the ones it chooses keep what it answers.
+- A bytes field of a launch's recipe that no answer returns, such as an
+  instance's user data, and that methods of its own read and change on the
+  resource, is a **user input**, declared in `userdata.go`: the resource gets
+  the two attributes of a bytes field (`user_data`, `user_data_base64`), sent
+  in the recipe, so an instance that sets one is launched from its recipe
+  (`LaunchInstance`), the template's included. A change replaces the
+  resource, unless its `state` is the one the API allows the change in
+  (`STOPPED`): then the change method sets it in place and the provider waits
+  for it. The read method needs a permission of its own, so it is called only
+  when the resource is imported, the one time the state doesn't hold the
+  value: a caller without the permission imports it unset. The value is
+  never logged.
 - Every method of a service is called by a generated resource or data
   source, or is **not managed**, such as a query over a window of time
   series, whose answer would change at every plan. Each method not managed
