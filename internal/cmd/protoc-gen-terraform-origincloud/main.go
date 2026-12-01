@@ -117,6 +117,9 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkOutsideFound(gen.Files); err != nil {
 		return err
 	}
+	if err := checkNotExposedFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkCredentialsFound(gen.Files); err != nil {
 		return err
 	}
@@ -402,6 +405,9 @@ func resourceTypes(f *protogen.File, s *protogen.Service, shortcode string) []re
 		descriptor, _ := proto.GetExtension(message.Desc.Options(), annotations.E_Resource).(*annotations.ResourceDescriptor)
 		name := string(message.Desc.Name())
 		if descriptor == nil || string(m.Desc.Name()) != "Get"+name || len(descriptor.GetPattern()) == 0 {
+			continue
+		}
+		if isNotExposed(message) {
 			continue
 		}
 		pattern := descriptor.GetPattern()[0]

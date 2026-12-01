@@ -1251,3 +1251,118 @@ func TestADeleteOptionNeedsABooleanFieldOfTheDeletesRequest(t *testing.T) {
 		t.Errorf("generation failed with %q", failure)
 	}
 }
+
+// withBytes gives Widget a launch recipe, an optional message holding the
+// bytes field user_data with the given behaviours and comment.
+func withBytes(behaviors, comment string) func(*descriptorpb.FileDescriptorProto) {
+	add := withField("Widget", `name: "launch" number: 9 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".test.widgets.v1.Launch" options { [google.api.field_behavior]: OPTIONAL }`,
+		`name: "Launch"
+		 field { name: "user_data" number: 1 label: LABEL_OPTIONAL type: TYPE_BYTES options { `+behaviors+` } }`)
+	return func(file *descriptorpb.FileDescriptorProto) {
+		add(file)
+		if comment != "" {
+			withComment("Launch", "user_data", comment)(file)
+		}
+	}
+}
+
+// An INPUT_ONLY bytes field is two sensitive strings, the text and its
+// base64, that conflict, and are checked against the limit its comment
+// states. One message sends them as one value, and the API never answers
+// with it: the state keeps the plan's, and a data source has neither.
+func TestABytesFieldIsTwoSensitiveStrings(t *testing.T) {
+	files, failure := run(t, withBytes(`[google.api.field_behavior]: OPTIONAL [google.api.field_behavior]: INPUT_ONLY`,
+		"Cloud-init data, at most 16 KiB (16384 bytes) once decoded."))
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	code := files["internal/services/widgetsv1/widget.gen.go"]
+	contains(t, "widget.gen.go", code,
+		`"user_data": schema.StringAttribute{`,
+		`"user_data_base64": schema.StringAttribute{`,
+		`Sensitive: true, Validators: []validator.String{framework.BytesText(16384, "user_data_base64")},`,
+		`Sensitive: true, Validators: []validator.String{framework.BytesBase64(16384, "user_data")},`,
+		`UserData: framework.Bytes(framework.Attr(o, "user_data", types.StringNull()), framework.Attr(o, "user_data_base64", types.StringNull())),`,
+		`"user_data": framework.Attr(prior, "user_data", types.StringNull()),`,
+		`"user_data_base64": framework.Attr(prior, "user_data_base64", types.StringNull()),`,
+	)
+	if n := strings.Count(code, "UserData:"); n != 1 {
+		t.Errorf("the field is set %d times, not once:\n%s", n, code)
+	}
+	if strings.Contains(files["internal/services/widgetsv1/widget_data_source.gen.go"], "user_data") {
+		t.Errorf("the data source has the input-only bytes field")
+	}
+}
+
+func TestBytesFieldsThatFailGeneration(t *testing.T) {
+	const comment = "Data, at most 16384 bytes."
+	for _, tc := range []struct {
+		name   string
+		change func(*descriptorpb.FileDescriptorProto)
+		want   string
+	}{
+		{
+			name:   "not input-only",
+			change: withBytes(`[google.api.field_behavior]: OPTIONAL`, comment),
+			want:   "Launch: field user_data: a bytes field is supported only when it is INPUT_ONLY and OPTIONAL",
+		},
+		{
+			name:   "required",
+			change: withBytes(`[google.api.field_behavior]: REQUIRED [google.api.field_behavior]: INPUT_ONLY`, comment),
+			want:   "Launch: field user_data: a bytes field is supported only when it is INPUT_ONLY and OPTIONAL",
+		},
+		{
+			name:   "output-only",
+			change: withBytes(`[google.api.field_behavior]: OUTPUT_ONLY`, comment),
+			want:   "Launch: field user_data: a bytes field is supported only when it is INPUT_ONLY and OPTIONAL",
+		},
+		{
+			name:   "no limit",
+			change: withBytes(`[google.api.field_behavior]: OPTIONAL [google.api.field_behavior]: INPUT_ONLY`, "Some data."),
+			want:   "Launch: field user_data: the comment of a bytes field must state its size limit",
+		},
+		{
+			name:   "at the top level",
+			change: withField("Widget", `name: "blob" number: 9 label: LABEL_OPTIONAL type: TYPE_BYTES options { [google.api.field_behavior]: OPTIONAL [google.api.field_behavior]: INPUT_ONLY }`),
+			want:   "field blob: a bytes field is supported only in a nested message",
+		},
+		{
+			name:   "repeated",
+			change: withField("Widget", `name: "blobs" number: 9 label: LABEL_REPEATED type: TYPE_BYTES options { [google.api.field_behavior]: OPTIONAL }`),
+			want:   "field blobs: repeated bytes fields aren't supported yet",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, failure := run(t, tc.change)
+			if !strings.Contains(failure, tc.want) {
+				t.Errorf("generation failed with %q, want %q", failure, tc.want)
+			}
+		})
+	}
+}
+
+// A type declared not exposed gets no resource or data source, so nothing
+// calls its methods, which then have to be declared not managed; one the
+// API doesn't have fails generation, and one of a package it hasn't yet
+// waits.
+func TestATypeNotExposedGetsNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		resource protoreflect.FullName
+		want     string // empty: generation succeeds
+	}{
+		{"no such type", "test.widgets.v1.Gizmo", "not exposed: no resource type test.widgets.v1.Gizmo"},
+		{"a package the API hasn't yet", "test.gizmos.v1.Gizmo", ""},
+		{"declared", "test.widgets.v1.Widget", "test.widgets.v1.WidgetService.GetWidget: no resource or data source calls it, and it isn't declared not managed by Terraform"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saved := typesNotExposed
+			typesNotExposed = []notExposed{{tc.resource, "a test"}}
+			t.Cleanup(func() { typesNotExposed = saved })
+			_, failure := run(t, nil)
+			if tc.want == "" && failure != "" || !strings.Contains(failure, tc.want) {
+				t.Errorf("generation failed with %q, want %q", failure, tc.want)
+			}
+		})
+	}
+}

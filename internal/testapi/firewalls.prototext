@@ -175,6 +175,7 @@ message_type {
   field { name: "tier" number: 1 label: LABEL_OPTIONAL type: TYPE_STRING json_name: "tier" options { [google.api.field_behavior]: IMMUTABLE } }
   field { name: "slots" number: 2 label: LABEL_OPTIONAL type: TYPE_INT32 json_name: "slots" options { [google.api.field_behavior]: IMMUTABLE } }
   field { name: "note" number: 3 label: LABEL_OPTIONAL type: TYPE_STRING json_name: "note" options { [google.api.field_behavior]: OPTIONAL } }
+  field { name: "payload" number: 4 label: LABEL_OPTIONAL type: TYPE_BYTES json_name: "payload" options { [google.api.field_behavior]: OPTIONAL [google.api.field_behavior]: INPUT_ONLY } }
 }
 message_type {
   name: "Peer"
@@ -362,4 +363,12 @@ message_type {
   name: "UpdateFirewallRequest"
   field { name: "firewall" number: 1 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".test.firewalls.v1.Firewall" json_name: "firewall" }
   field { name: "update_mask" number: 2 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.FieldMask" json_name: "updateMask" }
+}
+
+# The comments the plugin reads: the size limit of Options.payload.
+source_code_info {
+  location {
+    path: [4, 9, 2, 3] span: [0, 0, 0]
+    leading_comments: " A payload for the firewall's host, at most 8 KiB (8192 bytes) once decoded.\n"
+  }
 }

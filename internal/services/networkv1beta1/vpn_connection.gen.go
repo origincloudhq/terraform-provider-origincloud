@@ -37,6 +37,7 @@ type vpnConnectionModel struct {
 	CreateTime         types.String `tfsdk:"create_time"`
 	Creator            types.String `tfsdk:"creator"`
 	Tags               types.Map    `tfsdk:"tags"`
+	FloatingIp         types.String `tfsdk:"floating_ip"`
 }
 
 func vpnConnectionSchema() schema.Schema {
@@ -82,7 +83,7 @@ func vpnConnectionSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"remote_prefixes": schema.ListAttribute{
-				MarkdownDescription: "The prefixes behind the far end that the tunnel carries traffic to, 1 to 20, each in CIDR notation with no bits set past its length, such as `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's IPv4 range, another prefix of the list, or a prefix of another connection of the same VPN gateway, and may not be the default route (an all-zero address with prefix length 0).",
+				MarkdownDescription: "The prefixes behind the far end that the tunnel carries traffic to, 1 to 20, each in CIDR notation with no bits set past its length, such as `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's IPv4 range, another prefix of the list, or a prefix of another connection of any VPN gateway of the VPC, and may not be the default route (an all-zero address with prefix length 0) or either half of it (the lower or the upper half of the IPv4 space, prefix length 1), which the VPC's internet routing holds.",
 				Required:            true,
 				ElementType:         types.StringType,
 				Validators:          []validator.List{framework.ElementCheck{}},
@@ -95,15 +96,15 @@ func vpnConnectionSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"pre_shared_key": schema.StringAttribute{
-				MarkdownDescription: "The preshared key both ends authenticate with. Always empty for now.",
+				MarkdownDescription: "The preshared key both ends authenticate with: 32 random bytes, base64-encoded (44 characters), as WireGuard writes a preshared key and as the far end's IPsec configuration takes it. Set only in the response that created the connection or rotated its key, and empty everywhere else: in a Get, a List, a later GetOperation of that same operation, and the response to a repeat of that request with the same `request_id`.",
 				Computed:            true,
 			},
 			"wireguard_public_key": schema.StringAttribute{
-				MarkdownDescription: "The gateway side's WireGuard public key for this connection, as WireGuard writes it, on a `WIREGUARD` connection. Always empty for now.",
+				MarkdownDescription: "The gateway side's WireGuard public key for this connection, as WireGuard writes it, on a `WIREGUARD` connection: the far end's peer public key. Not a secret; generated with the connection and replaced when its key is rotated. Empty on an `IPSEC` connection.",
 				Computed:            true,
 			},
 			"wireguard_endpoint": schema.StringAttribute{
-				MarkdownDescription: "Where your device reaches the gateway on a `WIREGUARD` connection: the VPN gateway's floating IP and this connection's own UDP port, written `<address>:<port>`. Empty on an `IPSEC` connection.",
+				MarkdownDescription: "Where your device reaches the gateway on a `WIREGUARD` connection: the connection's floating IP and UDP port 51820, written `<address>:<port>`. Empty on an `IPSEC` connection, whose IKE runs on the floating IP's ports 500 and 4500.",
 				Computed:            true,
 			},
 			"tunnel_state": schema.StringAttribute{
@@ -128,6 +129,12 @@ func vpnConnectionSchema() schema.Schema {
 				ElementType:         types.StringType,
 				Validators:          []validator.Map{framework.ElementCheck{}},
 			},
+			"floating_ip": schema.StringAttribute{
+				MarkdownDescription: "The full name of the floating IP the tunnel ends on, the connection's public address, of the same project and in the VPN gateway's zone. While the connection holds it, the floating IP can be neither associated with a network interface, nor a NAT gateway's, nor released. It stays allocated when the connection is deleted. Changing it replaces the vpn connection.",
+				Required:            true,
+				Validators:          []validator.String{framework.FullNameReference()},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
 		},
 	}
 }
@@ -141,6 +148,7 @@ func vpnConnectionToProto(m *vpnConnectionModel) *v1beta1.VpnConnection {
 		RemotePrefixes:  framework.Elements(m.RemotePrefixes, func(e attr.Value) string { return e.(types.String).ValueString() }),
 		IpsecProfile:    v1beta1.VpnConnection_IpsecProfile(v1beta1.VpnConnection_IpsecProfile_value[m.IpsecProfile.ValueString()]),
 		Tags:            framework.StringMapToProto(m.Tags),
+		FloatingIp:      m.FloatingIp.ValueString(),
 	}
 }
 
@@ -170,6 +178,7 @@ func vpnConnectionFromProto(p *v1beta1.VpnConnection, m *vpnConnectionModel) err
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
+	m.FloatingIp = types.StringValue(p.GetFloatingIp())
 	return nil
 }
 
@@ -178,7 +187,7 @@ func vpnConnectionResource() framework.ResourceSpec[vpnConnectionModel, *v1beta1
 		TypeName:   "_network_vpn_connection",
 		Pattern:    "projects/{project}/zones/{zone}/vpnConnections/{vpn_connection}",
 		Service:    "network",
-		References: map[string]string{"vpn_gateway": "network", "customer_gateway": "network"},
+		References: map[string]string{"vpn_gateway": "network", "customer_gateway": "network", "floating_ip": "network"},
 		Schema:     vpnConnectionSchema(),
 		Name:       func(m *vpnConnectionModel) string { return m.Name.ValueString() },
 		ToProto:    vpnConnectionToProto,
@@ -240,6 +249,7 @@ type vpnConnectionItemModel struct {
 	CreateTime         types.String `tfsdk:"create_time"`
 	Creator            types.String `tfsdk:"creator"`
 	Tags               types.Map    `tfsdk:"tags"`
+	FloatingIp         types.String `tfsdk:"floating_ip"`
 }
 
 func vpnConnectionItemFromProto(p *v1beta1.VpnConnection, m *vpnConnectionItemModel) error {
@@ -262,6 +272,7 @@ func vpnConnectionItemFromProto(p *v1beta1.VpnConnection, m *vpnConnectionItemMo
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.StringMap(p.GetTags())
+	m.FloatingIp = types.StringValue(p.GetFloatingIp())
 	return nil
 }
 
@@ -310,7 +321,7 @@ func vpnConnectionListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"remote_prefixes": schema1.ListAttribute{
-							MarkdownDescription: "The prefixes behind the far end that the tunnel carries traffic to, 1 to 20, each in CIDR notation with no bits set past its length, such as `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's IPv4 range, another prefix of the list, or a prefix of another connection of the same VPN gateway, and may not be the default route (an all-zero address with prefix length 0).",
+							MarkdownDescription: "The prefixes behind the far end that the tunnel carries traffic to, 1 to 20, each in CIDR notation with no bits set past its length, such as `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's IPv4 range, another prefix of the list, or a prefix of another connection of any VPN gateway of the VPC, and may not be the default route (an all-zero address with prefix length 0) or either half of it (the lower or the upper half of the IPv4 space, prefix length 1), which the VPC's internet routing holds.",
 							Computed:            true,
 							ElementType:         types.StringType,
 						},
@@ -319,15 +330,15 @@ func vpnConnectionListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"pre_shared_key": schema1.StringAttribute{
-							MarkdownDescription: "The preshared key both ends authenticate with. Always empty for now.",
+							MarkdownDescription: "The preshared key both ends authenticate with: 32 random bytes, base64-encoded (44 characters), as WireGuard writes a preshared key and as the far end's IPsec configuration takes it. Set only in the response that created the connection or rotated its key, and empty everywhere else: in a Get, a List, a later GetOperation of that same operation, and the response to a repeat of that request with the same `request_id`.",
 							Computed:            true,
 						},
 						"wireguard_public_key": schema1.StringAttribute{
-							MarkdownDescription: "The gateway side's WireGuard public key for this connection, as WireGuard writes it, on a `WIREGUARD` connection. Always empty for now.",
+							MarkdownDescription: "The gateway side's WireGuard public key for this connection, as WireGuard writes it, on a `WIREGUARD` connection: the far end's peer public key. Not a secret; generated with the connection and replaced when its key is rotated. Empty on an `IPSEC` connection.",
 							Computed:            true,
 						},
 						"wireguard_endpoint": schema1.StringAttribute{
-							MarkdownDescription: "Where your device reaches the gateway on a `WIREGUARD` connection: the VPN gateway's floating IP and this connection's own UDP port, written `<address>:<port>`. Empty on an `IPSEC` connection.",
+							MarkdownDescription: "Where your device reaches the gateway on a `WIREGUARD` connection: the connection's floating IP and UDP port 51820, written `<address>:<port>`. Empty on an `IPSEC` connection, whose IKE runs on the floating IP's ports 500 and 4500.",
 							Computed:            true,
 						},
 						"tunnel_state": schema1.StringAttribute{
@@ -350,6 +361,10 @@ func vpnConnectionListSchema() schema1.Schema {
 							MarkdownDescription: "Labels of your own, at most 50. The `origin:name` tag is the name the console shows.",
 							Computed:            true,
 							ElementType:         types.StringType,
+						},
+						"floating_ip": schema1.StringAttribute{
+							MarkdownDescription: "The full name of the floating IP the tunnel ends on, the connection's public address, of the same project and in the VPN gateway's zone. While the connection holds it, the floating IP can be neither associated with a network interface, nor a NAT gateway's, nor released. It stays allocated when the connection is deleted.",
+							Computed:            true,
 						},
 					},
 				},

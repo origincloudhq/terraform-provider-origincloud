@@ -80,6 +80,9 @@ type fakeFirewalls struct {
 	masks []string
 	// updates are the firewalls the updates sent, in order.
 	updates []*firewallsv1.Firewall
+	// payload is the options' payload the last create or update sent. Like
+	// an input-only field, it is never answered with.
+	payload []byte
 	// keys are served too, under projects/{project}/keys.
 	keys     map[string]*firewallsv1.Key
 	keyMasks []string
@@ -125,6 +128,7 @@ func (f *fakeFirewalls) serve(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
 			return
 		}
+		f.payload = firewall.GetOptions().GetPayload()
 		f.next++
 		firewall.Name = fmt.Sprintf("%s/fw-%d", path, f.next)
 		f.settle(firewall)
@@ -155,7 +159,8 @@ func (f *fakeFirewalls) serve(w http.ResponseWriter, r *http.Request) {
 			}
 			mask := r.URL.Query().Get("updateMask")
 			f.masks = append(f.masks, mask)
-			f.updates = append(f.updates, update)
+			f.updates = append(f.updates, proto.Clone(update).(*firewallsv1.Firewall))
+			f.payload = update.GetOptions().GetPayload()
 			fields := firewall.ProtoReflect().Descriptor().Fields()
 			for _, name := range strings.Split(mask, ",") {
 				field := fields.ByJSONName(name)
@@ -201,6 +206,7 @@ func (f *fakeFirewalls) settle(firewall *firewallsv1.Firewall) {
 		if options.Slots == 0 {
 			options.Slots = 4
 		}
+		options.Payload = nil
 	}
 	for _, peer := range firewall.GetPeers() {
 		peer.Latency = int32(len(peer.GetAddress()))
@@ -226,6 +232,12 @@ func (f *fakeFirewalls) lastMask() (string, *firewallsv1.Firewall) {
 		return "", nil
 	}
 	return f.masks[len(f.masks)-1], f.updates[len(f.updates)-1]
+}
+
+func (f *fakeFirewalls) lastPayload() []byte {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.payload)
 }
 
 func (f *fakeFirewalls) updateCount() int {

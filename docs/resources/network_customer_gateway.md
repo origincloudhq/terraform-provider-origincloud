@@ -3,12 +3,12 @@
 page_title: "origincloud_network_customer_gateway Resource - origincloud"
 subcategory: ""
 description: |-
-  The far end of a site-to-site VPN tunnel. A different device, or the same device with a new address or key, is a new customer gateway.
+  The far end of a site-to-site VPN tunnel. A different device, or the same device with a new address, key or port, is a new customer gateway.
 ---
 
 # origincloud_network_customer_gateway (Resource)
 
-The far end of a site-to-site VPN tunnel. A different device, or the same device with a new address or key, is a new customer gateway.
+The far end of a site-to-site VPN tunnel. A different device, or the same device with a new address, key or port, is a new customer gateway.
 
 
 
@@ -25,6 +25,7 @@ The far end of a site-to-site VPN tunnel. A different device, or the same device
 - `display_name` (String) A name of your choosing for the device, at most 63 characters.
 - `ip_address` (String) The device's public IPv4 address. Not an address of a private, shared, loopback, link-local, multicast or reserved range, nor one the platform gives out as floating IPs. An IPsec connection needs it. A WireGuard connection doesn't: without it, the device has to start the tunnel and keep it alive. At least one of `ip_address` and `wireguard_public_key` is set. Changing it replaces the customer gateway.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
+- `wireguard_port` (Number) The UDP port the device's WireGuard listens on, 1 to 65535: its `ListenPort`. Only with `wireguard_public_key` and `ip_address`; none of them can be added later. With it, the VPN gateway starts the tunnel too, also after it moves to another host. Without it, only the device starts it: after a move, the tunnel is down until the device's next handshake, about 15 seconds after it sends traffic that gets no answer, otherwise up to about 2 minutes. 0 or unset: not set. Changing it replaces the customer gateway.
 - `wireguard_public_key` (String) The device's WireGuard public key as WireGuard writes it: 32 bytes in standard base64, 44 characters. A WireGuard connection needs it. Changing it replaces the customer gateway.
 
 ### Read-Only
