@@ -1,6 +1,8 @@
 package provider
 
 import (
+	"bytes"
+	"encoding/base64"
 	"fmt"
 	"regexp"
 	"strings"
@@ -9,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 const (
@@ -414,6 +417,154 @@ data "origincloud_compute_launch_templates" "all" {
 					resource.TestCheckResourceAttr("data.origincloud_compute_launch_templates.all", "launch_templates.#", "1"),
 					resource.TestCheckResourceAttr("data.origincloud_compute_launch_templates.all", "launch_templates.0.version", "1"),
 				),
+			},
+		},
+	})
+}
+
+// recipeConfig returns a configuration whose recipe has the lines.
+func recipeConfig(fake *fakeCompute, lines string) string {
+	return templateConfigTagged(fake, templateType2, lines, "", "")
+}
+
+// userData returns the user data the fake got with each version, by number.
+func userData(fake *fakeCompute) map[int32]string {
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	got := map[int32]string{}
+	for _, t := range fake.templates {
+		for n, v := range t.versions {
+			got[n] = string(v.data.GetUserData())
+		}
+	}
+	return got
+}
+
+// User data is kept in the state although no response returns it. A new
+// version carries it, the state follows that version, and a plan of an
+// unchanged value shows no change.
+func TestALaunchTemplateKeepsItsUserData(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeCompute(t)
+	const cloudConfig = "#cloud-config\nhostname: web\nä"
+	const cloudConfig2 = "#cloud-config\nhostname: web2"
+	text := func(s string) string { return `user_data = "` + strings.ReplaceAll(s, "\n", `\n`) + `"` }
+	sent := func(want map[int32]string) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			got := userData(fake)
+			if len(got) != len(want) {
+				return fmt.Errorf("the API got %q, want %q", got, want)
+			}
+			for n, w := range want {
+				if got[n] != w {
+					return fmt.Errorf("version %d got %q, want %q", n, got[n], w)
+				}
+			}
+			return nil
+		}
+	}
+	sensitive := func(attr string) plancheck.PlanCheck {
+		return plancheck.ExpectSensitiveValue(launchTemplate, tfjsonpath.New("launch_template_data").AtMapKey(attr))
+	}
+	data := "launch_template_data.user_data"
+	encoded := base64.StdEncoding.EncodeToString([]byte{0x1f, 0x8b, 0, 1})
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			// Created with it, sent as its UTF-8 bytes, sensitive in the plan.
+			{
+				Config: recipeConfig(fake, text(cloudConfig)),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					sensitive("user_data"), sensitive("user_data_base64"),
+				}},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(launchTemplate, data, cloudConfig),
+					resource.TestCheckNoResourceAttr(launchTemplate, "launch_template_data.user_data_base64"),
+					sent(map[int32]string{1: cloudConfig}),
+				),
+			},
+			// A second plan shows no change, though the read returns none.
+			{
+				Config:   recipeConfig(fake, text(cloudConfig)),
+				PlanOnly: true,
+			},
+			// A changed value is a new version, which carries it.
+			{
+				Config: recipeConfig(fake, text(cloudConfig2)),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(launchTemplate, plancheck.ResourceActionUpdate),
+				}},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(launchTemplate, data, cloudConfig2),
+					resource.TestCheckResourceAttr(launchTemplate, "latest_version", "2"),
+					sent(map[int32]string{1: cloudConfig, 2: cloudConfig2}),
+				),
+			},
+			{
+				Config:   recipeConfig(fake, text(cloudConfig2)),
+				PlanOnly: true,
+			},
+			// As base64, for data that isn't text.
+			{
+				Config: recipeConfig(fake, `user_data_base64 = "`+encoded+`"`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(launchTemplate, "launch_template_data.user_data_base64", encoded),
+					resource.TestCheckNoResourceAttr(launchTemplate, data),
+					resource.TestCheckResourceAttr(launchTemplate, "latest_version", "3"),
+					sent(map[int32]string{1: cloudConfig, 2: cloudConfig2, 3: "\x1f\x8b\x00\x01"}),
+				),
+			},
+			{
+				Config:   recipeConfig(fake, `user_data_base64 = "`+encoded+`"`),
+				PlanOnly: true,
+			},
+			// Removed, the next version has none.
+			{
+				Config: recipeConfig(fake, ""),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr(launchTemplate, data),
+					resource.TestCheckNoResourceAttr(launchTemplate, "launch_template_data.user_data_base64"),
+					resource.TestCheckResourceAttr(launchTemplate, "latest_version", "4"),
+				),
+			},
+		},
+	})
+}
+
+func TestLaunchTemplateUserDataIsCheckedAtPlanTime(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeCompute(t)
+	tooLarge := regexp.MustCompile(`The value is 16385 bytes, at most 16384`)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{
+				Config:      recipeConfig(fake, `user_data = "`+strings.Repeat("x", 16385)+`"`),
+				ExpectError: tooLarge,
+			},
+			{
+				Config:      recipeConfig(fake, `user_data_base64 = "`+base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 16385))+`"`),
+				ExpectError: tooLarge,
+			},
+			{
+				Config: recipeConfig(fake, `user_data = "a"
+    user_data_base64 = "YQ=="`),
+				ExpectError: regexp.MustCompile(`cannot be set together`),
+			},
+			{
+				Config:      recipeConfig(fake, `user_data_base64 = "not base64"`),
+				ExpectError: regexp.MustCompile(`Invalid base64`),
+			},
+			// The limit itself is fine, and nothing was created before.
+			{
+				Config: recipeConfig(fake, `user_data = "`+strings.Repeat("x", 16384)+`"`),
+				Check: func(*terraform.State) error {
+					if n := versionCount(fake); n != 1 {
+						return fmt.Errorf("%d versions", n)
+					}
+					return nil
+				},
 			},
 		},
 	})
