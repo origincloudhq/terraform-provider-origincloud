@@ -14,5 +14,12 @@ resource "origincloud_compute_launch_template" "web" {
     image_family  = "//compute.origincloudapis.eu/imageFamilies/ubuntu-24-04-minimal"
     key_pair      = origincloud_compute_key_pair.admin.id
     tags          = { role = "web" }
+
+    # cloud-init user data, read at the instance's first boot: the file's
+    # text, or user_data_base64 for data that isn't text, such as gzip. It
+    # is sensitive in Terraform, but anyone on the instance can read it, so
+    # it is no place for a secret. A change adds a version, like any other
+    # change to the recipe.
+    user_data = file("${path.module}/cloud-config.yaml")
   }
 }

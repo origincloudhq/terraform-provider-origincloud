@@ -488,8 +488,11 @@ func (t *fakeTemplate) view(version int32, named bool) *computev1beta1.LaunchTem
 	if named {
 		name = fmt.Sprintf("%s@%d", t.name, version)
 	}
+	// No response returns the user data: v.data keeps it for the tests.
+	data := proto.Clone(v.data).(*computev1beta1.LaunchTemplateData)
+	data.UserData = nil
 	return &computev1beta1.LaunchTemplate{
-		Name: name, LaunchTemplateData: proto.Clone(v.data).(*computev1beta1.LaunchTemplateData),
+		Name: name, LaunchTemplateData: data,
 		DefaultVersion: t.defaultNum, LatestVersion: t.latestNum, CreateTime: t.createTime, Creator: t.creator,
 		Tags: t.tags, Version: version, VersionCreateTime: v.createTime,
 	}
