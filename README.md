@@ -46,7 +46,7 @@ data sources are generated from the API definitions in
 | Resource | `origincloud_network_internet_gateway` | A VPC's way to and from the internet |
 | Resource | `origincloud_network_nat_gateway` | Shared IPv4 egress through one floating IP |
 | Resource | `origincloud_network_route_table` | Routes out of a VPC for the subnets associated with it |
-| Resource | `origincloud_network_route` | A default route through an internet or NAT gateway |
+| Resource | `origincloud_network_route` | A route through an internet, NAT or VPN gateway |
 | Resource | `origincloud_network_route_table_association` | The route table a subnet uses |
 | Resource | `origincloud_network_security_group` | Rules allowing traffic to and from network interfaces |
 | Resource | `origincloud_network_security_group_rule` | The traffic a security group allows in one direction, to or from one peer |
@@ -57,6 +57,9 @@ data sources are generated from the API definitions in
 | Resource | `origincloud_network_network_interface` | Private addresses in one subnet, filtered by security groups |
 | Resource | `origincloud_network_floating_ip` | A public IPv4 address of your own |
 | Resource | `origincloud_network_floating_ip_association` | The network interface a floating IP reaches |
+| Resource | `origincloud_network_vpn_gateway` | A VPC's end of site-to-site VPN tunnels |
+| Resource | `origincloud_network_customer_gateway` | Your end of a site-to-site VPN: a public address, a WireGuard public key, or both |
+| Resource | `origincloud_network_vpn_connection` | An IPsec or WireGuard tunnel on a floating IP, with its preshared key and key rotation |
 | Resource | `origincloud_network_resolver_policy` | How a VPC's resolver answers names outside the platform's own |
 | Resource | `origincloud_network_resolver_policy_association` | The resolver policy a VPC's resolver relays through |
 | Data source | `origincloud_network_vpcs` | The VPCs in a region |
@@ -75,6 +78,9 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_network_network_interfaces` | The network interfaces in a zone |
 | Data source | `origincloud_network_floating_ips` | The floating IPs in a zone |
 | Data source | `origincloud_network_floating_ip_associations` | A floating IP's association |
+| Data source | `origincloud_network_vpn_gateways` | The VPN gateways in a zone |
+| Data source | `origincloud_network_customer_gateways` | The customer gateways in a region |
+| Data source | `origincloud_network_vpn_connections` | The VPN connections in a zone |
 | Data source | `origincloud_network_resolver_policies` | The resolver policies in a region |
 | Data source | `origincloud_network_resolver_policy_associations` | A VPC's resolver policy association |
 | Resource | `origincloud_iam_service_account` | An identity of an organization for software |

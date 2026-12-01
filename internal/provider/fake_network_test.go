@@ -29,7 +29,9 @@ import (
 // resources the tests use: VPCs, subnets, internet gateways, route tables
 // and their routes and associations, security groups and their rules,
 // ACLs and their rules and associations, network interfaces, and floating
-// IPs and their associations.
+// IPs and their associations, VPN gateways, customer gateways and VPN
+// connections, whose preshared key only the answer to the create and to a
+// key rotation carries.
 //
 // Every mutation answers with an operation, named in a zone as the
 // operations API declares, a regional resource's in its region's first
@@ -55,6 +57,10 @@ type fakeNetwork struct {
 	calls []string
 	// refused are the deletes refused because the resource was in use.
 	refused []string
+	// keys are the preshared keys of the VPN connections, by name; keyCount
+	// numbers the ones generated.
+	keys     map[string]string
+	keyCount int
 }
 
 // networkResource is a network resource.
@@ -128,6 +134,18 @@ var networkKinds = map[string]networkKind{
 		prefix: "eni", new: func() networkResource { return new(networkv1beta1.NetworkInterface) },
 		newList: func() proto.Message { return new(networkv1beta1.ListNetworkInterfacesResponse) },
 	},
+	"projects/zones/vpnGateways": {
+		prefix: "vgw", new: func() networkResource { return new(networkv1beta1.VpnGateway) },
+		newList: func() proto.Message { return new(networkv1beta1.ListVpnGatewaysResponse) },
+	},
+	"projects/regions/customerGateways": {
+		prefix: "cgw", new: func() networkResource { return new(networkv1beta1.CustomerGateway) },
+		newList: func() proto.Message { return new(networkv1beta1.ListCustomerGatewaysResponse) },
+	},
+	"projects/zones/vpnConnections": {
+		prefix: "vpn", new: func() networkResource { return new(networkv1beta1.VpnConnection) },
+		newList: func() proto.Message { return new(networkv1beta1.ListVpnConnectionsResponse) },
+	},
 	"projects/zones/floatingIps": {
 		prefix: "fip", new: func() networkResource { return new(networkv1beta1.FloatingIp) },
 		newList: func() proto.Message { return new(networkv1beta1.ListFloatingIpsResponse) },
@@ -145,7 +163,7 @@ var networkKinds = map[string]networkKind{
 var networkCreateTime = time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 
 func newFakeNetwork(t *testing.T) *fakeNetwork {
-	f := &fakeNetwork{resources: map[string]networkResource{}, operations: map[string]*longrunningpb.Operation{}}
+	f := &fakeNetwork{resources: map[string]networkResource{}, keys: map[string]string{}, operations: map[string]*longrunningpb.Operation{}}
 	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.Close)
 	return f
@@ -184,6 +202,10 @@ func (f *fakeNetwork) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	if op, ok := strings.CutSuffix(name, ":wait"); ok && r.Method == http.MethodPost {
 		f.wait(w, op)
+		return
+	}
+	if connection, ok := strings.CutSuffix(name, ":rotateKey"); ok && r.Method == http.MethodPost {
+		f.rotateKey(w, connection)
 		return
 	}
 	segments := strings.Split(name, "/")
@@ -264,11 +286,40 @@ func (f *fakeNetwork) create(w http.ResponseWriter, kind networkKind, collection
 	setNetworkField(m, "creator", protoreflect.ValueOfString("user:test"))
 	setNetworkField(m, "create_time", protoreflect.ValueOfMessage(timestamppb.New(networkCreateTime).ProtoReflect()))
 	f.resources[name] = m
-	f.writeOperation(w, name, f.view(m))
+	response := f.view(m)
+	if connection, ok := m.(*networkv1beta1.VpnConnection); ok {
+		// The one answer that carries the preshared key.
+		f.keyCount++
+		f.keys[name] = fmt.Sprintf("psk-%d", f.keyCount)
+		response.(*networkv1beta1.VpnConnection).PreSharedKey = f.keys[name]
+		if connection.Type == networkv1beta1.VpnConnection_WIREGUARD {
+			connection.WireguardPublicKey = fmt.Sprintf("wgpub-%d", f.keyCount)
+			response.(*networkv1beta1.VpnConnection).WireguardPublicKey = connection.WireguardPublicKey
+		}
+	}
+	f.writeOperation(w, name, response)
+}
+
+// rotateKey replaces the key material of the VPN connection named name, and
+// answers with it: the new preshared key, in this answer only.
+func (f *fakeNetwork) rotateKey(w http.ResponseWriter, name string) {
+	connection, ok := f.resources[name].(*networkv1beta1.VpnConnection)
+	if !ok {
+		writeError(w, http.StatusNotFound, "NOT_FOUND", name+" doesn't exist")
+		return
+	}
+	f.keyCount++
+	f.keys[name] = fmt.Sprintf("psk-%d", f.keyCount)
+	if connection.Type == networkv1beta1.VpnConnection_WIREGUARD {
+		connection.WireguardPublicKey = fmt.Sprintf("wgpub-%d", f.keyCount)
+	}
+	response := f.view(connection).(*networkv1beta1.VpnConnection)
+	response.PreSharedKey = f.keys[name]
+	f.writeOperation(w, name, response)
 }
 
 // networkMutable are the fields an update may name, by their JSON names.
-var networkMutable = []string{"tags", "autoAssignPublicIp", "sourceAddressCheck"}
+var networkMutable = []string{"tags", "autoAssignPublicIp", "sourceAddressCheck", "displayName", "remotePrefixes", "ipsecProfile"}
 
 func (f *fakeNetwork) resource(w http.ResponseWriter, r *http.Request, kind networkKind, name string, body []byte) {
 	m, ok := f.resources[name]
@@ -374,13 +425,24 @@ func (f *fakeNetwork) check(parent string, m networkResource) *networkRefusal {
 		vpc := f.resources[m.Vpc].(*networkv1beta1.Vpc)
 		m.LocalRoutes = []string{vpc.Ipv4CidrBlock, vpc.Ipv6CidrBlock}
 	case *networkv1beta1.Route:
+		if m.GetTarget() == nil {
+			return networkInvalid("set exactly one of internet_gateway, nat_gateway and vpn_gateway")
+		}
+		table := f.resources[parent].(*networkv1beta1.RouteTable)
+		if vgw := m.GetVpnGateway(); vgw != "" {
+			prefix, err := netip.ParsePrefix(m.Destination)
+			vpc := netip.MustParsePrefix(f.resources[table.Vpc].(*networkv1beta1.Vpc).Ipv4CidrBlock)
+			switch {
+			case err != nil || !prefix.Addr().Is4() || prefix.Bits() == 0 || prefix.Masked() != prefix || prefix.Overlaps(vpc):
+				return networkInvalid("destination %q isn't a non-default IPv4 block outside the VPC's range", m.Destination)
+			case f.vpcOf(vgw) != table.Vpc:
+				return networkInvalid("%s isn't in the route table's VPC", vgw)
+			}
+			return nil
+		}
 		if m.Destination != "0.0.0.0/0" && m.Destination != "::/0" {
 			return networkInvalid("destination %q isn't a default route", m.Destination)
 		}
-		if m.GetTarget() == nil {
-			return networkInvalid("set exactly one of internet_gateway and nat_gateway")
-		}
-		table := f.resources[parent].(*networkv1beta1.RouteTable)
 		if igw := m.GetInternetGateway(); igw != "" && f.vpcOf(igw) != table.Vpc {
 			return networkInvalid("%s isn't in the route table's VPC", igw)
 		}
@@ -445,6 +507,17 @@ func (f *fakeNetwork) check(parent string, m networkResource) *networkRefusal {
 		}
 	case *networkv1beta1.FloatingIp:
 		m.Address = fmt.Sprintf("203.0.113.%d", f.next)
+	case *networkv1beta1.VpnGateway:
+		if err := networkInRegion(parent, m.Vpc); err != nil {
+			return err
+		}
+		m.State = networkv1beta1.VpnGateway_ACTIVE
+	case *networkv1beta1.CustomerGateway:
+		if m.IpAddress == "" && m.WireguardPublicKey == "" {
+			return networkInvalid("set ip_address or wireguard_public_key")
+		}
+	case *networkv1beta1.VpnConnection:
+		return f.checkVpnConnection(parent, m)
 	case *networkv1beta1.FloatingIpAssociation:
 		if path.Dir(path.Dir(m.NetworkInterface)) != path.Dir(path.Dir(parent)) {
 			return networkInvalid("%s isn't in the floating IP's zone", m.NetworkInterface)
@@ -453,6 +526,61 @@ func (f *fakeNetwork) check(parent string, m networkResource) *networkRefusal {
 			return networkPrecondition("%s is already associated", parent)
 		}
 		m.PrivateAddress = f.resources[m.NetworkInterface].(*networkv1beta1.NetworkInterface).GetIpv4Address()
+	}
+	return nil
+}
+
+// checkVpnConnection refuses a new VPN connection m in parent as the API
+// would, and sets the fields the API chooses.
+func (f *fakeNetwork) checkVpnConnection(parent string, m *networkv1beta1.VpnConnection) *networkRefusal {
+	gateway := f.resources[m.VpnGateway].(*networkv1beta1.VpnGateway)
+	if path.Dir(path.Dir(m.VpnGateway)) != parent {
+		return networkInvalid("%s isn't in %s", m.VpnGateway, parent)
+	}
+	customer, ok := f.resources[m.CustomerGateway].(*networkv1beta1.CustomerGateway)
+	if !ok {
+		return networkInvalid("%s isn't a customer gateway", m.CustomerGateway)
+	}
+	project, region := networkLocation(parent)
+	if customerProject, customerRegion := networkLocation(customer.Name); customerProject != project || customerRegion != region {
+		return networkInvalid("%s isn't in %s's region", customer.Name, parent)
+	}
+	address, ok := f.resources[m.FloatingIp].(*networkv1beta1.FloatingIp)
+	switch {
+	case !ok || path.Dir(path.Dir(m.FloatingIp)) != parent:
+		return networkInvalid("%s isn't a floating IP of %s", m.FloatingIp, parent)
+	case f.associations(address.Name, "associations") != nil:
+		return networkInvalid("%s is associated with a network interface", address.Name)
+	}
+	for _, other := range f.resources {
+		if c, ok := other.(*networkv1beta1.VpnConnection); ok {
+			if c.FloatingIp == m.FloatingIp {
+				return &networkRefusal{http.StatusConflict, "CONFLICT", address.Name + " is held by " + c.Name}
+			}
+			for _, prefix := range m.RemotePrefixes {
+				if f.vpcOf(c.VpnGateway) == f.vpcOf(gateway.Name) && slices.Contains(c.RemotePrefixes, prefix) {
+					return networkInvalid("%s is a prefix of %s", prefix, c.Name)
+				}
+			}
+		}
+	}
+	if len(m.RemotePrefixes) == 0 {
+		return networkInvalid("remote_prefixes needs at least one prefix")
+	}
+	switch {
+	case m.Type == networkv1beta1.VpnConnection_IPSEC && customer.IpAddress == "":
+		return networkInvalid("an IPSEC connection needs a customer gateway with an ip_address")
+	case m.Type == networkv1beta1.VpnConnection_WIREGUARD && customer.WireguardPublicKey == "":
+		return networkInvalid("a WIREGUARD connection needs a customer gateway with a wireguard_public_key")
+	case m.Type == networkv1beta1.VpnConnection_WIREGUARD && m.IpsecProfile != networkv1beta1.VpnConnection_IPSEC_PROFILE_UNSPECIFIED:
+		return networkInvalid("ipsec_profile is for IPSEC connections")
+	}
+	if m.Type == networkv1beta1.VpnConnection_IPSEC && m.IpsecProfile == networkv1beta1.VpnConnection_IPSEC_PROFILE_UNSPECIFIED {
+		m.IpsecProfile = networkv1beta1.VpnConnection_MODERN
+	}
+	m.TunnelState = networkv1beta1.VpnConnection_DOWN
+	if m.Type == networkv1beta1.VpnConnection_WIREGUARD {
+		m.WireguardEndpoint = address.Address + ":51820"
 	}
 	return nil
 }
@@ -487,6 +615,8 @@ func (f *fakeNetwork) relativeView(m networkResource) networkResource {
 			}
 		}
 		m.AvailableIpv4AddressCount = int64(1)<<(32-netip.MustParsePrefix(m.Ipv4CidrBlock).Bits()) - 5 - int64(interfaces)
+	case *networkv1beta1.VpnConnection:
+		m.PreSharedKey = "" // only the create and a rotation answer with it
 	case *networkv1beta1.FloatingIp:
 		if a, ok := f.associations(m.Name, "associations").(*networkv1beta1.FloatingIpAssociation); ok {
 			m.NetworkInterface, m.PrivateAddress = a.NetworkInterface, a.PrivateAddress

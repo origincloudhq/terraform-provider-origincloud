@@ -266,6 +266,21 @@ to the plugin or `internal/framework`.
   provider's schema (`TestNoResourceOrDataSourceReturnsAPrivateKey`) fails
   on any attribute that could hold a private key, or any sensitive one not
   listed in it.
+- A custom method that replaces a resource's key material in place and
+  answers with the new material, such as a VPN connection's key
+  (`RotateVpnConnectionKey`), is a **rotation**: the resource gets a map of
+  strings, `rotation_triggers`, that works like the random provider's
+  `keepers`. When the map changes, the update calls the method, waits on its
+  operation, and takes the secret it answers with (a secret, above) from
+  the answer; the attributes the method renews are planned unknown, and the
+  resource isn't replaced. A map set for the first time, as on an imported
+  resource, rotates the key too; taking it away, or leaving it out, rotates
+  nothing. A rotation that fails after the update leaves the triggers as
+  they were, so that the next apply tries it again. The API never answers
+  with the map, and a data source has none. Nothing in the API marks such a
+  method, so each is declared in `rotations.go`, with the fields it renews,
+  which generation checks against the API, as it does toggles; the method
+  needs no entry in `methods.go`.
 - A boolean argument that only the destruction of a resource uses, such as
   a secret's `force_delete`, is a **delete option**: it sets a boolean field
   of the delete's request (`DeleteSecretRequest.force`, which skips the

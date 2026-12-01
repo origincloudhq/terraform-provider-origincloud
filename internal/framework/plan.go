@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 // ownedKey is the private state's key of the fields of a singleton that
@@ -84,6 +85,12 @@ func (r *Resource[M, P]) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if rot := r.spec.Rotation; rot != nil && rot.Changed(&plan, &state) {
+		// The values the rotation renews can't be known before it has run.
+		for _, a := range rot.Renews {
+			resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root(a), types.StringUnknown())...)
+		}
 	}
 	if r.spec.Release != nil {
 		fields, diags := owned(ctx, req.Private)

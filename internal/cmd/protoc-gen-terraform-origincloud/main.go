@@ -99,6 +99,9 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkDeleteOptionsFound(gen.Files); err != nil {
 		return err
 	}
+	if err := checkRotationsFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkSecretsFound(gen.Files); err != nil {
 		return err
 	}
@@ -673,6 +676,8 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 		g.P("return nil")
 		g.P("},")
 		generateToggles(g, t, model, message, client, attrs)
+		generateRotation(g, t, model, message, client, attrs)
+		generateRotation(g, t, model, message, client, attrs)
 		generateSpelled(g, model, attrs)
 		g.P("}")
 		g.P("}")
@@ -705,6 +710,7 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 	}
 
 	generateToggles(g, t, model, message, client, attrs)
+	generateRotation(g, t, model, message, client, attrs)
 	generateSpelled(g, model, attrs)
 
 	g.P("}")

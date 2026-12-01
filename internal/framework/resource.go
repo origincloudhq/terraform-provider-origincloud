@@ -67,6 +67,9 @@ type ResourceSpec[M any, P proto.Message] struct {
 	// own set and clear, rather than an update.
 	Toggles []Toggle[M, P]
 
+	// Rotation is the resource's key rotation, when it has one.
+	Rotation *Rotation[M, P]
+
 	// WriteOnly are the attributes that only the configuration holds, which
 	// never reach the plan or the state (Terraform 1.11 and later): the create
 	// finds their values in the model it is given.
@@ -154,6 +157,49 @@ type Toggle[M any, P proto.Message] struct {
 	// ClearBeforeDelete clears a resource that isn't clear before deleting
 	// it, as the API refuses to delete a protected snapshot.
 	ClearBeforeDelete bool
+}
+
+// A Rotation replaces a resource's key material in place, with a custom
+// method (AIP-136) that answers with the new material, such as a VPN
+// connection's RotateVpnConnectionKey. It is driven by a map of strings, like
+// the random provider's `keepers`: the update calls the method when the map
+// differs from the state's, and the attributes it renews are planned unknown.
+type Rotation[M any, P proto.Message] struct {
+	// Attribute is the map's name, and Triggers returns it in a model.
+	Attribute string
+	Triggers  func(*M) *types.Map
+	// Renews are the attributes the method replaces.
+	Renews []string
+	// Rotate answers with an operation to wait on; RotateSync, for a method
+	// that answers with the resource, instead.
+	Rotate     func(ctx context.Context, client *core.Client, name string) (*core.Operation[P], error)
+	RotateSync func(ctx context.Context, client *core.Client, name string) (P, error)
+}
+
+// Changed says that the triggers of plan differ from those of state: a map
+// that is null, unknown or empty is one with nothing in it.
+func (r *Rotation[M, P]) Changed(plan, state *M) bool {
+	p, s := *r.Triggers(plan), *r.Triggers(state)
+	if p.IsUnknown() {
+		return true
+	}
+	if p.IsNull() || len(p.Elements()) == 0 {
+		return false // taking the triggers away rotates nothing
+	}
+	return !p.Equal(s)
+}
+
+// rotate calls the method on the resource named name and waits until done.
+func (r *Rotation[M, P]) rotate(ctx context.Context, client *core.Client, name string) (P, error) {
+	if r.RotateSync != nil {
+		return r.RotateSync(ctx, client, name)
+	}
+	var zero P
+	op, err := r.Rotate(ctx, client, name)
+	if err != nil {
+		return zero, err
+	}
+	return op.Wait(ctx)
 }
 
 // A WriteOnly is an attribute of a model that only the configuration holds.
@@ -397,11 +443,26 @@ func (r *Resource[M, P]) Update(ctx context.Context, req resource.UpdateRequest,
 		resp.Diagnostics.AddError(r.summary("update"), err.Error())
 		return
 	}
+	// A rotation after the update, whose answer carries the new key. One that
+	// fails leaves the triggers as they were, so that the next apply tries it
+	// again.
+	var rotateErr error
+	if rot := r.spec.Rotation; rot != nil && rot.Changed(&plan, &state) {
+		var rotated P
+		if rotated, rotateErr = rot.rotate(ctx, r.client, r.spec.Name(&state)); rotateErr == nil {
+			got = rotated
+		} else {
+			*rot.Triggers(&plan) = *rot.Triggers(&state)
+		}
+	}
 	toggled, toggleErr := r.toggle(ctx, &plan, r.spec.Name(&state), got)
 	planned := plan
 	if err := r.fromProto(ctx, toggled, &planned, &plan, resp.Private, &resp.Diagnostics); err != nil {
 		resp.Diagnostics.AddError(r.summary("read the updated"), err.Error())
 		return
+	}
+	if rotateErr != nil {
+		resp.Diagnostics.AddError(r.summary("rotate the key of"), rotateErr.Error())
 	}
 	if toggleErr != nil {
 		resp.Diagnostics.AddError(r.summary("update"), toggleErr.Error())

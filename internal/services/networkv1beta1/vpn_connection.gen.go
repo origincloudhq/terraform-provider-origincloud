@@ -38,6 +38,7 @@ type vpnConnectionModel struct {
 	Creator            types.String `tfsdk:"creator"`
 	Tags               types.Map    `tfsdk:"tags"`
 	FloatingIp         types.String `tfsdk:"floating_ip"`
+	RotationTriggers   types.Map    `tfsdk:"rotation_triggers"`
 }
 
 func vpnConnectionSchema() schema.Schema {
@@ -96,8 +97,10 @@ func vpnConnectionSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"pre_shared_key": schema.StringAttribute{
-				MarkdownDescription: "The preshared key both ends authenticate with: 32 random bytes, base64-encoded (44 characters), as WireGuard writes a preshared key and as the far end's IPsec configuration takes it. Set only in the response that created the connection or rotated its key, and empty everywhere else: in a Get, a List, a later GetOperation of that same operation, and the response to a repeat of that request with the same `request_id`.",
+				MarkdownDescription: "The preshared key both ends authenticate with: 32 random bytes, base64-encoded (44 characters), as WireGuard writes a preshared key and as the far end's IPsec configuration takes it. Set only in the response that created the connection or rotated its key, and empty everywhere else: in a Get, a List, a later GetOperation of that same operation, and the response to a repeat of that request with the same `request_id`. Terraform keeps it in the state, as a sensitive value, because the API never returns it again; an imported resource has none.",
 				Computed:            true,
+				Sensitive:           true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"wireguard_public_key": schema.StringAttribute{
 				MarkdownDescription: "The gateway side's WireGuard public key for this connection, as WireGuard writes it, on a `WIREGUARD` connection: the far end's peer public key. Not a secret; generated with the connection and replaced when its key is rotated. Empty on an `IPSEC` connection.",
@@ -135,6 +138,12 @@ func vpnConnectionSchema() schema.Schema {
 				Validators:          []validator.String{framework.FullNameReference()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
+			"rotation_triggers": schema.MapAttribute{
+				MarkdownDescription: "Arbitrary values that rotate the connection's key when they change, as `keepers` do for the random provider: the update calls the API's key rotation in place, and `pre_shared_key` and, on a WireGuard connection, `wireguard_public_key` take the new values. The connection isn't replaced, and its tunnel is down until the far end has the new key. Set it the first time to rotate a connection that has none, or whose state was imported. Left out, or changed to nothing, the key is left as it is.",
+				Optional:            true,
+				ElementType:         types.StringType,
+				Validators:          []validator.Map{framework.ElementCheck{}},
+			},
 		},
 	}
 }
@@ -170,7 +179,7 @@ func vpnConnectionFromProto(p *v1beta1.VpnConnection, m *vpnConnectionModel) err
 	m.Type = types.StringValue(p.GetType().String())
 	m.RemotePrefixes = framework.StringList(p.GetRemotePrefixes())
 	m.IpsecProfile = framework.ChosenEnum(p.GetIpsecProfile())
-	m.PreSharedKey = types.StringValue(p.GetPreSharedKey())
+	m.PreSharedKey = framework.Kept(m.PreSharedKey, p.GetPreSharedKey())
 	m.WireguardPublicKey = types.StringValue(p.GetWireguardPublicKey())
 	m.WireguardEndpoint = types.StringValue(p.GetWireguardEndpoint())
 	m.TunnelState = types.StringValue(p.GetTunnelState().String())
@@ -205,6 +214,7 @@ func vpnConnectionResource() framework.ResourceSpec[vpnConnectionModel, *v1beta1
 			}
 			return mask
 		},
+		RefusesReplays: true,
 		Create: func(ctx context.Context, client *core.Client, plan *vpnConnectionModel) (*core.Operation[*v1beta1.VpnConnection], error) {
 			return v1beta1.NewVpnConnectionClient(client).CreateVpnConnection(ctx, &v1beta1.CreateVpnConnectionRequest{
 				Parent:        "projects/" + plan.Project.ValueString() + "/zones/" + plan.Zone.ValueString(),
@@ -229,6 +239,14 @@ func vpnConnectionResource() framework.ResourceSpec[vpnConnectionModel, *v1beta1
 			_, err = op.Wait(ctx)
 			return err
 		},
+		Rotation: &framework.Rotation[vpnConnectionModel, *v1beta1.VpnConnection]{
+			Attribute: "rotation_triggers",
+			Triggers:  func(m *vpnConnectionModel) *types.Map { return &m.RotationTriggers },
+			Renews:    []string{"pre_shared_key", "wireguard_public_key"},
+			Rotate: func(ctx context.Context, client *core.Client, name string) (*core.Operation[*v1beta1.VpnConnection], error) {
+				return v1beta1.NewVpnConnectionClient(client).RotateVpnConnectionKey(ctx, &v1beta1.RotateVpnConnectionKeyRequest{Name: name})
+			},
+		},
 	}
 }
 
@@ -241,7 +259,6 @@ type vpnConnectionItemModel struct {
 	Type               types.String `tfsdk:"type"`
 	RemotePrefixes     types.List   `tfsdk:"remote_prefixes"`
 	IpsecProfile       types.String `tfsdk:"ipsec_profile"`
-	PreSharedKey       types.String `tfsdk:"pre_shared_key"`
 	WireguardPublicKey types.String `tfsdk:"wireguard_public_key"`
 	WireguardEndpoint  types.String `tfsdk:"wireguard_endpoint"`
 	TunnelState        types.String `tfsdk:"tunnel_state"`
@@ -264,7 +281,6 @@ func vpnConnectionItemFromProto(p *v1beta1.VpnConnection, m *vpnConnectionItemMo
 	m.Type = types.StringValue(p.GetType().String())
 	m.RemotePrefixes = framework.StringList(p.GetRemotePrefixes())
 	m.IpsecProfile = types.StringValue(p.GetIpsecProfile().String())
-	m.PreSharedKey = types.StringValue(p.GetPreSharedKey())
 	m.WireguardPublicKey = types.StringValue(p.GetWireguardPublicKey())
 	m.WireguardEndpoint = types.StringValue(p.GetWireguardEndpoint())
 	m.TunnelState = types.StringValue(p.GetTunnelState().String())
@@ -327,10 +343,6 @@ func vpnConnectionListSchema() schema1.Schema {
 						},
 						"ipsec_profile": schema1.StringAttribute{
 							MarkdownDescription: "The IPsec algorithms of an `IPSEC` connection; `MODERN` when not set. Refused on a `WIREGUARD` connection. One of `MODERN`, `COMPATIBLE`.",
-							Computed:            true,
-						},
-						"pre_shared_key": schema1.StringAttribute{
-							MarkdownDescription: "The preshared key both ends authenticate with: 32 random bytes, base64-encoded (44 characters), as WireGuard writes a preshared key and as the far end's IPsec configuration takes it. Set only in the response that created the connection or rotated its key, and empty everywhere else: in a Get, a List, a later GetOperation of that same operation, and the response to a repeat of that request with the same `request_id`.",
 							Computed:            true,
 						},
 						"wireguard_public_key": schema1.StringAttribute{

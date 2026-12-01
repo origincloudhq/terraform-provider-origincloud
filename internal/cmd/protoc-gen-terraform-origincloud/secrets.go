@@ -30,6 +30,7 @@ type secret struct {
 
 var secrets = []secret{
 	{"origincloud.compute.v1beta1.KeyPair", "private_key"},
+	{"origincloud.network.v1beta1.VpnConnection", "pre_shared_key"},
 }
 
 // secretsFound are the secrets whose fields were generated.
@@ -55,6 +56,9 @@ func applySecret(t resourceType, a *attribute, forResource bool) error {
 	secretsFound[d] = true
 	a.sensitive = true
 	a.kept, a.keep = forResource, forResource
+	if forResource {
+		a.doc += " Terraform keeps it in the state, as a sensitive value, because the API never returns it again; an imported resource has none."
+	}
 	return nil
 }
 
