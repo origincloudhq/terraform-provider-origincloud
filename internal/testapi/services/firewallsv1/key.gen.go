@@ -82,7 +82,7 @@ func keySchema() schema.Schema {
 				Validators:          []validator.String{framework.DurationFormat()},
 			},
 			"secret": schema.StringAttribute{
-				MarkdownDescription: "",
+				MarkdownDescription: " Terraform keeps it in the state, as a sensitive value, because the API never returns it again; an imported resource has none.",
 				Computed:            true,
 				Sensitive:           true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},

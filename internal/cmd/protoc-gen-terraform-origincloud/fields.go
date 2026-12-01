@@ -85,6 +85,9 @@ type attribute struct {
 	// deleteOption is the attribute's option of the delete, when it only
 	// sets a field of the delete's request (deletes.go).
 	deleteOption *resolvedDeleteOption
+	// rotation is the attribute's rotation, when it holds the values that
+	// call a method of its own that renews key material (rotations.go).
+	rotation *resolvedRotation
 	// modifiers and validators are the attribute's own, written by the
 	// functions of the generated code's imports.
 	modifiers, validators []func(c conv) string
@@ -288,6 +291,21 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 			}
 			attrs = append(attrs, a)
 		}
+	}
+	rotated, err := rotationOf(t)
+	if err != nil {
+		return nil, err
+	}
+	if rotated != nil {
+		if slices.ContainsFunc(attrs, func(b attribute) bool { return b.name == rotated.attribute }) {
+			return nil, fmt.Errorf("rotation %s: the attribute is already a field's", rotated.attribute)
+		}
+		// Optional, and not computed: the API doesn't answer with it, and the
+		// state keeps the configured values.
+		attrs = append(attrs, attribute{
+			name: rotated.attribute, goName: camel(rotated.attribute), kind: "Map", elem: "String", doc: rotated.doc,
+			optional: true, rotation: rotated,
+		})
 	}
 	options, err := deleteOptionsOf(t)
 	if err != nil {
@@ -801,7 +819,7 @@ func generateConversions(g *protogen.GeneratedFile, t resourceType, name, model,
 		// The name's values set the attributes that are parts of it; a
 		// name of no such part is checked all the same.
 		used := slices.ContainsFunc(attrs, func(a attribute) bool {
-			return a.field == nil && a.name != "id" && a.toggle == nil && a.deleteOption == nil && !a.input
+			return a.field == nil && a.name != "id" && a.toggle == nil && a.deleteOption == nil && a.rotation == nil && !a.input
 		})
 		if used {
 			g.P("values, err := ", c.framework("NameValues"), "(", fmt.Sprintf("%q", t.pattern), ", p.GetName())")
@@ -817,7 +835,7 @@ func generateConversions(g *protogen.GeneratedFile, t resourceType, name, model,
 			g.P("m.", a.goName, " = ", c.types("BoolValue"), "(p.Get", a.toggle.state.GoName, "() == ", g.QualifiedGoIdent(a.toggle.on.GoIdent), ")")
 			continue
 		}
-		if a.deleteOption != nil || a.input {
+		if a.deleteOption != nil || a.rotation != nil || a.input {
 			continue // not in the answer: the state keeps the plan's
 		}
 		if a.number {

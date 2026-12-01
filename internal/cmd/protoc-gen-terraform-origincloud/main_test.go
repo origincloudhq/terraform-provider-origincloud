@@ -1272,6 +1272,66 @@ func TestADeleteOptionNeedsABooleanFieldOfTheDeletesRequest(t *testing.T) {
 	}
 }
 
+// withRotation declares the rotation rotation_triggers of widgets, by the
+// method RotateWidget, which answers with an operation on the widget, and
+// the secret token it renews.
+func withRotation(t *testing.T, method string) func(*descriptorpb.FileDescriptorProto) {
+	savedRotations, savedSecrets := rotations, secrets
+	rotations = []rotation{{resource: "test.widgets.v1.Widget", attribute: "rotation_triggers", method: "RotateWidget", renews: []protoreflect.Name{"token"}, doc: "Rotates the token."}}
+	secrets = []secret{{"test.widgets.v1.Widget", "token"}}
+	t.Cleanup(func() { rotations, secrets = savedRotations, savedSecrets })
+	add := withField("Widget", `name: "token" number: 9 label: LABEL_OPTIONAL type: TYPE_STRING options { [google.api.field_behavior]: OUTPUT_ONLY }`)
+	return func(file *descriptorpb.FileDescriptorProto) {
+		add(file)
+		withMethods(method)(file)
+	}
+}
+
+const rotateWidget = `name: "RotateWidget" input_type: ".test.widgets.v1.NameRequest" output_type: ".google.longrunning.Operation"
+	options { [google.longrunning.operation_info] { response_type: "Widget" metadata_type: "Widget" } }`
+
+// A rotation is a map of strings that only the update reads: when it
+// changes, the method is called and the attributes it renews are planned
+// unknown. The API never answers with the map, and a data source has none.
+func TestARotationIsAMapOfTriggersThatCallsTheMethodInPlace(t *testing.T) {
+	files, failure := run(t, withRotation(t, rotateWidget))
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	code := files["internal/services/widgetsv1/widget.gen.go"]
+	contains(t, "widget.gen.go", code,
+		`"rotation_triggers": schema.MapAttribute{ MarkdownDescription: "Rotates the token.", Optional: true, ElementType: types.StringType,`,
+		"Rotation: &framework.Rotation[widgetModel, *v1.Widget]{",
+		`Attribute: "rotation_triggers",`,
+		"Triggers: func(m *widgetModel) *types.Map { return &m.RotationTriggers },",
+		`Renews: []string{"token"},`,
+		"Rotate: func(ctx context.Context, client *core.Client, name string) (*core.Operation[*v1.Widget], error) {",
+		"RotateWidget(ctx, &v1.NameRequest{Name: name})",
+	)
+	// Nothing answers with it, and nothing sends it but the update.
+	if n := strings.Count(code, "RotationTriggers"); n != 2 {
+		t.Errorf("the triggers are used %d times, not by the model and the rotation alone:\n%s", n, code)
+	}
+	if strings.Contains(files["internal/services/widgetsv1/widget_data_source.gen.go"], "rotation_triggers") {
+		t.Error("the data source has the triggers")
+	}
+}
+
+// A rotation whose method doesn't answer with the resource, or isn't there,
+// fails generation.
+func TestARotationNeedsAMethodThatAnswersWithTheResource(t *testing.T) {
+	_, failure := run(t, withRotation(t, `name: "RotateWidget" input_type: ".test.widgets.v1.NameRequest" output_type: ".google.longrunning.Operation"
+		options { [google.longrunning.operation_info] { response_type: "Gadget" metadata_type: "Gadget" } }`))
+	if !strings.Contains(failure, "rotation rotation_triggers: RotateWidget doesn't take a name and answer with the Widget") {
+		t.Errorf("generation failed with %q", failure)
+	}
+	_, failure = run(t, withRotation(t, `name: "RotateOther" input_type: ".test.widgets.v1.NameRequest" output_type: ".google.longrunning.Operation"
+		options { [google.longrunning.operation_info] { response_type: "Widget" metadata_type: "Widget" } }`))
+	if !strings.Contains(failure, "rotation rotation_triggers: WidgetService has no method RotateWidget") {
+		t.Errorf("generation failed with %q", failure)
+	}
+}
+
 // withBytes gives Widget a launch recipe, an optional message holding the
 // bytes field user_data with the given behaviours and comment.
 func withBytes(behaviors, comment string) func(*descriptorpb.FileDescriptorProto) {

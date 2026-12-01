@@ -54,7 +54,7 @@ func keyPairSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"private_key": schema.StringAttribute{
-				MarkdownDescription: "The generated private key in OpenSSH format, in the response that generated it and never again: the platform keeps only the public key. Empty in every other response.",
+				MarkdownDescription: "The generated private key in OpenSSH format, in the response that generated it and never again: the platform keeps only the public key. Empty in every other response. Terraform keeps it in the state, as a sensitive value, because the API never returns it again; an imported resource has none.",
 				Computed:            true,
 				Sensitive:           true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},

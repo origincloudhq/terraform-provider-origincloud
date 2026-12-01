@@ -326,6 +326,10 @@ func TestNoResourceOrDataSourceReturnsAPrivateKey(t *testing.T) {
 		// An SSH key pair's generated private key: a login to the
 		// instances launched with it, not to the API.
 		"origincloud_compute_key_pair.private_key": true,
+		// A VPN connection's preshared key: the secret both ends of the tunnel
+		// share, which the API answers with once, at the create and at a key
+		// rotation, not a credential to the API.
+		"origincloud_network_vpn_connection.pre_shared_key": true,
 		// A secret version's value, which the user gives the API to keep:
 		// arguments the API never returns, the second write-only, so never in
 		// the state at all.
