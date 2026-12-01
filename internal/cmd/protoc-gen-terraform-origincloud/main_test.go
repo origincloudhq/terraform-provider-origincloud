@@ -1203,6 +1203,26 @@ func TestRevisionsAndLaunchesAreCheckedAgainstTheAPI(t *testing.T) {
 	}
 }
 
+// A user input declared for a type the API doesn't have, or for a resource
+// that isn't a launch, fails generation.
+func TestUserInputsAreCheckedAgainstTheAPI(t *testing.T) {
+	saved := userInputs
+	t.Cleanup(func() { userInputs = saved })
+	reset := func() { userInputsFound = map[protoreflect.FullName]bool{} }
+
+	reset()
+	userInputs = []userInput{{resource: "test.widgets.v1.Missing", field: "user_data", get: "GetX", set: "SetX"}}
+	if _, failure := run(t, nil); !strings.Contains(failure, "user input: no resource type test.widgets.v1.Missing") {
+		t.Errorf("a missing user input failed with %q", failure)
+	}
+
+	reset()
+	userInputs = []userInput{{resource: "test.widgets.v1.Widget", field: "user_data", get: "GetX", set: "SetX"}}
+	if _, failure := run(t, nil); !strings.Contains(failure, "user input: the Widget isn't a launch") {
+		t.Errorf("a user input of a resource that isn't a launch failed with %q", failure)
+	}
+}
+
 // withDeleteOption gives DeleteWidget a request with a boolean force, and
 // declares it the delete option force_delete of widgets.
 func withDeleteOption(t *testing.T, force string) func(*descriptorpb.FileDescriptorProto) {

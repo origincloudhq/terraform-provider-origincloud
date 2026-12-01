@@ -16,8 +16,10 @@ import (
 // state of every configuration that reads it.
 //
 // Nothing in the API marks such a type, so each is declared here by the
-// API's name, with the reason. Its methods are called by no generated code,
-// so they are declared not managed (methods.go) too. Each declaration is
+// API's name, with the reason. Its methods are called by no generated code
+// of its own: they are declared not managed (methods.go), or, as the
+// instance's user data, called by a resource's user input (userdata.go).
+// Each declaration is
 // checked against the API when generating: one whose type is missing fails
 // generation. A declaration of a package the API doesn't have yet is left
 // until it does, as a secret is.

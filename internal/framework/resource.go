@@ -127,6 +127,11 @@ type ResourceSpec[M any, P proto.Message] struct {
 	// Revision is set for a resource that keeps a history of one field.
 	Revision *Revision[P]
 
+	// Input is a bytes field of the resource's recipe that no answer returns,
+	// such as an instance's user data, which a method of its own changes in
+	// place and reads; nil for any other resource.
+	Input *BytesInput[M, P]
+
 	// MovedFrom are the types this one replaces, as the API renamed them.
 	MovedFrom []Move
 }
@@ -352,6 +357,11 @@ func (r *Resource[M, P]) Read(ctx context.Context, req resource.ReadRequest, res
 		resp.Diagnostics.AddError(r.summary("read"), err.Error())
 		return
 	}
+	// An imported resource's state doesn't hold what no answer returns.
+	r.readImported(ctx, r.spec.Name(&m), &m, privateBoth{req.Private, resp.Private}, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
@@ -366,11 +376,21 @@ func (r *Resource[M, P]) Update(ctx context.Context, req resource.UpdateRequest,
 		got P
 		err error
 	)
+	// The bytes input first: the API refuses it unless the resource is in
+	// a state that allows it, which the plan has checked.
+	changed := false
+	if in := r.spec.Input; in != nil && in.changed(&plan, &state) {
+		if got, err = in.set(ctx, r.client, r.spec.Name(&state), &plan); err != nil {
+			resp.Diagnostics.AddError(r.summary("set the "+in.Singular+" of"), err.Error())
+			return
+		}
+		changed = true
+	}
 	// A plan whose only differences are computed attributes changes
 	// nothing in the API: the resource is read again instead.
 	if mask := r.spec.UpdateMask(&plan, &state); len(mask) > 0 && r.spec.Update != nil {
 		got, err = r.spec.Update(ctx, r.client, r.spec.ToProto(&plan), mask)
-	} else {
+	} else if !changed {
 		got, err = r.spec.Get(ctx, r.client, r.spec.Name(&state))
 	}
 	if err != nil {
@@ -511,6 +531,7 @@ func (r *Resource[M, P]) ImportState(ctx context.Context, req resource.ImportSta
 		resp.Diagnostics.AddError(r.summary("import"), err.Error())
 		return
 	}
+	r.markImported(ctx, resp.Private, &resp.Diagnostics)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), name)...)
 }
 

@@ -42,6 +42,12 @@ type fakeCompute struct {
 	templates map[string]*fakeTemplate
 	// privateKeys are the private keys generated, by key pair.
 	privateKeys map[string]string
+	// userData is each instance's user data, by instance, as a launch or
+	// the last change gave it; denyUserDataRead answers a read of it with
+	// PERMISSION_DENIED, as for a caller without
+	// compute.instance.get_user_data.
+	userData         map[string][]byte
+	denyUserDataRead bool
 	// calls are the mutations received, such as "DELETE projects/p/keyPairs/kp-1".
 	calls []string
 }
@@ -82,6 +88,7 @@ func newFakeCompute(t *testing.T) *fakeCompute {
 		attachments: map[string]*computev1beta1.VolumeAttachment{},
 		templates:   map[string]*fakeTemplate{},
 		privateKeys: map[string]string{},
+		userData:    map[string][]byte{},
 	}
 	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.Close)
@@ -162,6 +169,10 @@ func (f *fakeCompute) serve(w http.ResponseWriter, r *http.Request) {
 		f.template(w, r, path, body)
 	case len(s) == 6 && s[4] == "instances":
 		f.instance(w, r, path, body)
+	case len(s) == 7 && s[4] == "instances" && s[6] == "userData" && list:
+		f.readUserData(w, strings.TrimSuffix(path, "/userData"))
+	case len(s) == 7 && s[4] == "instances" && s[6] == "userData:set" && create:
+		f.setUserData(w, strings.TrimSuffix(path, "/userData:set"), body)
 	case len(s) == 7 && s[6] == "volumeAttachments" && list:
 		// "-" for the instance lists every instance's in the zone.
 		prefix := strings.TrimSuffix(strings.TrimSuffix(path, "volumeAttachments"), "-/")
@@ -347,6 +358,43 @@ func (f *fakeCompute) instance(w http.ResponseWriter, r *http.Request, name stri
 		}
 		writeOperation(w, name, &emptypb.Empty{}, "")
 	}
+}
+
+// readUserData answers with the instance's user data.
+func (f *fakeCompute) readUserData(w http.ResponseWriter, name string) {
+	if _, ok := f.instances[name]; !ok {
+		writeError(w, http.StatusNotFound, "NOT_FOUND", name+" doesn't exist")
+		return
+	}
+	if f.denyUserDataRead {
+		writeError(w, http.StatusForbidden, "PERMISSION_DENIED", "compute.instance.get_user_data is needed on "+name)
+		return
+	}
+	writeMessage(w, &computev1beta1.InstanceUserData{Name: name + "/userData", UserData: f.userData[name]})
+}
+
+// setUserData replaces the user data of an instance, which must be STOPPED.
+func (f *fakeCompute) setUserData(w http.ResponseWriter, name string, body []byte) {
+	instance, ok := f.instances[name]
+	if !ok {
+		writeError(w, http.StatusNotFound, "NOT_FOUND", name+" doesn't exist")
+		return
+	}
+	request := new(computev1beta1.SetInstanceUserDataRequest)
+	if err := protojson.Unmarshal(body, request); err != nil {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
+	}
+	if instance.GetState() != computev1beta1.Instance_STOPPED {
+		writeError(w, http.StatusBadRequest, "FAILED_PRECONDITION", "user data changes only while the instance is STOPPED")
+		return
+	}
+	if len(request.GetUserData()) > 16384 {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "user data is at most 16384 bytes")
+		return
+	}
+	f.userData[name] = request.GetUserData()
+	writeOperation(w, name, instance, "")
 }
 
 func (f *fakeCompute) attach(w http.ResponseWriter, instance string, body []byte) {
@@ -716,5 +764,14 @@ func (f *fakeCompute) launchInstance(w http.ResponseWriter, parent string, body 
 		zone := strings.TrimSuffix(parent[strings.Index(parent, "projects/"):], "/instances")
 		instance.NetworkInterfaces = []string{full("network", fmt.Sprintf("%s/networkInterfaces/eni-launch-%d", zone, f.next))}
 	}
+	before := f.next
 	f.startInstance(w, parent, instance)
+	// The recipe's user data is the launch's own, else the template's.
+	if f.next != before {
+		userData := over.GetUserData()
+		if len(userData) == 0 {
+			userData = data.GetUserData()
+		}
+		f.userData[fmt.Sprintf("%s/i-%d", parent, f.next)] = userData
+	}
 }
