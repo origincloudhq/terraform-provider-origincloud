@@ -44,7 +44,7 @@ func auditLogEntrySchema() schema.Schema {
 				Computed:            true,
 			},
 			"actor": schema.StringAttribute{
-				MarkdownDescription: "The full name of who made the change: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+				MarkdownDescription: "The full name of who made the change: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself. A key use under a KMS grant names its grantee instead, by the SPIFFE ID its certificate names, which ends in `/zones/{zone}/hosts/{host}` or `/zones/{zone}/workloads/{workload}`.",
 				Computed:            true,
 			},
 			"action": schema.StringAttribute{
@@ -144,7 +144,7 @@ func auditLogEntryListSchema() schema.Schema {
 							Computed:            true,
 						},
 						"actor": schema.StringAttribute{
-							MarkdownDescription: "The full name of who made the change: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+							MarkdownDescription: "The full name of who made the change: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself. A key use under a KMS grant names its grantee instead, by the SPIFFE ID its certificate names, which ends in `/zones/{zone}/hosts/{host}` or `/zones/{zone}/workloads/{workload}`.",
 							Computed:            true,
 						},
 						"action": schema.StringAttribute{
