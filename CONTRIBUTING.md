@@ -111,6 +111,8 @@ to the plugin or `internal/framework`.
   `origincloud_pvs_volumes`, that reads every page of the list. The name's
   variables before the resource's own are its required attributes; each
   item has the data source's attributes, all computed, except secrets. A
+  `parent` the request marks `OPTIONAL`, as `ListRoles`' is, makes that
+  argument optional: left out, the request names none. A
   required field of the list's request, such as the organization projects
   are listed in, is a required attribute, if it is a string, number, boolean
   or enum; its other fields, such as a filter, are left unset. Items in a
@@ -152,6 +154,9 @@ to the plugin or `internal/framework`.
     of messages. A list is compared in order, so a reordered list is a
     change; a set isn't;
   - maps of strings to strings, or to messages (`MapNestedAttribute`).
+- A top-level `OPTIONAL` string `etag` (AIP-154) is computed: the API
+  chooses it at every change, so it isn't configured or sent, and an update
+  doesn't check it.
 - A nested message or a repeated field is sent whole. An update names, in its
   mask, the top-level field holding it when anything it sends changed;
   output-only fields within it don't count.

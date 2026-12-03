@@ -81,9 +81,10 @@ resource "origincloud_dns_record_set" "apex" {
 <a id="nestedatt--alias"></a>
 ### Nested Schema for `alias`
 
-Required:
+Optional:
 
-- `floating_ip` (String) The full name of the Floating IP whose address the record set answers with, in the zone's project. A Floating IP's address is an IPv4 address, so the record set is of type `A`; an `AAAA` alias is refused.
+- `floating_ip` (String) The full name of the Floating IP whose address the record set answers with.
+- `load_balancer` (String) The full name of the load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.
 
 
 <a id="nestedatt--basic"></a>

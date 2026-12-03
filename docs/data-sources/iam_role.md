@@ -3,12 +3,12 @@
 page_title: "origincloud_iam_role Data Source - origincloud"
 subcategory: ""
 description: |-
-  A predefined role: a named set of permissions that a role binding grants.
+  A role: a named set of permissions that a role binding grants. A predefined role and a custom role have the same shape; only a custom role's display_name, description and included_permissions can be set, and only a custom role has times and an etag.
 ---
 
 # origincloud_iam_role (Data Source)
 
-A predefined role: a named set of permissions that a role binding grants.
+A role: a named set of permissions that a role binding grants. A predefined role and a custom role have the same shape; only a custom role's `display_name`, `description` and `included_permissions` can be set, and only a custom role has times and an `etag`.
 
 
 
@@ -17,11 +17,17 @@ A predefined role: a named set of permissions that a role binding grants.
 
 ### Required
 
-- `name` (String) The role's resource name, such as `roles/owner`, `roles/viewer` or `roles/billing.administrator`. A role binding names its role by it.
+- `name` (String) The role's resource name: `roles/{role}` for a predefined role, such as `roles/owner` or `roles/billing.administrator`, which Origin Cloud manages and no one can edit; `organizations/{organization}/roles/{role}` or `projects/{project}/roles/{role}` for a custom role. A role binding names its role by it.
 
 ### Read-Only
 
-- `description` (String) What holding the role allows, in a sentence.
-- `display_name` (String) The name the console shows, such as `Owner`.
-- `id` (String) The role's full resource name, `//iam.origincloudapis.eu/roles/{role}`: what an argument that refers to the role takes. `name` is the relative name, without the host.
-- `included_permissions` (List of String) The full names of the permissions the role grants, `//iam.origincloudapis.eu/permissions/{permission}`, in catalog order.
+- `create_time` (String) When the custom role was created. Unset for a predefined role. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
+- `delete_time` (String) When the custom role was deleted. Unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
+- `description` (String) What holding the role allows, what it notably doesn't, and, for a role meant for one kind of program or service agent, who it is for: at most 1000 characters.
+- `display_name` (String) The name the console shows, such as `Owner`: at most 100 characters. Required when a custom role is created.
+- `etag` (String) A custom role's version, which changes with every change to it. Given to UpdateRole, the update is refused with `CONFLICT` unless the role is still this version. Empty for a predefined role.
+- `id` (String) The role's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`: what an argument that refers to the role takes. `name` is the relative name, without the host.
+- `included_permissions` (List of String) The full names of the permissions the role grants, `//iam.origincloudapis.eu/permissions/{permission}`: a predefined role's in catalog order, a custom role's in the order they were set. A custom role needs at least one, each a permission ListPermissions lists, and none twice.
+- `purge_time` (String) When the deleted custom role is purged, 7 days after `delete_time`: until then UndeleteRole restores it. Unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
+- `state` (String) Whether the role is deleted. One of `ACTIVE`, `DELETED`.
+- `update_time` (String) When the custom role last changed: created, updated, deleted or undeleted. Unset for a predefined role. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.

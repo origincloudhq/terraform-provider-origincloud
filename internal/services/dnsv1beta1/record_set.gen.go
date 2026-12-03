@@ -96,9 +96,14 @@ func recordSetSchema() schema.Schema {
 				Validators:          []validator.Object{framework.Oneof{Others: []string{"basic"}}},
 				Attributes: map[string]schema.Attribute{
 					"floating_ip": schema.StringAttribute{
-						MarkdownDescription: "The full name of the Floating IP whose address the record set answers with, in the zone's project. A Floating IP's address is an IPv4 address, so the record set is of type `A`; an `AAAA` alias is refused.",
-						Required:            true,
-						Validators:          []validator.String{framework.FullNameReference()},
+						MarkdownDescription: "The full name of the Floating IP whose address the record set answers with.",
+						Optional:            true,
+						Validators:          []validator.String{framework.FullNameReference(), framework.Oneof{Others: []string{"load_balancer"}, Required: true}},
+					},
+					"load_balancer": schema.StringAttribute{
+						MarkdownDescription: "The full name of the load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.",
+						Optional:            true,
+						Validators:          []validator.String{framework.FullNameReference(), framework.Oneof{Others: []string{"floating_ip"}}},
 					},
 				},
 			},
@@ -137,13 +142,15 @@ func recordSet_BasicToProto(o types.Object) *v1beta1.BasicRecordData {
 
 func recordSet_AliasAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"floating_ip": types.StringType,
+		"floating_ip":   types.StringType,
+		"load_balancer": types.StringType,
 	}
 }
 
 func recordSet_AliasFromProto(p *v1beta1.AliasRecordData, prior types.Object) types.Object {
 	return types.ObjectValueMust(recordSet_AliasAttrTypes(), map[string]attr.Value{
-		"floating_ip": types.StringValue(p.GetFloatingIp()),
+		"floating_ip":   framework.When(framework.Is[*v1beta1.AliasRecordData_FloatingIp](p.GetTarget()), types.StringValue(p.GetFloatingIp()), types.StringNull()),
+		"load_balancer": framework.When(framework.Is[*v1beta1.AliasRecordData_LoadBalancer](p.GetTarget()), types.StringValue(p.GetLoadBalancer()), types.StringNull()),
 	})
 }
 
@@ -151,9 +158,14 @@ func recordSet_AliasToProto(o types.Object) *v1beta1.AliasRecordData {
 	if o.IsNull() || o.IsUnknown() {
 		return nil
 	}
-	return &v1beta1.AliasRecordData{
-		FloatingIp: framework.Attr(o, "floating_ip", types.StringNull()).ValueString(),
+	out := &v1beta1.AliasRecordData{}
+	switch {
+	case framework.IsSet(framework.Attr(o, "floating_ip", types.StringNull())):
+		out.Target = &v1beta1.AliasRecordData_FloatingIp{FloatingIp: framework.Attr(o, "floating_ip", types.StringNull()).ValueString()}
+	case framework.IsSet(framework.Attr(o, "load_balancer", types.StringNull())):
+		out.Target = &v1beta1.AliasRecordData_LoadBalancer{LoadBalancer: framework.Attr(o, "load_balancer", types.StringNull()).ValueString()}
 	}
+	return out
 }
 
 func recordSetToProto(m *recordSetModel) *v1beta1.RecordSet {
@@ -279,13 +291,15 @@ func recordSetItem_BasicToProto(o types.Object) *v1beta1.BasicRecordData {
 
 func recordSetItem_AliasAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"floating_ip": types.StringType,
+		"floating_ip":   types.StringType,
+		"load_balancer": types.StringType,
 	}
 }
 
 func recordSetItem_AliasFromProto(p *v1beta1.AliasRecordData, prior types.Object) types.Object {
 	return types.ObjectValueMust(recordSetItem_AliasAttrTypes(), map[string]attr.Value{
-		"floating_ip": types.StringValue(p.GetFloatingIp()),
+		"floating_ip":   framework.When(framework.Is[*v1beta1.AliasRecordData_FloatingIp](p.GetTarget()), types.StringValue(p.GetFloatingIp()), types.StringNull()),
+		"load_balancer": framework.When(framework.Is[*v1beta1.AliasRecordData_LoadBalancer](p.GetTarget()), types.StringValue(p.GetLoadBalancer()), types.StringNull()),
 	})
 }
 
@@ -374,7 +388,11 @@ func recordSetListSchema() schema1.Schema {
 							Computed:            true,
 							Attributes: map[string]schema1.Attribute{
 								"floating_ip": schema1.StringAttribute{
-									MarkdownDescription: "The full name of the Floating IP whose address the record set answers with, in the zone's project. A Floating IP's address is an IPv4 address, so the record set is of type `A`; an `AAAA` alias is refused.",
+									MarkdownDescription: "The full name of the Floating IP whose address the record set answers with.",
+									Computed:            true,
+								},
+								"load_balancer": schema1.StringAttribute{
+									MarkdownDescription: "The full name of the load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.",
 									Computed:            true,
 								},
 							},

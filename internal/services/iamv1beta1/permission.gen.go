@@ -19,6 +19,8 @@ type permissionModel struct {
 	Service      types.String `tfsdk:"service"`
 	ResourceType types.String `tfsdk:"resource_type"`
 	Action       types.String `tfsdk:"action"`
+	Title        types.String `tfsdk:"title"`
+	Description  types.String `tfsdk:"description"`
 }
 
 func permissionSchema() schema.Schema {
@@ -45,6 +47,14 @@ func permissionSchema() schema.Schema {
 				MarkdownDescription: "The action it allows, such as `create`.",
 				Computed:            true,
 			},
+			"title": schema.StringAttribute{
+				MarkdownDescription: "A few words for what it allows, such as `Protect snapshots`.",
+				Computed:            true,
+			},
+			"description": schema.StringAttribute{
+				MarkdownDescription: "One sentence on what holding it lets you do, and any consequence its name doesn't show, such as that reading an instance's user data can reveal the secrets passed in it.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -59,6 +69,8 @@ func permissionFromProto(p *v1beta1.Permission, m *permissionModel) error {
 	m.Service = types.StringValue(p.GetService())
 	m.ResourceType = types.StringValue(p.GetResourceType())
 	m.Action = types.StringValue(p.GetAction())
+	m.Title = types.StringValue(p.GetTitle())
+	m.Description = types.StringValue(p.GetDescription())
 	return nil
 }
 
@@ -106,6 +118,14 @@ func permissionListSchema() schema.Schema {
 						},
 						"action": schema.StringAttribute{
 							MarkdownDescription: "The action it allows, such as `create`.",
+							Computed:            true,
+						},
+						"title": schema.StringAttribute{
+							MarkdownDescription: "A few words for what it allows, such as `Protect snapshots`.",
+							Computed:            true,
+						},
+						"description": schema.StringAttribute{
+							MarkdownDescription: "One sentence on what holding it lets you do, and any consequence its name doesn't show, such as that reading an instance's user data can reveal the secrets passed in it.",
 							Computed:            true,
 						},
 					},

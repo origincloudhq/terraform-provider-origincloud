@@ -107,6 +107,8 @@ type fakeIAM struct {
 	// actor is the principal of the call being served, and actingParty
 	// who acted for it, empty when no one did.
 	actor, actingParty string
+	// roles are the custom roles by name.
+	roles map[string]*iamv1beta1.Role
 	// calls are the mutations received, such as
 	// "DELETE organizations/acme/roleBindings/rb-1", and requestIDs their
 	// request ids, empty for a mutation that sent none.
@@ -128,6 +130,7 @@ func newFakeIAM(t *testing.T) *fakeIAM {
 		federated:       map[string]*iamv1beta1.FederatedCredential{},
 		keys:            map[string]*iamv1beta1.ServiceAccountKey{},
 		created:         map[string]string{},
+		roles:           map[string]*iamv1beta1.Role{},
 	}
 	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.Close)
@@ -204,6 +207,15 @@ func (f *fakeIAM) serve(w http.ResponseWriter, r *http.Request) {
 		writeMessage(w, &iamv1beta1.ListRolesResponse{Roles: iamRoles})
 	case len(s) == 2 && s[0] == "roles" && r.Method == http.MethodGet:
 		writeNamed(w, path, iamRoles)
+	case len(s) == 3 && s[0] == "organizations" && s[2] == "roles" && r.Method == http.MethodGet:
+		items, next := page(f.roles, path+"/", r, func(role *iamv1beta1.Role) bool {
+			return role.GetState() != iamv1beta1.Role_DELETED
+		})
+		writeMessage(w, &iamv1beta1.ListRolesResponse{Roles: items, NextPageToken: next})
+	case len(s) == 3 && s[0] == "organizations" && s[2] == "roles" && r.Method == http.MethodPost:
+		f.createRole(w, path+"/"+r.URL.Query().Get("roleId"), body)
+	case len(s) == 4 && s[0] == "organizations" && s[2] == "roles":
+		f.role(w, r, path, body)
 	case path == "permissions" && r.Method == http.MethodGet:
 		writeMessage(w, &iamv1beta1.ListPermissionsResponse{Permissions: iamPermissions})
 	case len(s) == 2 && s[0] == "permissions" && r.Method == http.MethodGet:
@@ -251,6 +263,58 @@ func (f *fakeIAM) serve(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeError(w, http.StatusNotFound, "NOT_FOUND", r.Method+" "+r.URL.Path+" isn't served")
 	}
+}
+
+func (f *fakeIAM) createRole(w http.ResponseWriter, name string, body []byte) {
+	role := new(iamv1beta1.Role)
+	if err := protojson.Unmarshal(body, role); err != nil {
+		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+		return
+	}
+	if _, ok := f.roles[name]; ok {
+		writeError(w, http.StatusConflict, "CONFLICT", name+" exists")
+		return
+	}
+	role.Name, role.State, role.Etag = name, iamv1beta1.Role_ACTIVE, "v1"
+	role.CreateTime, role.UpdateTime = timestamppb.Now(), timestamppb.Now()
+	f.roles[name] = role
+	writeMessage(w, role)
+}
+
+// role gets, updates or soft deletes the custom role name. Every change
+// gives it another etag.
+func (f *fakeIAM) role(w http.ResponseWriter, r *http.Request, name string, body []byte) {
+	role, ok := f.roles[name]
+	if !ok {
+		writeError(w, http.StatusNotFound, "NOT_FOUND", name+" doesn't exist")
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+	case http.MethodPatch:
+		in := new(iamv1beta1.Role)
+		if err := protojson.Unmarshal(body, in); err != nil {
+			writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err.Error())
+			return
+		}
+		for _, path := range strings.Split(r.URL.Query().Get("updateMask"), ",") {
+			switch path {
+			case "displayName", "display_name":
+				role.DisplayName = in.GetDisplayName()
+			case "description":
+				role.Description = in.GetDescription()
+			case "includedPermissions", "included_permissions":
+				role.IncludedPermissions = in.GetIncludedPermissions()
+			default:
+				writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "can't update "+path)
+				return
+			}
+		}
+		role.Etag, role.UpdateTime = role.Etag+"+", timestamppb.Now()
+	case http.MethodDelete:
+		role.State, role.Etag, role.DeleteTime = iamv1beta1.Role_DELETED, role.Etag+"+", timestamppb.Now()
+	}
+	writeMessage(w, role)
 }
 
 func (f *fakeIAM) user(w http.ResponseWriter, id string) {

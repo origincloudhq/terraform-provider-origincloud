@@ -12,6 +12,7 @@ import (
 func Resources() []func() resource.Resource {
 	return []func() resource.Resource{
 		framework.NewResource(federatedCredentialResource()),
+		framework.NewResource(roleResource()),
 		framework.NewResource(roleBindingResource()),
 		framework.NewResource(serviceAccountResource()),
 	}
@@ -25,7 +26,7 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(federatedCredentialListDataSource()),
 		framework.NewDataSource(permissionDataSource()),
 		framework.NewListDataSource(permissionListDataSource()),
-		framework.NewDataSource(roleDataSource()),
+		framework.NewDataSource(roleByNameDataSource()),
 		framework.NewListDataSource(roleListDataSource()),
 		framework.NewListDataSource(roleBindingListDataSource()),
 		framework.NewListDataSource(serviceAccountListDataSource()),

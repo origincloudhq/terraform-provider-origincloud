@@ -5,52 +5,255 @@ package iamv1beta1
 
 import (
 	context "context"
-	schema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	attr "github.com/hashicorp/terraform-plugin-framework/attr"
+	schema1 "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	stringplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	validator "github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	framework "github.com/origincloudhq/terraform-provider-origincloud/internal/framework"
 	core "go.origincloud.eu/sdk/core"
 	v1beta1 "go.origincloud.eu/sdk/iam/v1beta1"
+	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
 // roleModel is origincloud_iam_role's state.
 type roleModel struct {
 	ID                  types.String `tfsdk:"id"`
+	Organization        types.String `tfsdk:"organization"`
+	RoleId              types.String `tfsdk:"role_id"`
 	Name                types.String `tfsdk:"name"`
 	DisplayName         types.String `tfsdk:"display_name"`
 	Description         types.String `tfsdk:"description"`
 	IncludedPermissions types.List   `tfsdk:"included_permissions"`
+	State               types.String `tfsdk:"state"`
+	Etag                types.String `tfsdk:"etag"`
+	CreateTime          types.String `tfsdk:"create_time"`
+	UpdateTime          types.String `tfsdk:"update_time"`
+	DeleteTime          types.String `tfsdk:"delete_time"`
+	PurgeTime           types.String `tfsdk:"purge_time"`
 }
 
 func roleSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "A predefined role: a named set of permissions that a role binding grants.",
+		MarkdownDescription: "A role: a named set of permissions that a role binding grants. A predefined role and a custom role have the same shape; only a custom role's `display_name`, `description` and `included_permissions` can be set, and only a custom role has times and an `etag`.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				MarkdownDescription: "The role's full resource name, `//iam.origincloudapis.eu/roles/{role}`: what an argument that refers to the role takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The role's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`: what an argument that refers to the role takes. `name` is the relative name, without the host.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"organization": schema.StringAttribute{
+				MarkdownDescription: "The organization the role is in. Changing it replaces the role.",
+				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"role_id": schema.StringAttribute{
+				MarkdownDescription: "The role's id, the last segment of its name: a lowercase letter, then 2 to 63 lowercase letters, digits, `_`, `.` or `-`, such as `deployer` or `ci.read-only`. The role's id, the last segment of its name. Changing it replaces the role.",
+				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
-				MarkdownDescription: "The role's resource name, such as `roles/owner`, `roles/viewer` or `roles/billing.administrator`. A role binding names its role by it.",
-				Required:            true,
+				MarkdownDescription: "The role's resource name: `roles/{role}` for a predefined role, such as `roles/owner` or `roles/billing.administrator`, which Origin Cloud manages and no one can edit; `organizations/{organization}/roles/{role}` or `projects/{project}/roles/{role}` for a custom role. A role binding names its role by it.",
+				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"display_name": schema.StringAttribute{
-				MarkdownDescription: "The name the console shows, such as `Owner`.",
-				Computed:            true,
+				MarkdownDescription: "The name the console shows, such as `Owner`: at most 100 characters. Required when a custom role is created.",
+				Optional:            true,
 			},
 			"description": schema.StringAttribute{
-				MarkdownDescription: "What holding the role allows, in a sentence.",
-				Computed:            true,
+				MarkdownDescription: "What holding the role allows, what it notably doesn't, and, for a role meant for one kind of program or service agent, who it is for: at most 1000 characters.",
+				Optional:            true,
 			},
 			"included_permissions": schema.ListAttribute{
-				MarkdownDescription: "The full names of the permissions the role grants, `//iam.origincloudapis.eu/permissions/{permission}`, in catalog order.",
-				Computed:            true,
+				MarkdownDescription: "The full names of the permissions the role grants, `//iam.origincloudapis.eu/permissions/{permission}`: a predefined role's in catalog order, a custom role's in the order they were set. A custom role needs at least one, each a permission ListPermissions lists, and none twice.",
+				Optional:            true,
 				ElementType:         types.StringType,
+				Validators:          []validator.List{framework.ElementCheck{FullNames: true}},
+			},
+			"state": schema.StringAttribute{
+				MarkdownDescription: "Whether the role is deleted. One of `ACTIVE`, `DELETED`.",
+				Computed:            true,
+			},
+			"etag": schema.StringAttribute{
+				MarkdownDescription: "A custom role's version, which changes with every change to it. Given to UpdateRole, the update is refused with `CONFLICT` unless the role is still this version. Empty for a predefined role.",
+				Computed:            true,
+			},
+			"create_time": schema.StringAttribute{
+				MarkdownDescription: "When the custom role was created. Unset for a predefined role. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"update_time": schema.StringAttribute{
+				MarkdownDescription: "When the custom role last changed: created, updated, deleted or undeleted. Unset for a predefined role. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"delete_time": schema.StringAttribute{
+				MarkdownDescription: "When the custom role was deleted. Unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"purge_time": schema.StringAttribute{
+				MarkdownDescription: "When the deleted custom role is purged, 7 days after `delete_time`: until then UndeleteRole restores it. Unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
 			},
 		},
 	}
 }
 
+func roleToProto(m *roleModel) *v1beta1.Role {
+	return &v1beta1.Role{
+		Name:                m.Name.ValueString(),
+		DisplayName:         m.DisplayName.ValueString(),
+		Description:         m.Description.ValueString(),
+		IncludedPermissions: framework.Elements(m.IncludedPermissions, func(e attr.Value) string { return e.(types.String).ValueString() }),
+	}
+}
+
 func roleFromProto(p *v1beta1.Role, m *roleModel) error {
+	values, err := framework.NameValues("organizations/{organization}/roles/{role}", p.GetName())
+	if err != nil {
+		return err
+	}
+	id, err := framework.FullName("iam", p.GetName())
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	m.Organization = types.StringValue(values[0])
+	m.RoleId = types.StringValue(values[1])
+	m.Name = types.StringValue(p.GetName())
+	m.DisplayName = framework.Optional(m.DisplayName, types.StringValue(p.GetDisplayName()), p.GetDisplayName() == "")
+	m.Description = framework.Optional(m.Description, types.StringValue(p.GetDescription()), p.GetDescription() == "")
+	m.IncludedPermissions = framework.Optional(m.IncludedPermissions, framework.StringList(p.GetIncludedPermissions()), len(p.GetIncludedPermissions()) == 0)
+	m.State = types.StringValue(p.GetState().String())
+	m.Etag = types.StringValue(p.GetEtag())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.UpdateTime = framework.Timestamp(p.GetUpdateTime(), types.StringNull())
+	m.DeleteTime = framework.Timestamp(p.GetDeleteTime(), types.StringNull())
+	m.PurgeTime = framework.Timestamp(p.GetPurgeTime(), types.StringNull())
+	return nil
+}
+
+func roleResource() framework.ResourceSpec[roleModel, *v1beta1.Role] {
+	return framework.ResourceSpec[roleModel, *v1beta1.Role]{
+		TypeName:    "_iam_role",
+		Pattern:     "organizations/{organization}/roles/{role}",
+		Service:     "iam",
+		ClientID:    func(m *roleModel) types.String { return m.RoleId },
+		IDAttribute: "role_id",
+		Singular:    "role",
+		Replaced: func(plan, state, config *roleModel) []string {
+			var replaced []string
+			return replaced
+		},
+		Schema:    roleSchema(),
+		Name:      func(m *roleModel) string { return m.Name.ValueString() },
+		ToProto:   roleToProto,
+		FromProto: roleFromProto,
+		UpdateMask: func(plan, state *roleModel) []string {
+			var mask []string
+			if !plan.DisplayName.Equal(state.DisplayName) {
+				mask = append(mask, "display_name")
+			}
+			if !plan.Description.Equal(state.Description) {
+				mask = append(mask, "description")
+			}
+			if !plan.IncludedPermissions.Equal(state.IncludedPermissions) {
+				mask = append(mask, "included_permissions")
+			}
+			return mask
+		},
+		Gone: func(p *v1beta1.Role) bool { return p.GetState() == v1beta1.Role_DELETED },
+		CreateSync: func(ctx context.Context, client *core.Client, plan *roleModel) (*v1beta1.Role, error) {
+			return v1beta1.NewRoleClient(client).CreateRole(ctx, &v1beta1.CreateRoleRequest{
+				RoleId: plan.RoleId.ValueString(),
+				Parent: "organizations/" + plan.Organization.ValueString(),
+				Role:   roleToProto(plan),
+			})
+		},
+		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.Role, error) {
+			return v1beta1.NewRoleClient(client).GetRole(ctx, &v1beta1.GetRoleRequest{Name: name})
+		},
+		Update: func(ctx context.Context, client *core.Client, resource *v1beta1.Role, mask []string) (*v1beta1.Role, error) {
+			return v1beta1.NewRoleClient(client).UpdateRole(ctx, &v1beta1.UpdateRoleRequest{Role: resource, UpdateMask: &fieldmaskpb.FieldMask{Paths: mask}})
+		},
+		Delete: func(ctx context.Context, client *core.Client, name string) error {
+			_, err := v1beta1.NewRoleClient(client).DeleteRole(ctx, &v1beta1.DeleteRoleRequest{Name: name})
+			return err
+		},
+	}
+}
+
+// roleByNameModel is origincloud_iam_role's state.
+type roleByNameModel struct {
+	ID                  types.String `tfsdk:"id"`
+	Name                types.String `tfsdk:"name"`
+	DisplayName         types.String `tfsdk:"display_name"`
+	Description         types.String `tfsdk:"description"`
+	IncludedPermissions types.List   `tfsdk:"included_permissions"`
+	State               types.String `tfsdk:"state"`
+	Etag                types.String `tfsdk:"etag"`
+	CreateTime          types.String `tfsdk:"create_time"`
+	UpdateTime          types.String `tfsdk:"update_time"`
+	DeleteTime          types.String `tfsdk:"delete_time"`
+	PurgeTime           types.String `tfsdk:"purge_time"`
+}
+
+func roleByNameSchema() schema1.Schema {
+	return schema1.Schema{
+		MarkdownDescription: "A role: a named set of permissions that a role binding grants. A predefined role and a custom role have the same shape; only a custom role's `display_name`, `description` and `included_permissions` can be set, and only a custom role has times and an `etag`.",
+		Attributes: map[string]schema1.Attribute{
+			"id": schema1.StringAttribute{
+				MarkdownDescription: "The role's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`: what an argument that refers to the role takes. `name` is the relative name, without the host.",
+				Computed:            true,
+			},
+			"name": schema1.StringAttribute{
+				MarkdownDescription: "The role's resource name: `roles/{role}` for a predefined role, such as `roles/owner` or `roles/billing.administrator`, which Origin Cloud manages and no one can edit; `organizations/{organization}/roles/{role}` or `projects/{project}/roles/{role}` for a custom role. A role binding names its role by it.",
+				Required:            true,
+			},
+			"display_name": schema1.StringAttribute{
+				MarkdownDescription: "The name the console shows, such as `Owner`: at most 100 characters. Required when a custom role is created.",
+				Computed:            true,
+			},
+			"description": schema1.StringAttribute{
+				MarkdownDescription: "What holding the role allows, what it notably doesn't, and, for a role meant for one kind of program or service agent, who it is for: at most 1000 characters.",
+				Computed:            true,
+			},
+			"included_permissions": schema1.ListAttribute{
+				MarkdownDescription: "The full names of the permissions the role grants, `//iam.origincloudapis.eu/permissions/{permission}`: a predefined role's in catalog order, a custom role's in the order they were set. A custom role needs at least one, each a permission ListPermissions lists, and none twice.",
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
+			"state": schema1.StringAttribute{
+				MarkdownDescription: "Whether the role is deleted. One of `ACTIVE`, `DELETED`.",
+				Computed:            true,
+			},
+			"etag": schema1.StringAttribute{
+				MarkdownDescription: "A custom role's version, which changes with every change to it. Given to UpdateRole, the update is refused with `CONFLICT` unless the role is still this version. Empty for a predefined role.",
+				Computed:            true,
+			},
+			"create_time": schema1.StringAttribute{
+				MarkdownDescription: "When the custom role was created. Unset for a predefined role. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"update_time": schema1.StringAttribute{
+				MarkdownDescription: "When the custom role last changed: created, updated, deleted or undeleted. Unset for a predefined role. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"delete_time": schema1.StringAttribute{
+				MarkdownDescription: "When the custom role was deleted. Unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"purge_time": schema1.StringAttribute{
+				MarkdownDescription: "When the deleted custom role is purged, 7 days after `delete_time`: until then UndeleteRole restores it. Unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+		},
+	}
+}
+
+func roleByNameFromProto(p *v1beta1.Role, m *roleByNameModel) error {
 	id, err := framework.FullName("iam", p.GetName())
 	if err != nil {
 		return err
@@ -60,55 +263,124 @@ func roleFromProto(p *v1beta1.Role, m *roleModel) error {
 	m.DisplayName = types.StringValue(p.GetDisplayName())
 	m.Description = types.StringValue(p.GetDescription())
 	m.IncludedPermissions = framework.StringList(p.GetIncludedPermissions())
+	m.State = types.StringValue(p.GetState().String())
+	m.Etag = types.StringValue(p.GetEtag())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.UpdateTime = framework.Timestamp(p.GetUpdateTime(), types.StringNull())
+	m.DeleteTime = framework.Timestamp(p.GetDeleteTime(), types.StringNull())
+	m.PurgeTime = framework.Timestamp(p.GetPurgeTime(), types.StringNull())
 	return nil
 }
 
-func roleDataSource() framework.DataSourceSpec[roleModel, *v1beta1.Role] {
-	return framework.DataSourceSpec[roleModel, *v1beta1.Role]{
+func roleByNameDataSource() framework.DataSourceSpec[roleByNameModel, *v1beta1.Role] {
+	return framework.DataSourceSpec[roleByNameModel, *v1beta1.Role]{
 		TypeName:  "_iam_role",
-		Schema:    roleSchema(),
-		Name:      func(m *roleModel) string { return m.Name.ValueString() },
-		FromProto: roleFromProto,
+		Schema:    roleByNameSchema(),
+		Name:      func(m *roleByNameModel) string { return m.Name.ValueString() },
+		FromProto: roleByNameFromProto,
 		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.Role, error) {
 			return v1beta1.NewRoleClient(client).GetRole(ctx, &v1beta1.GetRoleRequest{Name: name})
 		},
 	}
 }
 
-// roleListModel is origincloud_iam_roles's state.
-type roleListModel struct {
-	Roles []roleModel `tfsdk:"roles"`
+// roleItemModel is an item of origincloud_iam_roles.
+type roleItemModel struct {
+	ID                  types.String `tfsdk:"id"`
+	Name                types.String `tfsdk:"name"`
+	DisplayName         types.String `tfsdk:"display_name"`
+	Description         types.String `tfsdk:"description"`
+	IncludedPermissions types.List   `tfsdk:"included_permissions"`
+	State               types.String `tfsdk:"state"`
+	Etag                types.String `tfsdk:"etag"`
+	CreateTime          types.String `tfsdk:"create_time"`
+	UpdateTime          types.String `tfsdk:"update_time"`
+	DeleteTime          types.String `tfsdk:"delete_time"`
+	PurgeTime           types.String `tfsdk:"purge_time"`
 }
 
-func roleListSchema() schema.Schema {
-	return schema.Schema{
-		MarkdownDescription: "Lists every predefined role, in catalog order.",
-		Attributes: map[string]schema.Attribute{
-			"roles": schema.ListNestedAttribute{
-				MarkdownDescription: "Every predefined role, in catalog order.",
+func roleItemFromProto(p *v1beta1.Role, m *roleItemModel) error {
+	id, err := framework.FullName("iam", p.GetName())
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	m.Name = types.StringValue(p.GetName())
+	m.DisplayName = types.StringValue(p.GetDisplayName())
+	m.Description = types.StringValue(p.GetDescription())
+	m.IncludedPermissions = framework.StringList(p.GetIncludedPermissions())
+	m.State = types.StringValue(p.GetState().String())
+	m.Etag = types.StringValue(p.GetEtag())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.UpdateTime = framework.Timestamp(p.GetUpdateTime(), types.StringNull())
+	m.DeleteTime = framework.Timestamp(p.GetDeleteTime(), types.StringNull())
+	m.PurgeTime = framework.Timestamp(p.GetPurgeTime(), types.StringNull())
+	return nil
+}
+
+// roleListModel is origincloud_iam_roles's state.
+type roleListModel struct {
+	Organization types.String    `tfsdk:"organization"`
+	Roles        []roleItemModel `tfsdk:"roles"`
+}
+
+func roleListSchema() schema1.Schema {
+	return schema1.Schema{
+		MarkdownDescription: "Lists roles. Without a `parent`, every predefined role in catalog order, in one page, needing no permission. With an organization or a project as `parent`, that parent's custom roles, oldest first, a page at a time; a deleted one only when `show_deleted` is set. Needs `iam.role.list` on the parent.",
+		Attributes: map[string]schema1.Attribute{
+			"organization": schema1.StringAttribute{
+				MarkdownDescription: "The organization whose roles to list. Left out, the request names no parent.",
+				Optional:            true,
+			},
+			"roles": schema1.ListNestedAttribute{
+				MarkdownDescription: "The roles listed, from every page.",
 				Computed:            true,
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						"id": schema.StringAttribute{
-							MarkdownDescription: "The role's full resource name, `//iam.origincloudapis.eu/roles/{role}`: what an argument that refers to the role takes. `name` is the relative name, without the host.",
+				NestedObject: schema1.NestedAttributeObject{
+					Attributes: map[string]schema1.Attribute{
+						"id": schema1.StringAttribute{
+							MarkdownDescription: "The role's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`: what an argument that refers to the role takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
-						"name": schema.StringAttribute{
-							MarkdownDescription: "The role's resource name, such as `roles/owner`, `roles/viewer` or `roles/billing.administrator`. A role binding names its role by it.",
+						"name": schema1.StringAttribute{
+							MarkdownDescription: "The role's resource name: `roles/{role}` for a predefined role, such as `roles/owner` or `roles/billing.administrator`, which Origin Cloud manages and no one can edit; `organizations/{organization}/roles/{role}` or `projects/{project}/roles/{role}` for a custom role. A role binding names its role by it.",
 							Computed:            true,
 						},
-						"display_name": schema.StringAttribute{
-							MarkdownDescription: "The name the console shows, such as `Owner`.",
+						"display_name": schema1.StringAttribute{
+							MarkdownDescription: "The name the console shows, such as `Owner`: at most 100 characters. Required when a custom role is created.",
 							Computed:            true,
 						},
-						"description": schema.StringAttribute{
-							MarkdownDescription: "What holding the role allows, in a sentence.",
+						"description": schema1.StringAttribute{
+							MarkdownDescription: "What holding the role allows, what it notably doesn't, and, for a role meant for one kind of program or service agent, who it is for: at most 1000 characters.",
 							Computed:            true,
 						},
-						"included_permissions": schema.ListAttribute{
-							MarkdownDescription: "The full names of the permissions the role grants, `//iam.origincloudapis.eu/permissions/{permission}`, in catalog order.",
+						"included_permissions": schema1.ListAttribute{
+							MarkdownDescription: "The full names of the permissions the role grants, `//iam.origincloudapis.eu/permissions/{permission}`: a predefined role's in catalog order, a custom role's in the order they were set. A custom role needs at least one, each a permission ListPermissions lists, and none twice.",
 							Computed:            true,
 							ElementType:         types.StringType,
+						},
+						"state": schema1.StringAttribute{
+							MarkdownDescription: "Whether the role is deleted. One of `ACTIVE`, `DELETED`.",
+							Computed:            true,
+						},
+						"etag": schema1.StringAttribute{
+							MarkdownDescription: "A custom role's version, which changes with every change to it. Given to UpdateRole, the update is refused with `CONFLICT` unless the role is still this version. Empty for a predefined role.",
+							Computed:            true,
+						},
+						"create_time": schema1.StringAttribute{
+							MarkdownDescription: "When the custom role was created. Unset for a predefined role. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+							Computed:            true,
+						},
+						"update_time": schema1.StringAttribute{
+							MarkdownDescription: "When the custom role last changed: created, updated, deleted or undeleted. Unset for a predefined role. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+							Computed:            true,
+						},
+						"delete_time": schema1.StringAttribute{
+							MarkdownDescription: "When the custom role was deleted. Unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+							Computed:            true,
+						},
+						"purge_time": schema1.StringAttribute{
+							MarkdownDescription: "When the deleted custom role is purged, 7 days after `delete_time`: until then UndeleteRole restores it. Unset unless it is `DELETED`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+							Computed:            true,
 						},
 					},
 				},
@@ -122,14 +394,16 @@ func roleListDataSource() framework.ListDataSourceSpec[roleListModel] {
 		TypeName: "_iam_roles",
 		Schema:   roleListSchema(),
 		List: func(ctx context.Context, client *core.Client, m *roleListModel) error {
-			m.Roles = []roleModel{}
-			page, err := v1beta1.NewRoleClient(client).ListRoles(ctx, &v1beta1.ListRolesRequest{})
-			if err != nil {
-				return err
-			}
-			for _, p := range page.GetRoles() {
-				var item roleModel
-				if err := roleFromProto(p, &item); err != nil {
+			m.Roles = []roleItemModel{}
+			for p, err := range v1beta1.NewRoleClient(client).AllRoles(ctx, &v1beta1.ListRolesRequest{Parent: framework.UnlessNull(m.Organization, "organizations/"+m.Organization.ValueString())}) {
+				if err != nil {
+					return err
+				}
+				if p.GetState() == v1beta1.Role_DELETED {
+					continue
+				}
+				var item roleItemModel
+				if err := roleItemFromProto(p, &item); err != nil {
 					return err
 				}
 				m.Roles = append(m.Roles, item)

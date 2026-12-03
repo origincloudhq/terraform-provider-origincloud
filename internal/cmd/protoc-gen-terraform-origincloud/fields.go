@@ -481,6 +481,11 @@ func applyBehaviors(s scope, a *attribute, behaviors []annotations.FieldBehavior
 			return fmt.Errorf("a field of an UNORDERED_LIST element can't be OUTPUT_ONLY: the element the API answers with would differ from the one set")
 		}
 		a.computed = true
+	case !s.nested && a.name == "etag" && a.kind == "String" && has(annotations.FieldBehavior_OPTIONAL):
+		// The resource's version (AIP-154), which the API answers with and
+		// changes with every change: no configuration could name it, so it
+		// is computed and never sent, and a change doesn't check it.
+		a.computed = true
 	case immutable && (s.inSet || s.inElements && !s.replaced):
 		// Elements are matched by position or key, not by identity: a kept
 		// value could be planned for another element, and adding or

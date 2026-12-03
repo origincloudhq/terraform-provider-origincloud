@@ -1059,10 +1059,17 @@ func generateListDataSource(g *protogen.GeneratedFile, t resourceType) error {
 	if t.plural == "" || listAttr == snake(t.singular) {
 		return fmt.Errorf("the resource's plural %q isn't distinct from its singular", t.plural)
 	}
+	// A parent the list may leave out, such as the roles', which then lists
+	// the predefined ones, is an optional argument.
+	parent := fieldNamed(t.list.Input, "parent")
+	optionalParent := parent != nil && slices.Contains(fieldBehaviors(parent), annotations.FieldBehavior_OPTIONAL)
+	if optionalParent && len(t.parentVariables()) != 1 {
+		return fmt.Errorf("%s's parent is optional, which is supported only for a parent of one variable", method)
+	}
 	var attrs []attribute
 	for i, v := range t.parentVariables() {
 		a := attribute{
-			name: v, goName: camel(v), kind: "String", required: true,
+			name: v, goName: camel(v), kind: "String", required: !optionalParent, optional: optionalParent,
 			doc: fmt.Sprintf("The %s whose %s to list.", words(v), words(t.plural)),
 		}
 		if i == len(t.parentVariables())-1 {
@@ -1070,6 +1077,9 @@ func generateListDataSource(g *protogen.GeneratedFile, t resourceType) error {
 				a.parent = &parentReference{service: t.shortcode, pattern: pattern, name: words(v)}
 				a.doc = fmt.Sprintf("The %s whose %s to list. %s", words(v), words(t.plural), a.parent.sentence())
 			}
+		}
+		if optionalParent {
+			a.doc += " Left out, the request names no parent."
 		}
 		attrs = append(attrs, a)
 	}
@@ -1105,7 +1115,11 @@ func generateListDataSource(g *protogen.GeneratedFile, t resourceType) error {
 	for _, a := range attrs {
 		g.P(fmt.Sprintf("%q", a.name), ": ", g.QualifiedGoIdent(schemaPackage.Ident(a.kind+"Attribute")), "{")
 		g.P("MarkdownDescription: ", fmt.Sprintf("%q", a.doc), ",")
-		g.P("Required: true,")
+		if a.optional {
+			g.P("Optional: true,")
+		} else {
+			g.P("Required: true,")
+		}
 		if validators := attributeValidators(conv{g}, a, attrs); len(validators) > 0 {
 			g.P("Validators: []", g.QualifiedGoIdent(validatorPackage.Ident(a.kind)), "{", strings.Join(validators, ", "), "},")
 		}
@@ -1124,7 +1138,11 @@ func generateListDataSource(g *protogen.GeneratedFile, t resourceType) error {
 
 	var fields []string
 	if len(t.variables) > 1 {
-		fields = append(fields, "Parent: "+parentExpression(g, t, "m"))
+		expression := parentExpression(g, t, "m")
+		if optionalParent {
+			expression = conv{g}.framework("UnlessNull") + "(m." + attrs[0].goName + ", " + expression + ")"
+		}
+		fields = append(fields, "Parent: "+expression)
 	}
 	for _, f := range filters {
 		fields = append(fields, f.goName+": "+conv{g}.toProto(f, "m."+f.goName))
