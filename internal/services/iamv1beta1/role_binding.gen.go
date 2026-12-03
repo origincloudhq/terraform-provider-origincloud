@@ -59,7 +59,7 @@ func roleBindingSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"role": schema.StringAttribute{
-				MarkdownDescription: "The full name of the role granted, `//iam.origincloudapis.eu/roles/{role}`. Changing it replaces the role binding.",
+				MarkdownDescription: "The full name of the role granted: a built-in role, `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`, or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`. An organization's role binds anywhere in it, a project's only in that project. Changing it replaces the role binding.",
 				Required:            true,
 				Validators:          []validator.String{framework.FullNameReference()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
@@ -234,7 +234,7 @@ func roleBindingListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"role": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the role granted, `//iam.origincloudapis.eu/roles/{role}`.",
+							MarkdownDescription: "The full name of the role granted: a built-in role, `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`, or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`. An organization's role binds anywhere in it, a project's only in that project.",
 							Computed:            true,
 						},
 						"project": schema1.StringAttribute{

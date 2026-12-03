@@ -49,6 +49,7 @@ var methodsNotManaged = []notManaged{
 	{"origincloud.dns.v1beta1.HostedZoneService.VerifyHostedZone", "checks a public zone's challenge now, which the platform also checks on its own; the TXT record it checks is created after the zone, often with another provider"},
 	{"origincloud.dns.v1beta1.RecordSetService.BatchChangeRecordSets", "several record sets' changes at once, which each origincloud_dns_record_set makes on its own"},
 	{"origincloud.iam.v1beta1.PermissionService.TestIamPermissions", "a check of the caller's own permissions, not state"},
+	{"origincloud.iam.v1beta1.RoleService.UndeleteRole", "cancels a deletion, an action rather than configuration"},
 	{"origincloud.network.v1beta1.ResolverPolicyService.SetDefaultResolverPolicy", "moves the project's default to another policy, which has no clear to pair it with"},
 	{"origincloud.iam.v1beta1.UserService.ActivatePendingRoleBindings", "activates the roles granted to the caller's own verified email address, an action of the person signing in rather than configuration"},
 	{"origincloud.iam.v1beta1.UserService.LookupUser", "finds a user by an email address, which origincloud_iam_user doesn't take"},

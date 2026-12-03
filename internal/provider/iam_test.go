@@ -791,3 +791,61 @@ func TestARoleBindingsResourcesChangeInPlace(t *testing.T) {
 		},
 	})
 }
+
+func TestACustomRoleIsCreatedUpdatedImportedAndDestroyed(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeIAM(t)
+	const deployer = "origincloud_iam_role.deployer"
+	config := func(displayName string) string {
+		return iamProvider(fake) + fmt.Sprintf(`
+resource "origincloud_iam_role" "deployer" {
+  organization         = "acme"
+  role_id              = "deployer"
+  display_name         = %q
+  included_permissions = ["//iam.origincloudapis.eu/permissions/pvs.volume.create"]
+}
+`, displayName)
+	}
+	lists := `
+data "origincloud_iam_roles" "acme" {
+  organization = "acme"
+}
+`
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config("Deployer"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(deployer, "name", "organizations/acme/roles/deployer"),
+					resource.TestCheckResourceAttr(deployer, "id", "//iam.origincloudapis.eu/organizations/acme/roles/deployer"),
+					resource.TestCheckResourceAttr(deployer, "etag", "v1"),
+				),
+			},
+			// The etag changes with the update, which doesn't send it.
+			{
+				Config: config("Deploys"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(deployer, "display_name", "Deploys"),
+					resource.TestCheckResourceAttr(deployer, "etag", "v1+"),
+				),
+			},
+			{ResourceName: deployer, ImportState: true, ImportStateVerify: true},
+			// An organization lists its custom roles, not the predefined.
+			{
+				Config: config("Deploys") + lists,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("data.origincloud_iam_roles.acme", "roles.#", "1"),
+					resource.TestCheckResourceAttr("data.origincloud_iam_roles.acme", "roles.0.name", "organizations/acme/roles/deployer"),
+				),
+			},
+		},
+		CheckDestroy: func(*terraform.State) error {
+			if !slices.Contains(fake.mutations(), "DELETE organizations/acme/roles/deployer") {
+				return fmt.Errorf("the role wasn't deleted: %v", fake.mutations())
+			}
+			return nil
+		},
+	})
+}

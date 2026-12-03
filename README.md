@@ -62,6 +62,8 @@ data sources are generated from the API definitions in
 | Resource | `origincloud_network_vpn_connection` | An IPsec or WireGuard tunnel on a floating IP, with its preshared key and key rotation |
 | Resource | `origincloud_network_resolver_policy` | How a VPC's resolver answers names outside the platform's own |
 | Resource | `origincloud_network_resolver_policy_association` | The resolver policy a VPC's resolver relays through |
+| Resource | `origincloud_network_load_balancer` | A network load balancer, one address in each zone it is enabled in |
+| Resource | `origincloud_network_listener` | A protocol and port a load balancer forwards to a target group |
 | Data source | `origincloud_network_vpcs` | The VPCs in a region |
 | Data source | `origincloud_network_subnets` | The subnets in a zone |
 | Data source | `origincloud_network_internet_gateways` | The internet gateways in a region |
@@ -83,11 +85,14 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_network_vpn_connections` | The VPN connections in a zone |
 | Data source | `origincloud_network_resolver_policies` | The resolver policies in a region |
 | Data source | `origincloud_network_resolver_policy_associations` | A VPC's resolver policy association |
+| Data source | `origincloud_network_load_balancers` | The load balancers in a region |
+| Data source | `origincloud_network_listeners` | A load balancer's listeners |
 | Resource | `origincloud_iam_service_account` | An identity of an organization for software |
 | Resource | `origincloud_iam_role_binding` | One role granted to one member, organization-wide or in one project |
 | Resource | `origincloud_iam_federated_credential` | A `WORKLOAD` service account's trust in a CI provider's OIDC tokens |
-| Data source | `origincloud_iam_role` | A predefined set of permissions |
-| Data source | `origincloud_iam_roles` | Every predefined role |
+| Resource | `origincloud_iam_role` | A custom role of an organization |
+| Data source | `origincloud_iam_role` | A predefined or custom set of permissions |
+| Data source | `origincloud_iam_roles` | The predefined roles, or an organization's custom roles |
 | Data source | `origincloud_iam_permission` | One action the platform checks |
 | Data source | `origincloud_iam_permissions` | Every permission |
 | Data source | `origincloud_iam_role_bindings` | An organization's role bindings, or your own in every organization |

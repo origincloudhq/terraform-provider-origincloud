@@ -48,6 +48,15 @@ func Optional[T attr.Value](prior, value T, zero bool) T {
 	return value
 }
 
+// UnlessNull returns parent, the parent a list request names, or none when
+// the argument it is built from is left out.
+func UnlessNull(argument types.String, parent string) string {
+	if argument.IsNull() {
+		return ""
+	}
+	return parent
+}
+
 // StringMap returns a map field as a map attribute.
 func StringMap(m map[string]string) types.Map {
 	elements := make(map[string]attr.Value, len(m))

@@ -53,7 +53,7 @@ resource "origincloud_iam_role_binding" "billing_reader" {
 
 - `member` (String) The full name of who holds the role: a user, `//iam.origincloudapis.eu/users/{user}`, one of the organization's service accounts, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent, `//iam.origincloudapis.eu/serviceAgents/{service_agent}`. A pending binding's member is `user:{email}`, the address it was granted to, as typed, until it becomes active. On create, `user:{email}` names a user by email address: see CreateRoleBinding. Changing it replaces the role binding.
 - `organization` (String) The organization the role binding is in. Changing it replaces the role binding.
-- `role` (String) The full name of the role granted, `//iam.origincloudapis.eu/roles/{role}`. Changing it replaces the role binding.
+- `role` (String) The full name of the role granted: a built-in role, `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`, or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`. An organization's role binds anywhere in it, a project's only in that project. Changing it replaces the role binding.
 
 ### Optional
 
