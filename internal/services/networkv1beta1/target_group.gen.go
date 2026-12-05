@@ -37,7 +37,7 @@ type targetGroupModel struct {
 
 func targetGroupSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "The network interfaces a load balancer's listener forwards connections to, and how their health is checked.",
+		MarkdownDescription: "The network interfaces a network load balancer's listener forwards connections to, and how their health is checked.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The target group's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}`: what an argument that refers to the target group takes. `name` is the relative name, without the host.",

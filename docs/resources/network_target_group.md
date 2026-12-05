@@ -3,12 +3,12 @@
 page_title: "origincloud_network_target_group Resource - origincloud"
 subcategory: ""
 description: |-
-  The network interfaces a load balancer's listener forwards connections to, and how their health is checked.
+  The network interfaces a network load balancer's listener forwards connections to, and how their health is checked.
 ---
 
 # origincloud_network_target_group (Resource)
 
-The network interfaces a load balancer's listener forwards connections to, and how their health is checked.
+The network interfaces a network load balancer's listener forwards connections to, and how their health is checked.
 
 
 
