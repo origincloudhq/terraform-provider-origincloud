@@ -67,7 +67,7 @@ func networkInterfaceSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"security_groups": schema.SetAttribute{
-				MarkdownDescription: "The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed.",
+				MarkdownDescription: "The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed. An interface is created in no security group: a create request that sets this field is refused with `INVALID_ARGUMENT`.",
 				Computed:            true,
 				ElementType:         types.StringType,
 			},
@@ -266,7 +266,7 @@ func networkInterfaceListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"security_groups": schema1.SetAttribute{
-							MarkdownDescription: "The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed.",
+							MarkdownDescription: "The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed. An interface is created in no security group: a create request that sets this field is refused with `INVALID_ARGUMENT`.",
 							Computed:            true,
 							ElementType:         types.StringType,
 						},
