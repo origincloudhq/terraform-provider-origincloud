@@ -778,7 +778,7 @@ const widgetToken = `name: "token" number: 9 label: LABEL_OPTIONAL type: TYPE_ST
 // its data sources, which leave the credential out.
 func TestACredentialTypeIsReadOnlyAndItsCredentialIsLeftOut(t *testing.T) {
 	saved := credentials
-	credentials = []credential{{"test.widgets.v1.Widget", "token", "a test"}}
+	credentials = []credential{{"test.widgets.v1.Widget", "token", "a test", false}}
 	t.Cleanup(func() { credentials = saved })
 	files, failure := run(t, withField("Widget", widgetToken))
 	if failure != "" {
@@ -810,11 +810,13 @@ func TestCredentialTypesAreCheckedAgainstTheAPI(t *testing.T) {
 		change func(*descriptorpb.FileDescriptorProto)
 		want   string // empty: generation succeeds
 	}{
-		{"no such type", credential{"test.widgets.v1.Gizmo", "token", "a test"}, nil, "credential type: no resource type test.widgets.v1.Gizmo"},
-		{"not created", credential{"test.widgets.v1.Gadget", "token", "a test"}, nil, "Gadget: declared a credential type, but there is no CreateGadget"},
-		{"no such field", credential{"test.widgets.v1.Widget", "token", "a test"}, nil, "Widget: declared a credential type, but there is no field token"},
-		{"a settable field", credential{"test.widgets.v1.Widget", "token", "a test"}, withField("Widget", settable), "Widget: declared a credential type, but its field token isn't an output-only string"},
-		{"a package the API hasn't yet", credential{"test.gizmos.v1.Gizmo", "token", "a test"}, nil, ""},
+		{"no such type", credential{"test.widgets.v1.Gizmo", "token", "a test", false}, nil, "credential type: no resource type test.widgets.v1.Gizmo"},
+		{"not created", credential{"test.widgets.v1.Gadget", "token", "a test", false}, nil, "Gadget: declared a credential type, but there is no CreateGadget"},
+		{"no such field", credential{"test.widgets.v1.Widget", "token", "a test", false}, nil, "Widget: declared a credential type, but there is no field token"},
+		{"a settable field", credential{"test.widgets.v1.Widget", "token", "a test", false}, withField("Widget", settable), "Widget: declared a credential type, but its field token isn't an output-only string"},
+		{"a package the API hasn't yet", credential{"test.gizmos.v1.Gizmo", "token", "a test", false}, nil, ""},
+		{"ahead of the API", credential{"test.widgets.v1.Gizmo", "token", "a test", true}, nil, ""},
+		{"ahead, but the type is there without the field", credential{"test.widgets.v1.Widget", "token", "a test", true}, nil, "Widget: declared a credential type, but there is no field token"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			saved := credentials
@@ -1039,7 +1041,7 @@ func TestAMethodNothingCallsFailsGeneration(t *testing.T) {
 		t.Errorf("generation failed with %q, want %q", failure, want)
 	}
 	saved := methodsNotManaged
-	methodsNotManaged = []notManaged{{"test.widgets.v1.WidgetService.PolishWidget", "a polish is an action"}}
+	methodsNotManaged = []notManaged{{"test.widgets.v1.WidgetService.PolishWidget", "a polish is an action", false}}
 	t.Cleanup(func() { methodsNotManaged = saved })
 	if _, failure := run(t, withMethods(polishWidget)); failure != "" {
 		t.Error(failure)
@@ -1054,15 +1056,18 @@ func TestMethodsNotManagedAreCheckedAgainstTheAPI(t *testing.T) {
 		name   string
 		method protoreflect.FullName
 		want   string // empty: generation succeeds
+		ahead  bool
 	}{
-		{"no such method", "test.widgets.v1.WidgetService.PolishWidget", "not managed by Terraform: no method test.widgets.v1.WidgetService.PolishWidget"},
-		{"called by a resource", "test.widgets.v1.WidgetService.UpdateWidget", "test.widgets.v1.WidgetService.UpdateWidget is declared not managed by Terraform, but a resource or data source calls it"},
-		{"called by a data source", "test.widgets.v1.WidgetService.GetGadget", "test.widgets.v1.WidgetService.GetGadget is declared not managed by Terraform, but a resource or data source calls it"},
-		{"a package the API hasn't yet", "test.gizmos.v1.GizmoService.PolishGizmo", ""},
+		{"no such method", "test.widgets.v1.WidgetService.PolishWidget", "not managed by Terraform: no method test.widgets.v1.WidgetService.PolishWidget", false},
+		{"called by a resource", "test.widgets.v1.WidgetService.UpdateWidget", "test.widgets.v1.WidgetService.UpdateWidget is declared not managed by Terraform, but a resource or data source calls it", false},
+		{"called by a data source", "test.widgets.v1.WidgetService.GetGadget", "test.widgets.v1.WidgetService.GetGadget is declared not managed by Terraform, but a resource or data source calls it", false},
+		{"a package the API hasn't yet", "test.gizmos.v1.GizmoService.PolishGizmo", "", false},
+		{"ahead of the API", "test.widgets.v1.WidgetService.PolishWidget", "", true},
+		{"ahead, but called by a resource", "test.widgets.v1.WidgetService.UpdateWidget", "test.widgets.v1.WidgetService.UpdateWidget is declared not managed by Terraform, but a resource or data source calls it", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			saved := methodsNotManaged
-			methodsNotManaged = []notManaged{{tc.method, "a test"}}
+			methodsNotManaged = []notManaged{{tc.method, "a test", tc.ahead}}
 			t.Cleanup(func() { methodsNotManaged = saved })
 			_, failure := run(t, nil)
 			if tc.want == "" && failure != "" || !strings.Contains(failure, tc.want) {
