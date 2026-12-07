@@ -36,7 +36,7 @@ Read-Only:
 - `ipv4_address` (String) The interface's private IPv4 address.
 - `ipv6_address` (String) The interface's IPv6 address.
 - `name` (String) The interface's resource name.
-- `security_groups` (Set of String) The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed.
+- `security_groups` (Set of String) The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed. An interface is created in no security group: a create request that sets this field is refused with `INVALID_ARGUMENT`.
 - `source_address_check` (Boolean) Whether a packet the instance sends must carry the interface's own MAC and IP address as its source; `true` when left unset. Turn it off for an instance that forwards traffic for other addresses, such as a router, a NAT instance or a shared virtual IP.
 - `state` (String) Whether the interface is in use. One of `AVAILABLE`, `ATTACHED`.
 - `subnet` (String) The full name of the subnet the interface has its addresses in, in the same project and zone.

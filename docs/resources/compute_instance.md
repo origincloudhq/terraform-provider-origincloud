@@ -135,6 +135,7 @@ Read-Only:
 
 - `availability` (String) The summary of `checks`, for a listing that shows one value per instance. Only the checks say whether a problem is the platform's or the instance's own. One of `AVAILABLE`, `IMPAIRED`, `UNKNOWN`, `NOT_APPLICABLE`.
 - `checks` (Attributes List) Every check, always all of them: one with nothing to report is `NOT_APPLICABLE` or `INSUFFICIENT_DATA`, never left out. (see [below for nested schema](#nestedatt--health--checks))
+- `health_checks` (Attributes List) The `HealthCheck` resources defined on the instance, oldest first, each with its state: whether the services they probe answer. They sit beside the platform's `checks` and never change `availability`. (see [below for nested schema](#nestedatt--health--health_checks))
 
 <a id="nestedatt--health--checks"></a>
 ### Nested Schema for `health.checks`
@@ -145,6 +146,16 @@ Read-Only:
 - `change_time` (String) When the check came to `outcome`; empty while nothing has observed it. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `kind` (String) What the check observes. One of `HOST_REACHABLE`, `DOMAIN_STATE`, `NETWORK_REACHABLE`, `GUEST_AGENT`, `GUEST_PRESENT`.
 - `outcome` (String) Its outcome. One of `OK`, `IMPAIRED`, `INSUFFICIENT_DATA`, `NOT_APPLICABLE`.
+
+
+<a id="nestedatt--health--health_checks"></a>
+### Nested Schema for `health.health_checks`
+
+Read-Only:
+
+- `health_check` (String) The health check, by its full name.
+- `state` (String) Whether the service it probes answers. One of `HEALTHY`, `UNHEALTHY`, `NO_DATA`.
+- `state_change_time` (String) When it came to `state`; empty while it is `NO_DATA`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 
 
 

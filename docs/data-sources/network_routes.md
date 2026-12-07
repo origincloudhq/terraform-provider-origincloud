@@ -3,12 +3,12 @@
 page_title: "origincloud_network_routes Data Source - origincloud"
 subcategory: ""
 description: |-
-  Lists a route table's routes, oldest first. Its local routes aren't listed: they are the table's local_routes.
+  Lists a route table's routes, oldest first, then the routes of the gateway endpoints attached to it. Its local routes aren't listed: they are the table's local_routes.
 ---
 
 # origincloud_network_routes (Data Source)
 
-Lists a route table's routes, oldest first. Its local routes aren't listed: they are the table's `local_routes`.
+Lists a route table's routes, oldest first, then the routes of the gateway endpoints attached to it. Its local routes aren't listed: they are the table's `local_routes`.
 
 
 
@@ -30,9 +30,10 @@ Lists a route table's routes, oldest first. Its local routes aren't listed: they
 
 Read-Only:
 
-- `destination` (String) The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`.
+- `destination` (String) The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`, and so is exactly the `/32` of a gateway endpoint service's address, which only the endpoint's own route takes. A wider block holding that address is taken, and loses to the endpoint's route as the shorter prefix.
 - `id` (String) The route's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/routeTables/{route_table}/routes/{route}`: what an argument that refers to the route takes. `name` is the relative name, without the host.
 - `internet_gateway` (String) The full name of the internet gateway of the table's VPC to send the traffic to.
 - `name` (String) The route's resource name.
 - `nat_gateway` (String) The full name of the NAT gateway in the table's VPC to send the traffic to, for the IPv4 default route only: a NAT gateway translates IPv4 only. Named in the gateway's own zone; a name with another zone is refused with `INVALID_ARGUMENT`.
+- `vpc_endpoint` (String) The full name of the gateway endpoint whose route this is, to its service's address `/32`. A gateway endpoint adds that route to each route table it is attached to; it comes and goes with the attachment, or with the endpoint. A route with this target can't be created: `CreateRoute` refuses it with `INVALID_ARGUMENT`. `REQUIRED` only as a member of the oneof.
 - `vpn_gateway` (String) The full name of the VPN gateway of the table's VPC to send the traffic to, for an IPv4 block that isn't the default and doesn't overlap the VPC's own IPv4 range: the network behind the gateway's tunnels. IPv6 destinations aren't taken yet. Named in the gateway's own zone; a name with another zone is refused with `INVALID_ARGUMENT`.

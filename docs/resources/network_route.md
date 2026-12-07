@@ -3,12 +3,12 @@
 page_title: "origincloud_network_route Resource - origincloud"
 subcategory: ""
 description: |-
-  A route: traffic to destination leaves through one gateway. Set exactly one of internet_gateway, nat_gateway and vpn_gateway: they are the oneof target.
+  A route: traffic to destination leaves through one gateway. Set exactly one of internet_gateway, nat_gateway and vpn_gateway: they are the oneof target. Its fourth member, vpc_endpoint, is output only: the route a gateway endpoint adds to each route table it is attached to.
 ---
 
 # origincloud_network_route (Resource)
 
-A route: traffic to `destination` leaves through one gateway. Set exactly one of `internet_gateway`, `nat_gateway` and `vpn_gateway`: they are the oneof `target`.
+A route: traffic to `destination` leaves through one gateway. Set exactly one of `internet_gateway`, `nat_gateway` and `vpn_gateway`: they are the oneof `target`. Its fourth member, `vpc_endpoint`, is output only: the route a gateway endpoint adds to each route table it is attached to.
 
 
 
@@ -17,7 +17,7 @@ A route: traffic to `destination` leaves through one gateway. Set exactly one of
 
 ### Required
 
-- `destination` (String) The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`. Changing it replaces the route.
+- `destination` (String) The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`, and so is exactly the `/32` of a gateway endpoint service's address, which only the endpoint's own route takes. A wider block holding that address is taken, and loses to the endpoint's route as the shorter prefix. Changing it replaces the route.
 - `project` (String) The project the route is in. Changing it replaces the route.
 - `region` (String) The region the route is in. Changing it replaces the route.
 - `route_table` (String) The route table the route is in. Its `id`, the full resource name `//network.origincloudapis.eu/projects/{project}/regions/{region}/routeTables/{route_table}`. `project` and `region` must be the ones it is in. Changing it replaces the route.
@@ -32,3 +32,4 @@ A route: traffic to `destination` leaves through one gateway. Set exactly one of
 
 - `id` (String) The route's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/routeTables/{route_table}/routes/{route}`: what an argument that refers to the route takes. `name` is the relative name, without the host.
 - `name` (String) The route's resource name.
+- `vpc_endpoint` (String) The full name of the gateway endpoint whose route this is, to its service's address `/32`. A gateway endpoint adds that route to each route table it is attached to; it comes and goes with the attachment, or with the endpoint. A route with this target can't be created: `CreateRoute` refuses it with `INVALID_ARGUMENT`. `REQUIRED` only as a member of the oneof.

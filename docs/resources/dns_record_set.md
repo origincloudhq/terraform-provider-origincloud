@@ -84,7 +84,7 @@ resource "origincloud_dns_record_set" "apex" {
 Optional:
 
 - `floating_ip` (String) The full name of the Floating IP whose address the record set answers with.
-- `load_balancer` (String) The full name of the load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.
+- `network_load_balancer` (String) The full name of the network load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.
 
 
 <a id="nestedatt--basic"></a>
