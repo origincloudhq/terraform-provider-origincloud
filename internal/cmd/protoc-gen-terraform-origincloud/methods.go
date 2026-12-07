@@ -22,51 +22,59 @@ import (
 // the API adds isn't left out unnoticed. Each declaration is checked
 // against the API when generating: one whose method is missing, or that a
 // resource or data source calls, fails generation. A declaration of a
-// package the API doesn't have yet is left until it does, as a secret is.
+// package the API doesn't have yet is left until it does, as a secret is,
+// and so is one marked ahead of the API, of a method it doesn't have yet.
 type notManaged struct {
 	// method is the API's, such as
 	// origincloud.observability.v1beta1.MetricService.QueryTimeSeries.
 	method protoreflect.FullName
 	// reason says why no resource or data source calls it.
 	reason string
+	// ahead marks a declaration made before the API has the method, so
+	// that the API change can pass this check: while no service has the
+	// method it is skipped, once it has, it is checked like any other. An
+	// unmarked declaration of a missing method fails. Remove the mark
+	// when the provider is regenerated against an API that has it.
+	ahead bool
 }
 
 var methodsNotManaged = []notManaged{
-	{"origincloud.billing.v1beta1.BillingAccountService.StartPaymentMethodSetup", "a redirect to the payment provider, completed in a browser"},
-	{"origincloud.billing.v1beta1.BillingAccountService.ConfirmPaymentMethodSetup", "completes a setup started in a browser"},
-	{"origincloud.billing.v1beta1.BillingAccountService.ListProjectBillingInfo", "lists by account what each project's origincloud_billing_project_billing_info holds"},
-	{"origincloud.billing.v1beta1.CostService.QueryBillingAccountCost", "a report over a window of time, not state: its answer changes at every plan"},
-	{"origincloud.billing.v1beta1.CostService.QueryOrganizationCost", "a report over a window of time, not state: its answer changes at every plan"},
-	{"origincloud.billing.v1beta1.CostService.QueryProjectCost", "a report over a window of time, not state: its answer changes at every plan"},
-	{"origincloud.billing.v1beta1.CostService.QueryProjectUsage", "a report over a window of time, not state: its answer changes at every plan"},
-	{"origincloud.billing.v1beta1.LegalDocumentService.DownloadLegalDocumentVersion", "a download of the document's text, not state"},
-	{"origincloud.billing.v1beta1.LegalAcceptanceService.AcceptLegalDocuments", "a person's acceptance of the terms, which a configuration can't give on their behalf"},
-	{"origincloud.billing.v1beta1.LegalAcceptanceService.QueryLegalRequirements", "what an organization still has to accept at the moment it asks, not state"},
-	{"origincloud.billing.v1beta1.PriceListService.GetPriceList", "the prices in effect now, which no configuration sets or refers to"},
-	{"origincloud.compute.v1beta1.LaunchTemplateService.DeleteLaunchTemplateVersion", "a version is a revision of the template's recipe and stays with the template's history; deleting origincloud_compute_launch_template deletes them all"},
-	{"origincloud.compute.v1beta1.InstanceService.StartInstance", "a change of an instance's power state, an action rather than configuration"},
-	{"origincloud.compute.v1beta1.InstanceService.StopInstance", "a change of an instance's power state, an action rather than configuration"},
-	{"origincloud.dns.v1beta1.HostedZoneService.VerifyHostedZone", "checks a public zone's challenge now, which the platform also checks on its own; the TXT record it checks is created after the zone, often with another provider"},
-	{"origincloud.dns.v1beta1.RecordSetService.BatchChangeRecordSets", "several record sets' changes at once, which each origincloud_dns_record_set makes on its own"},
-	{"origincloud.iam.v1beta1.PermissionService.TestIamPermissions", "a check of the caller's own permissions, not state"},
-	{"origincloud.iam.v1beta1.RoleService.UndeleteRole", "cancels a deletion, an action rather than configuration"},
-	{"origincloud.network.v1beta1.ResolverPolicyService.SetDefaultResolverPolicy", "moves the project's default to another policy, which has no clear to pair it with"},
-	{"origincloud.iam.v1beta1.UserService.ActivatePendingRoleBindings", "activates the roles granted to the caller's own verified email address, an action of the person signing in rather than configuration"},
-	{"origincloud.iam.v1beta1.UserService.LookupUser", "finds a user by an email address, which origincloud_iam_user doesn't take"},
-	{"origincloud.kms.v1beta1.GrantService.RenewGrant", "extends a grant's lifetime, an action rather than configuration"},
-	{"origincloud.kms.v1beta1.KeyService.Decrypt", "a cryptographic operation on data, not state"},
-	{"origincloud.kms.v1beta1.KeyService.Encrypt", "a cryptographic operation on data, not state"},
-	{"origincloud.kms.v1beta1.KeyService.GenerateDataKey", "a cryptographic operation that answers with new key material at every call"},
-	{"origincloud.kms.v1beta1.KeyService.RotateKey", "an action that adds a key version, rather than configuration"},
-	{"origincloud.kms.v1beta1.KeyService.Sign", "a cryptographic operation on data, not state"},
-	{"origincloud.kms.v1beta1.KeyService.UndeleteKey", "cancels a scheduled deletion, an action rather than configuration"},
-	{"origincloud.kms.v1beta1.KeyService.RetireEncryptionContext", "retires a context of a key the platform manages, which only a platform service agent may call and no customer role holds"},
-	{"origincloud.secretmanager.v1beta1.SecretManagerService.RestoreSecret", "brings a deleted secret back within its recovery window with every version as it was, which creating a secret does not do: the API refuses a create with the id of a deleted secret still in its window with CONFLICT, and so does the provider, rather than silently reviving old payloads; restore it with the CLI or the console, or destroy it with force_delete to free the id"},
-	{"origincloud.observability.v1beta1.MetricService.QueryTimeSeries", "a query over a moving window of time series, not state: its answer changes at every plan"},
-	{"origincloud.pvs.v1beta1.VolumeService.ImportVolume", "a second create, from a downloaded disk image; origincloud_pvs_volume creates one empty or from a snapshot"},
-	{"origincloud.sts.v1beta1.SecurityTokenService.AssumeServiceAccount", "exchanges a credential for a short-lived token, an action whose answer is a secret that changes at every call"},
-	{"origincloud.support.v1beta1.CaseService.CloseCase", "support cases are created outside Terraform, so read only"},
-	{"origincloud.support.v1beta1.CaseService.ReopenCase", "support cases are created outside Terraform, so read only"},
+	{"origincloud.billing.v1beta1.BillingAccountService.StartPaymentMethodSetup", "a redirect to the payment provider, completed in a browser", false},
+	{"origincloud.billing.v1beta1.BillingAccountService.ConfirmPaymentMethodSetup", "completes a setup started in a browser", false},
+	{"origincloud.billing.v1beta1.BillingAccountService.ListProjectBillingInfo", "lists by account what each project's origincloud_billing_project_billing_info holds", false},
+	{"origincloud.billing.v1beta1.CostService.QueryBillingAccountCost", "a report over a window of time, not state: its answer changes at every plan", false},
+	{"origincloud.billing.v1beta1.CostService.QueryOrganizationCost", "a report over a window of time, not state: its answer changes at every plan", false},
+	{"origincloud.billing.v1beta1.CostService.QueryProjectCost", "a report over a window of time, not state: its answer changes at every plan", false},
+	{"origincloud.billing.v1beta1.CostService.QueryProjectUsage", "a report over a window of time, not state: its answer changes at every plan", false},
+	{"origincloud.billing.v1beta1.LegalDocumentService.DownloadLegalDocumentVersion", "a download of the document's text, not state", false},
+	{"origincloud.billing.v1beta1.LegalAcceptanceService.AcceptLegalDocuments", "a person's acceptance of the terms, which a configuration can't give on their behalf", false},
+	{"origincloud.billing.v1beta1.LegalAcceptanceService.QueryLegalRequirements", "what an organization still has to accept at the moment it asks, not state", false},
+	{"origincloud.billing.v1beta1.PriceListService.GetPriceList", "the prices in effect now, which no configuration sets or refers to", false},
+	{"origincloud.compute.v1beta1.LaunchTemplateService.DeleteLaunchTemplateVersion", "a version is a revision of the template's recipe and stays with the template's history; deleting origincloud_compute_launch_template deletes them all", false},
+	{"origincloud.compute.v1beta1.InstanceService.StartInstance", "a change of an instance's power state, an action rather than configuration", false},
+	{"origincloud.compute.v1beta1.InstanceService.StopInstance", "a change of an instance's power state, an action rather than configuration", false},
+	{"origincloud.dns.v1beta1.HostedZoneService.VerifyHostedZone", "checks a public zone's challenge now, which the platform also checks on its own; the TXT record it checks is created after the zone, often with another provider", false},
+	{"origincloud.dns.v1beta1.RecordSetService.BatchChangeRecordSets", "several record sets' changes at once, which each origincloud_dns_record_set makes on its own", false},
+	{"origincloud.iam.v1beta1.PermissionService.TestIamPermissions", "a check of the caller's own permissions, not state", false},
+	{"origincloud.iam.v1beta1.RoleService.UndeleteRole", "cancels a deletion, an action rather than configuration", false},
+	{"origincloud.network.v1beta1.ResolverPolicyService.SetDefaultResolverPolicy", "moves the project's default to another policy, which has no clear to pair it with", false},
+	{"origincloud.iam.v1beta1.UserService.ActivatePendingRoleBindings", "activates the roles granted to the caller's own verified email address, an action of the person signing in rather than configuration", false},
+	{"origincloud.iam.v1beta1.UserService.LookupUser", "finds a user by an email address, which origincloud_iam_user doesn't take", false},
+	{"origincloud.kms.v1beta1.GrantService.RenewGrant", "extends a grant's lifetime, an action rather than configuration", false},
+	{"origincloud.kms.v1beta1.KeyService.Decrypt", "a cryptographic operation on data, not state", false},
+	{"origincloud.kms.v1beta1.KeyService.Encrypt", "a cryptographic operation on data, not state", false},
+	{"origincloud.kms.v1beta1.KeyService.GenerateDataKey", "a cryptographic operation that answers with new key material at every call", false},
+	{"origincloud.kms.v1beta1.KeyService.RotateKey", "an action that adds a key version, rather than configuration", false},
+	{"origincloud.kms.v1beta1.KeyService.Sign", "a cryptographic operation on data, not state", false},
+	{"origincloud.kms.v1beta1.KeyService.UndeleteKey", "cancels a scheduled deletion, an action rather than configuration", false},
+	{"origincloud.kms.v1beta1.KeyService.RetireEncryptionContext", "retires a context of a key the platform manages, which only a platform service agent may call and no customer role holds", false},
+	{"origincloud.secretmanager.v1beta1.SecretManagerService.RestoreSecret", "brings a deleted secret back within its recovery window with every version as it was, which creating a secret does not do: the API refuses a create with the id of a deleted secret still in its window with CONFLICT, and so does the provider, rather than silently reviving old payloads; restore it with the CLI or the console, or destroy it with force_delete to free the id", false},
+	{"origincloud.observability.v1beta1.MetricService.QueryTimeSeries", "a query over a moving window of time series, not state: its answer changes at every plan", false},
+	{"origincloud.pvs.v1beta1.VolumeService.ImportVolume", "a second create, from a downloaded disk image; origincloud_pvs_volume creates one empty or from a snapshot", false},
+	{"origincloud.sts.v1beta1.SecurityTokenService.AssumeServiceAccount", "exchanges a credential for a short-lived token, an action whose answer is a secret that changes at every call", false},
+	{"origincloud.support.v1beta1.CaseService.CloseCase", "support cases are created outside Terraform, so read only", false},
+	{"origincloud.support.v1beta1.CaseService.ReopenCase", "support cases are created outside Terraform, so read only", false},
+	{"origincloud.iam.v1beta1.HmacKeyService.RotateHmacKey", "issues a new key with a new secret and deletes the old one, an action whose answer would land in the state", true},
 }
 
 // methodsCalled are the methods the generated resources and data sources
@@ -119,7 +127,7 @@ func checkMethodsCalled(files []*protogen.File) error {
 		published := slices.ContainsFunc(files, func(f *protogen.File) bool {
 			return strings.HasPrefix(string(n.method), string(f.Desc.Package())+".")
 		})
-		if published && !served[n.method] {
+		if published && !served[n.method] && !n.ahead {
 			failures = append(failures, fmt.Errorf("not managed by Terraform: no method %s", n.method))
 		}
 	}
