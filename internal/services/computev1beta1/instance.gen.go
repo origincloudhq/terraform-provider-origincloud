@@ -182,6 +182,26 @@ func instanceSchema() schema.Schema {
 							},
 						},
 					},
+					"health_checks": schema.ListNestedAttribute{
+						MarkdownDescription: "The `HealthCheck` resources defined on the instance, oldest first, each with its state: whether the services they probe answer. They sit beside the platform's `checks` and never change `availability`.",
+						Computed:            true,
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"health_check": schema.StringAttribute{
+									MarkdownDescription: "The health check, by its full name.",
+									Computed:            true,
+								},
+								"state": schema.StringAttribute{
+									MarkdownDescription: "Whether the service it probes answers. One of `HEALTHY`, `UNHEALTHY`, `NO_DATA`.",
+									Computed:            true,
+								},
+								"state_change_time": schema.StringAttribute{
+									MarkdownDescription: "When it came to `state`; empty while it is `NO_DATA`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+									Computed:            true,
+								},
+							},
+						},
+					},
 				},
 			},
 			"create_time": schema.StringAttribute{
@@ -309,15 +329,17 @@ func instance_BootVolumeToProto(o types.Object) *v1beta1.BootVolume {
 
 func instance_HealthAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"availability": types.StringType,
-		"checks":       types.ListType{ElemType: types.ObjectType{AttrTypes: instance_Health_ChecksAttrTypes()}},
+		"availability":  types.StringType,
+		"checks":        types.ListType{ElemType: types.ObjectType{AttrTypes: instance_Health_ChecksAttrTypes()}},
+		"health_checks": types.ListType{ElemType: types.ObjectType{AttrTypes: instance_Health_HealthChecksAttrTypes()}},
 	}
 }
 
 func instance_HealthFromProto(p *v1beta1.InstanceHealth, prior types.Object) types.Object {
 	return types.ObjectValueMust(instance_HealthAttrTypes(), map[string]attr.Value{
-		"availability": types.StringValue(p.GetAvailability().String()),
-		"checks":       framework.MessageList(instance_Health_ChecksAttrTypes(), p.GetChecks(), types.ListNull(types.ObjectType{AttrTypes: instance_Health_ChecksAttrTypes()}), instance_Health_ChecksFromProto),
+		"availability":  types.StringValue(p.GetAvailability().String()),
+		"checks":        framework.MessageList(instance_Health_ChecksAttrTypes(), p.GetChecks(), types.ListNull(types.ObjectType{AttrTypes: instance_Health_ChecksAttrTypes()}), instance_Health_ChecksFromProto),
+		"health_checks": framework.MessageList(instance_Health_HealthChecksAttrTypes(), p.GetHealthChecks(), types.ListNull(types.ObjectType{AttrTypes: instance_Health_HealthChecksAttrTypes()}), instance_Health_HealthChecksFromProto),
 	})
 }
 
@@ -337,7 +359,7 @@ func instance_Health_ChecksAttrTypes() map[string]attr.Type {
 	}
 }
 
-func instance_Health_ChecksFromProto(p *v1beta1.HealthCheck, prior types.Object) types.Object {
+func instance_Health_ChecksFromProto(p *v1beta1.InstanceHealth_Check, prior types.Object) types.Object {
 	return types.ObjectValueMust(instance_Health_ChecksAttrTypes(), map[string]attr.Value{
 		"kind":        types.StringValue(p.GetKind().String()),
 		"category":    types.StringValue(p.GetCategory().String()),
@@ -346,11 +368,34 @@ func instance_Health_ChecksFromProto(p *v1beta1.HealthCheck, prior types.Object)
 	})
 }
 
-func instance_Health_ChecksToProto(o types.Object) *v1beta1.HealthCheck {
+func instance_Health_ChecksToProto(o types.Object) *v1beta1.InstanceHealth_Check {
 	if o.IsNull() || o.IsUnknown() {
 		return nil
 	}
-	return &v1beta1.HealthCheck{}
+	return &v1beta1.InstanceHealth_Check{}
+}
+
+func instance_Health_HealthChecksAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"health_check":      types.StringType,
+		"state":             types.StringType,
+		"state_change_time": types.StringType,
+	}
+}
+
+func instance_Health_HealthChecksFromProto(p *v1beta1.InstanceHealth_HealthCheckState, prior types.Object) types.Object {
+	return types.ObjectValueMust(instance_Health_HealthChecksAttrTypes(), map[string]attr.Value{
+		"health_check":      types.StringValue(p.GetHealthCheck()),
+		"state":             types.StringValue(p.GetState().String()),
+		"state_change_time": framework.Timestamp(p.GetStateChangeTime(), types.StringNull()),
+	})
+}
+
+func instance_Health_HealthChecksToProto(o types.Object) *v1beta1.InstanceHealth_HealthCheckState {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.InstanceHealth_HealthCheckState{}
 }
 
 func instance_InterfaceAddressesAttrTypes() map[string]attr.Type {
@@ -592,15 +637,17 @@ func instanceItem_BootVolumeToProto(o types.Object) *v1beta1.BootVolume {
 
 func instanceItem_HealthAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"availability": types.StringType,
-		"checks":       types.ListType{ElemType: types.ObjectType{AttrTypes: instanceItem_Health_ChecksAttrTypes()}},
+		"availability":  types.StringType,
+		"checks":        types.ListType{ElemType: types.ObjectType{AttrTypes: instanceItem_Health_ChecksAttrTypes()}},
+		"health_checks": types.ListType{ElemType: types.ObjectType{AttrTypes: instanceItem_Health_HealthChecksAttrTypes()}},
 	}
 }
 
 func instanceItem_HealthFromProto(p *v1beta1.InstanceHealth, prior types.Object) types.Object {
 	return types.ObjectValueMust(instanceItem_HealthAttrTypes(), map[string]attr.Value{
-		"availability": types.StringValue(p.GetAvailability().String()),
-		"checks":       framework.MessageList(instanceItem_Health_ChecksAttrTypes(), p.GetChecks(), types.ListNull(types.ObjectType{AttrTypes: instanceItem_Health_ChecksAttrTypes()}), instanceItem_Health_ChecksFromProto),
+		"availability":  types.StringValue(p.GetAvailability().String()),
+		"checks":        framework.MessageList(instanceItem_Health_ChecksAttrTypes(), p.GetChecks(), types.ListNull(types.ObjectType{AttrTypes: instanceItem_Health_ChecksAttrTypes()}), instanceItem_Health_ChecksFromProto),
+		"health_checks": framework.MessageList(instanceItem_Health_HealthChecksAttrTypes(), p.GetHealthChecks(), types.ListNull(types.ObjectType{AttrTypes: instanceItem_Health_HealthChecksAttrTypes()}), instanceItem_Health_HealthChecksFromProto),
 	})
 }
 
@@ -620,7 +667,7 @@ func instanceItem_Health_ChecksAttrTypes() map[string]attr.Type {
 	}
 }
 
-func instanceItem_Health_ChecksFromProto(p *v1beta1.HealthCheck, prior types.Object) types.Object {
+func instanceItem_Health_ChecksFromProto(p *v1beta1.InstanceHealth_Check, prior types.Object) types.Object {
 	return types.ObjectValueMust(instanceItem_Health_ChecksAttrTypes(), map[string]attr.Value{
 		"kind":        types.StringValue(p.GetKind().String()),
 		"category":    types.StringValue(p.GetCategory().String()),
@@ -629,11 +676,34 @@ func instanceItem_Health_ChecksFromProto(p *v1beta1.HealthCheck, prior types.Obj
 	})
 }
 
-func instanceItem_Health_ChecksToProto(o types.Object) *v1beta1.HealthCheck {
+func instanceItem_Health_ChecksToProto(o types.Object) *v1beta1.InstanceHealth_Check {
 	if o.IsNull() || o.IsUnknown() {
 		return nil
 	}
-	return &v1beta1.HealthCheck{}
+	return &v1beta1.InstanceHealth_Check{}
+}
+
+func instanceItem_Health_HealthChecksAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"health_check":      types.StringType,
+		"state":             types.StringType,
+		"state_change_time": types.StringType,
+	}
+}
+
+func instanceItem_Health_HealthChecksFromProto(p *v1beta1.InstanceHealth_HealthCheckState, prior types.Object) types.Object {
+	return types.ObjectValueMust(instanceItem_Health_HealthChecksAttrTypes(), map[string]attr.Value{
+		"health_check":      types.StringValue(p.GetHealthCheck()),
+		"state":             types.StringValue(p.GetState().String()),
+		"state_change_time": framework.Timestamp(p.GetStateChangeTime(), types.StringNull()),
+	})
+}
+
+func instanceItem_Health_HealthChecksToProto(o types.Object) *v1beta1.InstanceHealth_HealthCheckState {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.InstanceHealth_HealthCheckState{}
 }
 
 func instanceItem_InterfaceAddressesAttrTypes() map[string]attr.Type {
@@ -818,6 +888,26 @@ func instanceListSchema() schema1.Schema {
 											},
 											"change_time": schema1.StringAttribute{
 												MarkdownDescription: "When the check came to `outcome`; empty while nothing has observed it. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+												Computed:            true,
+											},
+										},
+									},
+								},
+								"health_checks": schema1.ListNestedAttribute{
+									MarkdownDescription: "The `HealthCheck` resources defined on the instance, oldest first, each with its state: whether the services they probe answer. They sit beside the platform's `checks` and never change `availability`.",
+									Computed:            true,
+									NestedObject: schema1.NestedAttributeObject{
+										Attributes: map[string]schema1.Attribute{
+											"health_check": schema1.StringAttribute{
+												MarkdownDescription: "The health check, by its full name.",
+												Computed:            true,
+											},
+											"state": schema1.StringAttribute{
+												MarkdownDescription: "Whether the service it probes answers. One of `HEALTHY`, `UNHEALTHY`, `NO_DATA`.",
+												Computed:            true,
+											},
+											"state_change_time": schema1.StringAttribute{
+												MarkdownDescription: "When it came to `state`; empty while it is `NO_DATA`. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 												Computed:            true,
 											},
 										},

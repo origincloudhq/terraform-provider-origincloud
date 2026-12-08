@@ -284,9 +284,9 @@ func (f *fakeCompute) startInstance(w http.ResponseWriter, parent string, instan
 	instance.BootVolume.Volume = fmt.Sprintf("%s/volumes/vol-boot-%d", strings.TrimSuffix(parent, "/instances"), f.next)
 	instance.Health = &computev1beta1.InstanceHealth{
 		Availability: computev1beta1.InstanceHealth_AVAILABLE,
-		Checks: []*computev1beta1.HealthCheck{
-			{Kind: computev1beta1.HealthCheck_HOST_REACHABLE, Category: computev1beta1.HealthCheck_SYSTEM, Outcome: computev1beta1.HealthCheck_OK, ChangeTime: instance.CreateTime},
-			{Kind: computev1beta1.HealthCheck_GUEST_AGENT, Category: computev1beta1.HealthCheck_INSTANCE, Outcome: computev1beta1.HealthCheck_INSUFFICIENT_DATA},
+		Checks: []*computev1beta1.InstanceHealth_Check{
+			{Kind: computev1beta1.InstanceHealth_Check_HOST_REACHABLE, Category: computev1beta1.InstanceHealth_Check_SYSTEM, Outcome: computev1beta1.InstanceHealth_Check_OK, ChangeTime: instance.CreateTime},
+			{Kind: computev1beta1.InstanceHealth_Check_GUEST_AGENT, Category: computev1beta1.InstanceHealth_Check_INSTANCE, Outcome: computev1beta1.InstanceHealth_Check_INSUFFICIENT_DATA},
 		},
 	}
 	instance.InterfaceAddresses = []*computev1beta1.InterfaceAddresses{

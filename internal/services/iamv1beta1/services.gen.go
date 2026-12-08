@@ -24,6 +24,8 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewDataSource(auditLogEntryDataSource()),
 		framework.NewListDataSource(auditLogEntryListDataSource()),
 		framework.NewListDataSource(federatedCredentialListDataSource()),
+		framework.NewDataSource(hmacKeyDataSource()),
+		framework.NewListDataSource(hmacKeyListDataSource()),
 		framework.NewDataSource(permissionDataSource()),
 		framework.NewListDataSource(permissionListDataSource()),
 		framework.NewDataSource(roleByNameDataSource()),
