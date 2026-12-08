@@ -156,7 +156,8 @@ func TestServiceAccountsAndRoleBindingsAreCreatedImportedReplacedAndDestroyed(t 
 					return fmt.Errorf("%s is left", name)
 				}
 			}
-			// Every create and delete sent a request id of its own, as the
+			// All 10 mutations, 5 creates and 5 deletes of service accounts
+			// and bindings, sent a request id of their own, as the
 			// SDK gives one to a call that has none.
 			seen := map[string]bool{}
 			for i, call := range fake.calls {
@@ -165,6 +166,9 @@ func TestServiceAccountsAndRoleBindingsAreCreatedImportedReplacedAndDestroyed(t 
 					return fmt.Errorf("%s sent the request id %q, which isn't a new UUID", call, id)
 				}
 				seen[id] = true
+			}
+			if len(seen) != 10 {
+				return fmt.Errorf("%d mutations sent a request id, not 10: %v", len(seen), fake.calls)
 			}
 			return nil
 		},
