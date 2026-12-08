@@ -31,13 +31,14 @@ Read-Only:
 
 - `create_time` (String) When the target group was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The principal that created the target group, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
-- `deregistration_delay` (String) How long a deregistered target keeps its established connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`.
+- `deregistration_delay` (String) How long a target that leaves the group keeps its established connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`.
 - `health_check` (Attributes) How the targets' health is checked. Left out, a TCP check on the traffic port with every default below. (see [below for nested schema](#nestedatt--target_groups--health_check))
 - `id` (String) The target group's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}`: what an argument that refers to the target group takes. `name` is the relative name, without the host.
 - `name` (String) The target group's resource name.
-- `port` (Number) The port the targets receive traffic on, 1 to 65535, unless a target names a port of its own.
+- `port` (Number) The port the targets receive traffic on, 1 to 65535.
 - `protocol` (String) The traffic the targets receive. One of `TCP`, `UDP`.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
+- `target_selector` (Map of String) The tags that choose the group's targets, 1 to 10 pairs, each key and value written as an instance's tags are. An instance of the group's project is a target when it carries every pair with exactly that value and has a network interface attached in the group's VPC; with several there, the one with the lowest device index, its boot interface first. A stopped instance stays a target, and its health checks take it out of rotation. An instance that stops matching, because a tag or the selector changed, its interface was detached or it was deleted, is drained for the group's `deregistration_delay` and then leaves the group. Anyone who may change an instance's tags can make it a target of any group of the project that selects them.
 - `vpc` (String) The VPC the target group's targets are in, by its full name: a VPC of the same project and region.
 
 <a id="nestedatt--target_groups--health_check"></a>

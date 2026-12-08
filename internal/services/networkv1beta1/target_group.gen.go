@@ -33,11 +33,12 @@ type targetGroupModel struct {
 	CreateTime          types.String `tfsdk:"create_time"`
 	Creator             types.String `tfsdk:"creator"`
 	Tags                types.Map    `tfsdk:"tags"`
+	TargetSelector      types.Map    `tfsdk:"target_selector"`
 }
 
 func targetGroupSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "The network interfaces a network load balancer's listener forwards connections to, and how their health is checked.",
+		MarkdownDescription: "The instances a network load balancer's listener forwards connections to, chosen by their tags, and how their health is checked.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The target group's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}`: what an argument that refers to the target group takes. `name` is the relative name, without the host.",
@@ -72,7 +73,7 @@ func targetGroupSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"port": schema.Int64Attribute{
-				MarkdownDescription: "The port the targets receive traffic on, 1 to 65535, unless a target names a port of its own.",
+				MarkdownDescription: "The port the targets receive traffic on, 1 to 65535.",
 				Required:            true,
 				Validators:          []validator.Int64{framework.Int32()},
 			},
@@ -123,7 +124,7 @@ func targetGroupSchema() schema.Schema {
 				},
 			},
 			"deregistration_delay": schema.StringAttribute{
-				MarkdownDescription: "How long a deregistered target keeps its established connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`.",
+				MarkdownDescription: "How long a target that leaves the group keeps its established connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`.",
 				Optional:            true,
 				Validators:          []validator.String{framework.DurationFormat()},
 			},
@@ -138,6 +139,12 @@ func targetGroupSchema() schema.Schema {
 			"tags": schema.MapAttribute{
 				MarkdownDescription: "Labels of your own, at most 50. The `origin:name` tag is the name the console shows.",
 				Optional:            true,
+				ElementType:         types.StringType,
+				Validators:          []validator.Map{framework.ElementCheck{}},
+			},
+			"target_selector": schema.MapAttribute{
+				MarkdownDescription: "The tags that choose the group's targets, 1 to 10 pairs, each key and value written as an instance's tags are. An instance of the group's project is a target when it carries every pair with exactly that value and has a network interface attached in the group's VPC; with several there, the one with the lowest device index, its boot interface first. A stopped instance stays a target, and its health checks take it out of rotation. An instance that stops matching, because a tag or the selector changed, its interface was detached or it was deleted, is drained for the group's `deregistration_delay` and then leaves the group. Anyone who may change an instance's tags can make it a target of any group of the project that selects them.",
+				Required:            true,
 				ElementType:         types.StringType,
 				Validators:          []validator.Map{framework.ElementCheck{}},
 			},
@@ -196,6 +203,7 @@ func targetGroupToProto(m *targetGroupModel) *v1beta1.TargetGroup {
 		HealthCheck:         targetGroup_HealthCheckToProto(m.HealthCheck),
 		DeregistrationDelay: framework.DurationToProto(m.DeregistrationDelay),
 		Tags:                framework.StringMapToProto(m.Tags),
+		TargetSelector:      framework.StringMapToProto(m.TargetSelector),
 	}
 }
 
@@ -220,6 +228,7 @@ func targetGroupFromProto(p *v1beta1.TargetGroup, m *targetGroupModel) error {
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
+	m.TargetSelector = framework.StringMap(p.GetTargetSelector())
 	return nil
 }
 
@@ -246,6 +255,9 @@ func targetGroupResource() framework.ResourceSpec[targetGroupModel, *v1beta1.Tar
 			}
 			if !plan.Tags.Equal(state.Tags) {
 				mask = append(mask, "tags")
+			}
+			if !plan.TargetSelector.Equal(state.TargetSelector) {
+				mask = append(mask, "target_selector")
 			}
 			return mask
 		},
@@ -288,6 +300,7 @@ type targetGroupItemModel struct {
 	CreateTime          types.String `tfsdk:"create_time"`
 	Creator             types.String `tfsdk:"creator"`
 	Tags                types.Map    `tfsdk:"tags"`
+	TargetSelector      types.Map    `tfsdk:"target_selector"`
 }
 
 func targetGroupItem_HealthCheckAttrTypes() map[string]attr.Type {
@@ -338,6 +351,7 @@ func targetGroupItemFromProto(p *v1beta1.TargetGroup, m *targetGroupItemModel) e
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.StringMap(p.GetTags())
+	m.TargetSelector = framework.StringMap(p.GetTargetSelector())
 	return nil
 }
 
@@ -382,7 +396,7 @@ func targetGroupListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"port": schema1.Int64Attribute{
-							MarkdownDescription: "The port the targets receive traffic on, 1 to 65535, unless a target names a port of its own.",
+							MarkdownDescription: "The port the targets receive traffic on, 1 to 65535.",
 							Computed:            true,
 						},
 						"health_check": schema1.SingleNestedAttribute{
@@ -424,7 +438,7 @@ func targetGroupListSchema() schema1.Schema {
 							},
 						},
 						"deregistration_delay": schema1.StringAttribute{
-							MarkdownDescription: "How long a deregistered target keeps its established connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`.",
+							MarkdownDescription: "How long a target that leaves the group keeps its established connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`.",
 							Computed:            true,
 						},
 						"create_time": schema1.StringAttribute{
@@ -437,6 +451,11 @@ func targetGroupListSchema() schema1.Schema {
 						},
 						"tags": schema1.MapAttribute{
 							MarkdownDescription: "Labels of your own, at most 50. The `origin:name` tag is the name the console shows.",
+							Computed:            true,
+							ElementType:         types.StringType,
+						},
+						"target_selector": schema1.MapAttribute{
+							MarkdownDescription: "The tags that choose the group's targets, 1 to 10 pairs, each key and value written as an instance's tags are. An instance of the group's project is a target when it carries every pair with exactly that value and has a network interface attached in the group's VPC; with several there, the one with the lowest device index, its boot interface first. A stopped instance stays a target, and its health checks take it out of rotation. An instance that stops matching, because a tag or the selector changed, its interface was detached or it was deleted, is drained for the group's `deregistration_delay` and then leaves the group. Anyone who may change an instance's tags can make it a target of any group of the project that selects them.",
 							Computed:            true,
 							ElementType:         types.StringType,
 						},

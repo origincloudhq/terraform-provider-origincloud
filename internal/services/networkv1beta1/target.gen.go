@@ -6,76 +6,39 @@ package networkv1beta1
 import (
 	context "context"
 	attr "github.com/hashicorp/terraform-plugin-framework/attr"
-	schema1 "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
-	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	int64planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
-	planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
-	stringplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	schema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	validator "github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	framework "github.com/origincloudhq/terraform-provider-origincloud/internal/framework"
 	core "go.origincloud.eu/sdk/core"
 	v1beta1 "go.origincloud.eu/sdk/network/v1beta1"
-	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
 // targetModel is origincloud_network_target's state.
 type targetModel struct {
 	ID               types.String `tfsdk:"id"`
-	Project          types.String `tfsdk:"project"`
-	Region           types.String `tfsdk:"region"`
-	TargetGroup      types.String `tfsdk:"target_group"`
 	Name             types.String `tfsdk:"name"`
 	NetworkInterface types.String `tfsdk:"network_interface"`
-	Port             types.Int64  `tfsdk:"port"`
 	Health           types.Object `tfsdk:"health"`
 	CreateTime       types.String `tfsdk:"create_time"`
-	Creator          types.String `tfsdk:"creator"`
-	Tags             types.Map    `tfsdk:"tags"`
+	Instance         types.String `tfsdk:"instance"`
 }
 
 func targetSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "A network interface registered with a target group.",
+		MarkdownDescription: "A member of a target group: an instance whose tags match the group's target selector, through its network interface in the group's VPC. Kept by the platform; it can't be created, changed or deleted.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The target's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`: what an argument that refers to the target takes. `name` is the relative name, without the host.",
 				Computed:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
-			},
-			"project": schema.StringAttribute{
-				MarkdownDescription: "The project the target is in. Changing it replaces the target.",
-				Required:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"region": schema.StringAttribute{
-				MarkdownDescription: "The region the target is in. Changing it replaces the target.",
-				Required:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"target_group": schema.StringAttribute{
-				MarkdownDescription: "The target group the target is in. Its `id`, the full resource name `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}`. `project` and `region` must be the ones it is in. Changing it replaces the target.",
-				Required:            true,
-				Validators:          []validator.String{framework.ParentReference("network", "projects/{project}/regions/{region}/targetGroups/{target_group}", "target group")},
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
-				MarkdownDescription: "The target's resource name.",
-				Computed:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				MarkdownDescription: "The target's resource name. It stays the same for as long as the same network interface is a member.",
+				Required:            true,
 			},
 			"network_interface": schema.StringAttribute{
-				MarkdownDescription: "The network interface that receives the traffic, by its full name: an interface of the target group's VPC, in any zone of its region. Changing it replaces the target.",
-				Required:            true,
-				Validators:          []validator.String{framework.FullNameReference()},
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
-			},
-			"port": schema.Int64Attribute{
-				MarkdownDescription: "The port the interface receives traffic on, 1 to 65535. 0 or not set: the target group's port. Changing it replaces the target.",
-				Optional:            true,
+				MarkdownDescription: "The network interface that receives the traffic, by its full name: the matched instance's interface in the target group's VPC. It receives the traffic on the target group's port.",
 				Computed:            true,
-				Validators:          []validator.Int64{framework.Int32()},
-				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown(), int64planmodifier.RequiresReplaceIfConfigured()},
 			},
 			"health": schema.SingleNestedAttribute{
 				MarkdownDescription: "The target's health as its health checks last found it.",
@@ -96,18 +59,12 @@ func targetSchema() schema.Schema {
 				},
 			},
 			"create_time": schema.StringAttribute{
-				MarkdownDescription: "When the target was registered. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				MarkdownDescription: "When the instance joined the target group. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 				Computed:            true,
 			},
-			"creator": schema.StringAttribute{
-				MarkdownDescription: "The principal that registered the target, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
+			"instance": schema.StringAttribute{
+				MarkdownDescription: "The instance whose tags matched the target selector, by its full name: `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`.",
 				Computed:            true,
-			},
-			"tags": schema.MapAttribute{
-				MarkdownDescription: "Labels of your own, at most 50. The `origin:name` tag is the name the console shows.",
-				Optional:            true,
-				ElementType:         types.StringType,
-				Validators:          []validator.Map{framework.ElementCheck{}},
 			},
 		},
 	}
@@ -136,210 +93,99 @@ func target_HealthToProto(o types.Object) *v1beta1.TargetHealth {
 	return &v1beta1.TargetHealth{}
 }
 
-func targetToProto(m *targetModel) *v1beta1.Target {
-	return &v1beta1.Target{
-		Name:             m.Name.ValueString(),
-		NetworkInterface: m.NetworkInterface.ValueString(),
-		Port:             int32(m.Port.ValueInt64()),
-		Tags:             framework.StringMapToProto(m.Tags),
-	}
-}
-
 func targetFromProto(p *v1beta1.Target, m *targetModel) error {
-	values, err := framework.NameValues("projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}", p.GetName())
-	if err != nil {
-		return err
-	}
 	id, err := framework.FullName("network", p.GetName())
 	if err != nil {
 		return err
 	}
 	m.ID = id
-	m.Project = types.StringValue(values[0])
-	m.Region = types.StringValue(values[1])
-	m.TargetGroup = framework.ParentOf("network", p.GetName())
 	m.Name = types.StringValue(p.GetName())
 	m.NetworkInterface = types.StringValue(p.GetNetworkInterface())
-	m.Port = types.Int64Value(int64(p.GetPort()))
 	m.Health = framework.Object(p.GetHealth(), types.ObjectNull(target_HealthAttrTypes()), target_HealthAttrTypes(), target_HealthFromProto)
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
-	m.Creator = types.StringValue(p.GetCreator())
-	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
+	m.Instance = types.StringValue(p.GetInstance())
 	return nil
 }
 
-func targetResource() framework.ResourceSpec[targetModel, *v1beta1.Target] {
-	return framework.ResourceSpec[targetModel, *v1beta1.Target]{
-		TypeName:   "_network_target",
-		Pattern:    "projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}",
-		Service:    "network",
-		References: map[string]string{"network_interface": "network"},
-		Parent:     "target_group",
-		Schema:     targetSchema(),
-		Name:       func(m *targetModel) string { return m.Name.ValueString() },
-		ToProto:    targetToProto,
-		FromProto:  targetFromProto,
-		UpdateMask: func(plan, state *targetModel) []string {
-			var mask []string
-			if !plan.Tags.Equal(state.Tags) {
-				mask = append(mask, "tags")
-			}
-			return mask
-		},
-		Create: func(ctx context.Context, client *core.Client, plan *targetModel) (*core.Operation[*v1beta1.Target], error) {
-			return v1beta1.NewTargetClient(client).CreateTarget(ctx, &v1beta1.CreateTargetRequest{
-				Parent: framework.ParentPath(plan.TargetGroup),
-				Target: targetToProto(plan),
-			})
-		},
+func targetDataSource() framework.DataSourceSpec[targetModel, *v1beta1.Target] {
+	return framework.DataSourceSpec[targetModel, *v1beta1.Target]{
+		TypeName:  "_network_target",
+		Schema:    targetSchema(),
+		Name:      func(m *targetModel) string { return m.Name.ValueString() },
+		FromProto: targetFromProto,
 		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.Target, error) {
 			return v1beta1.NewTargetClient(client).GetTarget(ctx, &v1beta1.GetTargetRequest{Name: name})
 		},
-		Update: func(ctx context.Context, client *core.Client, resource *v1beta1.Target, mask []string) (*v1beta1.Target, error) {
-			op, err := v1beta1.NewTargetClient(client).UpdateTarget(ctx, &v1beta1.UpdateTargetRequest{Target: resource, UpdateMask: &fieldmaskpb.FieldMask{Paths: mask}})
-			if err != nil {
-				return nil, err
-			}
-			return op.Wait(ctx)
-		},
-		Delete: func(ctx context.Context, client *core.Client, name string) error {
-			op, err := v1beta1.NewTargetClient(client).DeleteTarget(ctx, &v1beta1.DeleteTargetRequest{Name: name})
-			if err != nil {
-				return err
-			}
-			_, err = op.Wait(ctx)
-			return err
-		},
 	}
-}
-
-// targetItemModel is an item of origincloud_network_targets.
-type targetItemModel struct {
-	ID               types.String `tfsdk:"id"`
-	Name             types.String `tfsdk:"name"`
-	NetworkInterface types.String `tfsdk:"network_interface"`
-	Port             types.Int64  `tfsdk:"port"`
-	Health           types.Object `tfsdk:"health"`
-	CreateTime       types.String `tfsdk:"create_time"`
-	Creator          types.String `tfsdk:"creator"`
-	Tags             types.Map    `tfsdk:"tags"`
-}
-
-func targetItem_HealthAttrTypes() map[string]attr.Type {
-	return map[string]attr.Type{
-		"state":        types.StringType,
-		"reason":       types.StringType,
-		"observe_time": types.StringType,
-	}
-}
-
-func targetItem_HealthFromProto(p *v1beta1.TargetHealth, prior types.Object) types.Object {
-	return types.ObjectValueMust(targetItem_HealthAttrTypes(), map[string]attr.Value{
-		"state":        types.StringValue(p.GetState().String()),
-		"reason":       types.StringValue(p.GetReason()),
-		"observe_time": framework.Timestamp(p.GetObserveTime(), types.StringNull()),
-	})
-}
-
-func targetItem_HealthToProto(o types.Object) *v1beta1.TargetHealth {
-	if o.IsNull() || o.IsUnknown() {
-		return nil
-	}
-	return &v1beta1.TargetHealth{}
-}
-
-func targetItemFromProto(p *v1beta1.Target, m *targetItemModel) error {
-	id, err := framework.FullName("network", p.GetName())
-	if err != nil {
-		return err
-	}
-	m.ID = id
-	m.Name = types.StringValue(p.GetName())
-	m.NetworkInterface = types.StringValue(p.GetNetworkInterface())
-	m.Port = types.Int64Value(int64(p.GetPort()))
-	m.Health = framework.Object(p.GetHealth(), types.ObjectNull(targetItem_HealthAttrTypes()), targetItem_HealthAttrTypes(), targetItem_HealthFromProto)
-	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
-	m.Creator = types.StringValue(p.GetCreator())
-	m.Tags = framework.StringMap(p.GetTags())
-	return nil
 }
 
 // targetListModel is origincloud_network_targets's state.
 type targetListModel struct {
-	Project     types.String      `tfsdk:"project"`
-	Region      types.String      `tfsdk:"region"`
-	TargetGroup types.String      `tfsdk:"target_group"`
-	Targets     []targetItemModel `tfsdk:"targets"`
+	Project     types.String  `tfsdk:"project"`
+	Region      types.String  `tfsdk:"region"`
+	TargetGroup types.String  `tfsdk:"target_group"`
+	Targets     []targetModel `tfsdk:"targets"`
 }
 
-func targetListSchema() schema1.Schema {
-	return schema1.Schema{
+func targetListSchema() schema.Schema {
+	return schema.Schema{
 		MarkdownDescription: "Lists a target group's targets, oldest first.",
-		Attributes: map[string]schema1.Attribute{
-			"project": schema1.StringAttribute{
+		Attributes: map[string]schema.Attribute{
+			"project": schema.StringAttribute{
 				MarkdownDescription: "The project whose targets to list.",
 				Required:            true,
 			},
-			"region": schema1.StringAttribute{
+			"region": schema.StringAttribute{
 				MarkdownDescription: "The region whose targets to list.",
 				Required:            true,
 			},
-			"target_group": schema1.StringAttribute{
+			"target_group": schema.StringAttribute{
 				MarkdownDescription: "The target group whose targets to list. Its `id`, the full resource name `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}`. `project` and `region` must be the ones it is in.",
 				Required:            true,
 				Validators:          []validator.String{framework.ParentReference("network", "projects/{project}/regions/{region}/targetGroups/{target_group}", "target group")},
 			},
-			"targets": schema1.ListNestedAttribute{
+			"targets": schema.ListNestedAttribute{
 				MarkdownDescription: "The targets listed, from every page.",
 				Computed:            true,
-				NestedObject: schema1.NestedAttributeObject{
-					Attributes: map[string]schema1.Attribute{
-						"id": schema1.StringAttribute{
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"id": schema.StringAttribute{
 							MarkdownDescription: "The target's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`: what an argument that refers to the target takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
-						"name": schema1.StringAttribute{
-							MarkdownDescription: "The target's resource name.",
+						"name": schema.StringAttribute{
+							MarkdownDescription: "The target's resource name. It stays the same for as long as the same network interface is a member.",
 							Computed:            true,
 						},
-						"network_interface": schema1.StringAttribute{
-							MarkdownDescription: "The network interface that receives the traffic, by its full name: an interface of the target group's VPC, in any zone of its region.",
+						"network_interface": schema.StringAttribute{
+							MarkdownDescription: "The network interface that receives the traffic, by its full name: the matched instance's interface in the target group's VPC. It receives the traffic on the target group's port.",
 							Computed:            true,
 						},
-						"port": schema1.Int64Attribute{
-							MarkdownDescription: "The port the interface receives traffic on, 1 to 65535. 0 or not set: the target group's port.",
-							Computed:            true,
-						},
-						"health": schema1.SingleNestedAttribute{
+						"health": schema.SingleNestedAttribute{
 							MarkdownDescription: "The target's health as its health checks last found it.",
 							Computed:            true,
-							Attributes: map[string]schema1.Attribute{
-								"state": schema1.StringAttribute{
+							Attributes: map[string]schema.Attribute{
+								"state": schema.StringAttribute{
 									MarkdownDescription: "Where the target is in receiving traffic. One of `UNUSED`, `INITIAL`, `HEALTHY`, `UNHEALTHY`, `DRAINING`, `UNAVAILABLE`.",
 									Computed:            true,
 								},
-								"reason": schema1.StringAttribute{
+								"reason": schema.StringAttribute{
 									MarkdownDescription: "Why the target is in its state, in words.",
 									Computed:            true,
 								},
-								"observe_time": schema1.StringAttribute{
+								"observe_time": schema.StringAttribute{
 									MarkdownDescription: "When the target's health was last observed; not set before its first health check. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 									Computed:            true,
 								},
 							},
 						},
-						"create_time": schema1.StringAttribute{
-							MarkdownDescription: "When the target was registered. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+						"create_time": schema.StringAttribute{
+							MarkdownDescription: "When the instance joined the target group. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 							Computed:            true,
 						},
-						"creator": schema1.StringAttribute{
-							MarkdownDescription: "The principal that registered the target, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
+						"instance": schema.StringAttribute{
+							MarkdownDescription: "The instance whose tags matched the target selector, by its full name: `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`.",
 							Computed:            true,
-						},
-						"tags": schema1.MapAttribute{
-							MarkdownDescription: "Labels of your own, at most 50. The `origin:name` tag is the name the console shows.",
-							Computed:            true,
-							ElementType:         types.StringType,
 						},
 					},
 				},
@@ -353,13 +199,13 @@ func targetListDataSource() framework.ListDataSourceSpec[targetListModel] {
 		TypeName: "_network_targets",
 		Schema:   targetListSchema(),
 		List: func(ctx context.Context, client *core.Client, m *targetListModel) error {
-			m.Targets = []targetItemModel{}
+			m.Targets = []targetModel{}
 			for p, err := range v1beta1.NewTargetClient(client).AllTargets(ctx, &v1beta1.ListTargetsRequest{Parent: framework.ParentPath(m.TargetGroup)}) {
 				if err != nil {
 					return err
 				}
-				var item targetItemModel
-				if err := targetItemFromProto(p, &item); err != nil {
+				var item targetModel
+				if err := targetFromProto(p, &item); err != nil {
 					return err
 				}
 				m.Targets = append(m.Targets, item)
