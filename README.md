@@ -22,6 +22,7 @@ data sources are generated from the API definitions in
 | Resource | `origincloud_compute_launch_template` | A recipe for instances, with numbered versions that never change |
 | Resource | `origincloud_compute_volume_attachment` | A volume an instance holds |
 | Resource | `origincloud_compute_image` | A project's own image, which boot volumes are created from |
+| Resource | `origincloud_compute_health_check` | A probe of a service on one of an instance's IPv4 addresses |
 | Data source | `origincloud_compute_instance_type` | A size an instance is launched as |
 | Data source | `origincloud_compute_instance_types` | Every instance type |
 | Data source | `origincloud_compute_image_family` | The current public image of an operating system release |
@@ -35,6 +36,7 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_compute_instances` | The instances in a zone |
 | Data source | `origincloud_compute_key_pairs` | A project's key pairs |
 | Data source | `origincloud_compute_volume_attachments` | The volumes an instance holds |
+| Data source | `origincloud_compute_health_checks` | An instance's health checks |
 | Resource | `origincloud_resourcemanager_organization` | The account projects, members and billing belong to |
 | Resource | `origincloud_resourcemanager_project` | The namespace an organization's resources are created in |
 | Resource | `origincloud_resourcemanager_project_quota` | A project's budgets, and how much of each it uses |
@@ -62,8 +64,9 @@ data sources are generated from the API definitions in
 | Resource | `origincloud_network_vpn_connection` | An IPsec or WireGuard tunnel on a floating IP, with its preshared key and key rotation |
 | Resource | `origincloud_network_resolver_policy` | How a VPC's resolver answers names outside the platform's own |
 | Resource | `origincloud_network_resolver_policy_association` | The resolver policy a VPC's resolver relays through |
-| Resource | `origincloud_network_load_balancer` | A network load balancer, one address in each zone it is enabled in |
-| Resource | `origincloud_network_listener` | A protocol and port a load balancer forwards to a target group |
+| Resource | `origincloud_network_network_load_balancer` | A network load balancer, one address in each zone it is enabled in |
+| Resource | `origincloud_network_listener` | A protocol and port a network load balancer forwards to a target group |
+| Resource | `origincloud_network_vpc_endpoint` | A VPC's private way to a platform service |
 | Data source | `origincloud_network_vpcs` | The VPCs in a region |
 | Data source | `origincloud_network_subnets` | The subnets in a zone |
 | Data source | `origincloud_network_internet_gateways` | The internet gateways in a region |
@@ -85,8 +88,9 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_network_vpn_connections` | The VPN connections in a zone |
 | Data source | `origincloud_network_resolver_policies` | The resolver policies in a region |
 | Data source | `origincloud_network_resolver_policy_associations` | A VPC's resolver policy association |
-| Data source | `origincloud_network_load_balancers` | The load balancers in a region |
-| Data source | `origincloud_network_listeners` | A load balancer's listeners |
+| Data source | `origincloud_network_network_load_balancers` | The network load balancers in a region |
+| Data source | `origincloud_network_listeners` | A network load balancer's listeners |
+| Data source | `origincloud_network_vpc_endpoints` | The VPC endpoints in a region |
 | Resource | `origincloud_iam_service_account` | An identity of an organization for software |
 | Resource | `origincloud_iam_role_binding` | One role granted to one member, organization-wide or in one project |
 | Resource | `origincloud_iam_federated_credential` | A `WORKLOAD` service account's trust in a CI provider's OIDC tokens |
@@ -99,6 +103,8 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_iam_service_accounts` | An organization's service accounts |
 | Data source | `origincloud_iam_service_account_key` | A key an `EXTERNAL` service account authenticates with, by its public metadata |
 | Data source | `origincloud_iam_service_account_keys` | A service account's keys, by their public metadata |
+| Data source | `origincloud_iam_hmac_key` | A key S3 clients sign requests with, without its secret |
+| Data source | `origincloud_iam_hmac_keys` | A service account's HMAC keys, without their secrets |
 | Data source | `origincloud_iam_federated_credentials` | A service account's federated credentials |
 | Data source | `origincloud_iam_user` | You, as the platform knows you |
 | Data source | `origincloud_iam_audit_log_entry` | One recorded change to who may do what |

@@ -3,12 +3,12 @@
 page_title: "origincloud_network_listener Resource - origincloud"
 subcategory: ""
 description: |-
-  A protocol and port a load balancer accepts connections on, forwarded to a target group.
+  A protocol and port a network load balancer accepts connections on, forwarded to a target group.
 ---
 
 # origincloud_network_listener (Resource)
 
-A protocol and port a load balancer accepts connections on, forwarded to a target group.
+A protocol and port a network load balancer accepts connections on, forwarded to a target group.
 
 
 
@@ -17,12 +17,12 @@ A protocol and port a load balancer accepts connections on, forwarded to a targe
 
 ### Required
 
-- `load_balancer` (String) The load balancer the listener is in. Its `id`, the full resource name `//network.origincloudapis.eu/projects/{project}/regions/{region}/loadBalancers/{load_balancer}`. `project` and `region` must be the ones it is in. Changing it replaces the listener.
+- `network_load_balancer` (String) The network load balancer the listener is in. Its `id`, the full resource name `//network.origincloudapis.eu/projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}`. `project` and `region` must be the ones it is in. Changing it replaces the listener.
 - `port` (Number) The port the listener accepts connections on, 1 to 65535. Changing it replaces the listener.
 - `project` (String) The project the listener is in. Changing it replaces the listener.
 - `protocol` (String) The traffic the listener accepts. One of `TCP`, `UDP`. Changing it replaces the listener.
 - `region` (String) The region the listener is in. Changing it replaces the listener.
-- `target_group` (String) The target group the connections are forwarded to, by its full name: one in the load balancer's VPC, of the listener's protocol.
+- `target_group` (String) The target group the connections are forwarded to, by its full name: one in the network load balancer's VPC, of the listener's protocol.
 
 ### Optional
 
@@ -32,5 +32,5 @@ A protocol and port a load balancer accepts connections on, forwarded to a targe
 
 - `create_time` (String) When the listener was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The principal that created the listener, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
-- `id` (String) The listener's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/loadBalancers/{load_balancer}/listeners/{listener}`: what an argument that refers to the listener takes. `name` is the relative name, without the host.
+- `id` (String) The listener's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}/listeners/{listener}`: what an argument that refers to the listener takes. `name` is the relative name, without the host.
 - `name` (String) The listener's resource name.

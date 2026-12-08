@@ -35,5 +35,5 @@ A network interface: private addresses in one subnet, filtered by security group
 - `ipv4_address` (String) The interface's private IPv4 address.
 - `ipv6_address` (String) The interface's IPv6 address.
 - `name` (String) The interface's resource name.
-- `security_groups` (Set of String) The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed.
+- `security_groups` (Set of String) The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed. An interface is created in no security group: a create request that sets this field is refused with `INVALID_ARGUMENT`.
 - `state` (String) Whether the interface is in use. One of `AVAILABLE`, `ATTACHED`.

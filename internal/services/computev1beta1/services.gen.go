@@ -11,6 +11,7 @@ import (
 // Resources returns the constructors of the package's resources.
 func Resources() []func() resource.Resource {
 	return []func() resource.Resource{
+		framework.NewResource(healthCheckResource()),
 		framework.NewResource(imageResource()),
 		framework.NewResource(launchTemplateResource()),
 		framework.NewResource(instanceResource()),
@@ -26,6 +27,7 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(instanceTypeListDataSource()),
 		framework.NewDataSource(imageFamilyDataSource()),
 		framework.NewListDataSource(imageFamilyListDataSource()),
+		framework.NewListDataSource(healthCheckListDataSource()),
 		framework.NewListDataSource(imageListDataSource()),
 		framework.NewDataSource(launchTemplateByNameDataSource()),
 		framework.NewListDataSource(launchTemplateRevisionsDataSource()),

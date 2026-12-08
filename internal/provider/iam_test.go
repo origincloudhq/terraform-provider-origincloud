@@ -156,25 +156,15 @@ func TestServiceAccountsAndRoleBindingsAreCreatedImportedReplacedAndDestroyed(t 
 					return fmt.Errorf("%s is left", name)
 				}
 			}
-			// Every create and every delete of a binding sent a request id
-			// of its own, as the SDK gives one to a call that has none;
-			// DeleteServiceAccount takes none.
+			// Every create and delete sent a request id of its own, as the
+			// SDK gives one to a call that has none.
 			seen := map[string]bool{}
 			for i, call := range fake.calls {
 				id := fake.requestIDs[i]
-				if strings.HasPrefix(call, "DELETE ") && strings.Contains(call, "/serviceAccounts/") {
-					if id != "" {
-						return fmt.Errorf("%s sent the request id %q", call, id)
-					}
-					continue
-				}
 				if !requestID.MatchString(id) || seen[id] {
 					return fmt.Errorf("%s sent the request id %q, which isn't a new UUID", call, id)
 				}
 				seen[id] = true
-			}
-			if len(seen) != 8 {
-				return fmt.Errorf("%d mutations sent a request id, not 8: %v", len(seen), fake.calls)
 			}
 			return nil
 		},

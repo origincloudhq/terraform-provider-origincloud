@@ -3,12 +3,12 @@
 page_title: "origincloud_network_listeners Data Source - origincloud"
 subcategory: ""
 description: |-
-  Lists a load balancer's listeners, oldest first.
+  Lists a network load balancer's listeners, oldest first.
 ---
 
 # origincloud_network_listeners (Data Source)
 
-Lists a load balancer's listeners, oldest first.
+Lists a network load balancer's listeners, oldest first.
 
 
 
@@ -17,7 +17,7 @@ Lists a load balancer's listeners, oldest first.
 
 ### Required
 
-- `load_balancer` (String) The load balancer whose listeners to list. Its `id`, the full resource name `//network.origincloudapis.eu/projects/{project}/regions/{region}/loadBalancers/{load_balancer}`. `project` and `region` must be the ones it is in.
+- `network_load_balancer` (String) The network load balancer whose listeners to list. Its `id`, the full resource name `//network.origincloudapis.eu/projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}`. `project` and `region` must be the ones it is in.
 - `project` (String) The project whose listeners to list.
 - `region` (String) The region whose listeners to list.
 
@@ -32,9 +32,9 @@ Read-Only:
 
 - `create_time` (String) When the listener was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The principal that created the listener, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
-- `id` (String) The listener's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/loadBalancers/{load_balancer}/listeners/{listener}`: what an argument that refers to the listener takes. `name` is the relative name, without the host.
+- `id` (String) The listener's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}/listeners/{listener}`: what an argument that refers to the listener takes. `name` is the relative name, without the host.
 - `name` (String) The listener's resource name.
 - `port` (Number) The port the listener accepts connections on, 1 to 65535.
 - `protocol` (String) The traffic the listener accepts. One of `TCP`, `UDP`.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
-- `target_group` (String) The target group the connections are forwarded to, by its full name: one in the load balancer's VPC, of the listener's protocol.
+- `target_group` (String) The target group the connections are forwarded to, by its full name: one in the network load balancer's VPC, of the listener's protocol.

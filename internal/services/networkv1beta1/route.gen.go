@@ -27,11 +27,12 @@ type routeModel struct {
 	InternetGateway types.String `tfsdk:"internet_gateway"`
 	NatGateway      types.String `tfsdk:"nat_gateway"`
 	VpnGateway      types.String `tfsdk:"vpn_gateway"`
+	VpcEndpoint     types.String `tfsdk:"vpc_endpoint"`
 }
 
 func routeSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "A route: traffic to `destination` leaves through one gateway. Set exactly one of `internet_gateway`, `nat_gateway` and `vpn_gateway`: they are the oneof `target`.",
+		MarkdownDescription: "A route: traffic to `destination` leaves through one gateway. Set exactly one of `internet_gateway`, `nat_gateway` and `vpn_gateway`: they are the oneof `target`. Its fourth member, `vpc_endpoint`, is output only: the route a gateway endpoint adds to each route table it is attached to.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The route's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/routeTables/{route_table}/routes/{route}`: what an argument that refers to the route takes. `name` is the relative name, without the host.",
@@ -60,7 +61,7 @@ func routeSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"destination": schema.StringAttribute{
-				MarkdownDescription: "The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`. Changing it replaces the route.",
+				MarkdownDescription: "The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`, and so is exactly the `/32` of a gateway endpoint service's address, which only the endpoint's own route takes. A wider block holding that address is taken, and loses to the endpoint's route as the shorter prefix. Changing it replaces the route.",
 				Required:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
@@ -81,6 +82,10 @@ func routeSchema() schema.Schema {
 				Optional:            true,
 				Validators:          []validator.String{framework.FullNameReference(), framework.Oneof{Others: []string{"internet_gateway", "nat_gateway"}}},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"vpc_endpoint": schema.StringAttribute{
+				MarkdownDescription: "The full name of the gateway endpoint whose route this is, to its service's address `/32`. A gateway endpoint adds that route to each route table it is attached to; it comes and goes with the attachment, or with the endpoint. A route with this target can't be created: `CreateRoute` refuses it with `INVALID_ARGUMENT`. `REQUIRED` only as a member of the oneof.",
+				Computed:            true,
 			},
 		},
 	}
@@ -120,6 +125,7 @@ func routeFromProto(p *v1beta1.Route, m *routeModel) error {
 	m.InternetGateway = framework.When(framework.Is[*v1beta1.Route_InternetGateway](p.GetTarget()), types.StringValue(p.GetInternetGateway()), types.StringNull())
 	m.NatGateway = framework.When(framework.Is[*v1beta1.Route_NatGateway](p.GetTarget()), types.StringValue(p.GetNatGateway()), types.StringNull())
 	m.VpnGateway = framework.When(framework.Is[*v1beta1.Route_VpnGateway](p.GetTarget()), types.StringValue(p.GetVpnGateway()), types.StringNull())
+	m.VpcEndpoint = framework.When(framework.Is[*v1beta1.Route_VpcEndpoint](p.GetTarget()), types.StringValue(p.GetVpcEndpoint()), types.StringNull())
 	return nil
 }
 
@@ -128,9 +134,9 @@ func routeResource() framework.ResourceSpec[routeModel, *v1beta1.Route] {
 		TypeName:   "_network_route",
 		Pattern:    "projects/{project}/regions/{region}/routeTables/{route_table}/routes/{route}",
 		Service:    "network",
-		References: map[string]string{"internet_gateway": "network", "nat_gateway": "network", "vpn_gateway": "network"},
+		References: map[string]string{"internet_gateway": "network", "nat_gateway": "network", "vpn_gateway": "network", "vpc_endpoint": "network"},
 		Parent:     "route_table",
-		Oneofs:     [][]string{{"internet_gateway", "nat_gateway", "vpn_gateway"}},
+		Oneofs:     [][]string{{"internet_gateway", "nat_gateway", "vpn_gateway", "vpc_endpoint"}},
 		Schema:     routeSchema(),
 		Name:       func(m *routeModel) string { return m.Name.ValueString() },
 		ToProto:    routeToProto,
@@ -167,6 +173,7 @@ type routeItemModel struct {
 	InternetGateway types.String `tfsdk:"internet_gateway"`
 	NatGateway      types.String `tfsdk:"nat_gateway"`
 	VpnGateway      types.String `tfsdk:"vpn_gateway"`
+	VpcEndpoint     types.String `tfsdk:"vpc_endpoint"`
 }
 
 func routeItemFromProto(p *v1beta1.Route, m *routeItemModel) error {
@@ -180,6 +187,7 @@ func routeItemFromProto(p *v1beta1.Route, m *routeItemModel) error {
 	m.InternetGateway = framework.When(framework.Is[*v1beta1.Route_InternetGateway](p.GetTarget()), types.StringValue(p.GetInternetGateway()), types.StringNull())
 	m.NatGateway = framework.When(framework.Is[*v1beta1.Route_NatGateway](p.GetTarget()), types.StringValue(p.GetNatGateway()), types.StringNull())
 	m.VpnGateway = framework.When(framework.Is[*v1beta1.Route_VpnGateway](p.GetTarget()), types.StringValue(p.GetVpnGateway()), types.StringNull())
+	m.VpcEndpoint = framework.When(framework.Is[*v1beta1.Route_VpcEndpoint](p.GetTarget()), types.StringValue(p.GetVpcEndpoint()), types.StringNull())
 	return nil
 }
 
@@ -193,7 +201,7 @@ type routeListModel struct {
 
 func routeListSchema() schema1.Schema {
 	return schema1.Schema{
-		MarkdownDescription: "Lists a route table's routes, oldest first. Its local routes aren't listed: they are the table's `local_routes`.",
+		MarkdownDescription: "Lists a route table's routes, oldest first, then the routes of the gateway endpoints attached to it. Its local routes aren't listed: they are the table's `local_routes`.",
 		Attributes: map[string]schema1.Attribute{
 			"project": schema1.StringAttribute{
 				MarkdownDescription: "The project whose routes to list.",
@@ -222,7 +230,7 @@ func routeListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"destination": schema1.StringAttribute{
-							MarkdownDescription: "The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`.",
+							MarkdownDescription: "The destination, a CIDR block. Which ones a route takes depends on its target: to an internet gateway, the IPv4 default route, written with an all-zero address and prefix length 0, or the IPv6 one, `::/0`; to a NAT gateway, the IPv4 default route only; to a VPN gateway, any IPv4 block but the default that doesn't overlap the VPC's own IPv4 range. Any other is refused with `INVALID_ARGUMENT`, and so is exactly the `/32` of a gateway endpoint service's address, which only the endpoint's own route takes. A wider block holding that address is taken, and loses to the endpoint's route as the shorter prefix.",
 							Computed:            true,
 						},
 						"internet_gateway": schema1.StringAttribute{
@@ -235,6 +243,10 @@ func routeListSchema() schema1.Schema {
 						},
 						"vpn_gateway": schema1.StringAttribute{
 							MarkdownDescription: "The full name of the VPN gateway of the table's VPC to send the traffic to, for an IPv4 block that isn't the default and doesn't overlap the VPC's own IPv4 range: the network behind the gateway's tunnels. IPv6 destinations aren't taken yet. Named in the gateway's own zone; a name with another zone is refused with `INVALID_ARGUMENT`.",
+							Computed:            true,
+						},
+						"vpc_endpoint": schema1.StringAttribute{
+							MarkdownDescription: "The full name of the gateway endpoint whose route this is, to its service's address `/32`. A gateway endpoint adds that route to each route table it is attached to; it comes and goes with the attachment, or with the endpoint. A route with this target can't be created: `CreateRoute` refuses it with `INVALID_ARGUMENT`. `REQUIRED` only as a member of the oneof.",
 							Computed:            true,
 						},
 					},
