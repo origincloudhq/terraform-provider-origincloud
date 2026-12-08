@@ -30,14 +30,12 @@ Lists a target group's targets, oldest first.
 
 Read-Only:
 
-- `create_time` (String) When the target was registered. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that registered the target, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `create_time` (String) When the instance joined the target group. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `health` (Attributes) The target's health as its health checks last found it. (see [below for nested schema](#nestedatt--targets--health))
 - `id` (String) The target's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/targetGroups/{target_group}/targets/{target}`: what an argument that refers to the target takes. `name` is the relative name, without the host.
-- `name` (String) The target's resource name.
-- `network_interface` (String) The network interface that receives the traffic, by its full name: an interface of the target group's VPC, in any zone of its region.
-- `port` (Number) The port the interface receives traffic on, 1 to 65535. 0 or not set: the target group's port.
-- `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
+- `instance` (String) The instance whose tags matched the target selector, by its full name: `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`.
+- `name` (String) The target's resource name. It stays the same for as long as the same network interface is a member.
+- `network_interface` (String) The network interface that receives the traffic, by its full name: the matched instance's interface in the target group's VPC. It receives the traffic on the target group's port.
 
 <a id="nestedatt--targets--health"></a>
 ### Nested Schema for `targets.health`

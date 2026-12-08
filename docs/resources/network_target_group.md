@@ -3,12 +3,12 @@
 page_title: "origincloud_network_target_group Resource - origincloud"
 subcategory: ""
 description: |-
-  The network interfaces a network load balancer's listener forwards connections to, and how their health is checked.
+  The instances a network load balancer's listener forwards connections to, chosen by their tags, and how their health is checked.
 ---
 
 # origincloud_network_target_group (Resource)
 
-The network interfaces a network load balancer's listener forwards connections to, and how their health is checked.
+The instances a network load balancer's listener forwards connections to, chosen by their tags, and how their health is checked.
 
 
 
@@ -17,15 +17,16 @@ The network interfaces a network load balancer's listener forwards connections t
 
 ### Required
 
-- `port` (Number) The port the targets receive traffic on, 1 to 65535, unless a target names a port of its own.
+- `port` (Number) The port the targets receive traffic on, 1 to 65535.
 - `project` (String) The project the target group is in. Changing it replaces the target group.
 - `protocol` (String) The traffic the targets receive. One of `TCP`, `UDP`. Changing it replaces the target group.
 - `region` (String) The region the target group is in. Changing it replaces the target group.
+- `target_selector` (Map of String) The tags that choose the group's targets, 1 to 10 pairs, each key and value written as an instance's tags are. An instance of the group's project is a target when it carries every pair with exactly that value and has a network interface attached in the group's VPC; with several there, the one with the lowest device index, its boot interface first. A stopped instance stays a target, and its health checks take it out of rotation. An instance that stops matching, because a tag or the selector changed, its interface was detached or it was deleted, is drained for the group's `deregistration_delay` and then leaves the group. Anyone who may change an instance's tags can make it a target of any group of the project that selects them.
 - `vpc` (String) The VPC the target group's targets are in, by its full name: a VPC of the same project and region. Changing it replaces the target group.
 
 ### Optional
 
-- `deregistration_delay` (String) How long a deregistered target keeps its established connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`.
+- `deregistration_delay` (String) How long a target that leaves the group keeps its established connections before they are closed, from 0 to 3600 seconds in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`.
 - `health_check` (Attributes) How the targets' health is checked. Left out, a TCP check on the traffic port with every default below. (see [below for nested schema](#nestedatt--health_check))
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
 
