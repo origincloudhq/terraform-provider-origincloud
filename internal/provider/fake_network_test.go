@@ -31,7 +31,11 @@ import (
 // ACLs and their rules and associations, network interfaces, and floating
 // IPs and their associations, VPN gateways, customer gateways and VPN
 // connections, whose preshared key only the answer to the create and to a
-// key rotation carries.
+// key rotation carries, and target groups with their targets.
+//
+// The targets are read-only, as the API's are: the fake keeps a group's
+// targets in step with its selector and the instances the test sets with
+// setInstance, whenever a group is created or its selector updated.
 //
 // Every mutation answers with an operation, named in a zone as the
 // operations API declares, a regional resource's in its region's first
@@ -61,6 +65,17 @@ type fakeNetwork struct {
 	// numbers the ones generated.
 	keys     map[string]string
 	keyCount int
+	// instances are the compute instances the target groups select from,
+	// by their relative names.
+	instances map[string]fakeInstance
+}
+
+// fakeInstance is a compute instance as a target group sees it: its tags
+// and its network interface in a VPC.
+type fakeInstance struct {
+	tags             map[string]string
+	vpc              string
+	networkInterface string
 }
 
 // networkResource is a network resource.
@@ -146,6 +161,14 @@ var networkKinds = map[string]networkKind{
 		prefix: "vpn", new: func() networkResource { return new(networkv1beta1.VpnConnection) },
 		newList: func() proto.Message { return new(networkv1beta1.ListVpnConnectionsResponse) },
 	},
+	"projects/regions/targetGroups": {
+		prefix: "tg", new: func() networkResource { return new(networkv1beta1.TargetGroup) },
+		newList: func() proto.Message { return new(networkv1beta1.ListTargetGroupsResponse) },
+	},
+	"projects/regions/targetGroups/targets": {
+		new:     func() networkResource { return new(networkv1beta1.Target) },
+		newList: func() proto.Message { return new(networkv1beta1.ListTargetsResponse) },
+	},
 	"projects/zones/floatingIps": {
 		prefix: "fip", new: func() networkResource { return new(networkv1beta1.FloatingIp) },
 		newList: func() proto.Message { return new(networkv1beta1.ListFloatingIpsResponse) },
@@ -163,10 +186,57 @@ var networkKinds = map[string]networkKind{
 var networkCreateTime = time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)
 
 func newFakeNetwork(t *testing.T) *fakeNetwork {
-	f := &fakeNetwork{resources: map[string]networkResource{}, keys: map[string]string{}, operations: map[string]*longrunningpb.Operation{}}
+	f := &fakeNetwork{resources: map[string]networkResource{}, keys: map[string]string{}, instances: map[string]fakeInstance{}, operations: map[string]*longrunningpb.Operation{}}
 	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.Close)
 	return f
+}
+
+// setInstance sets the compute instance named name, such as
+// "projects/p-1/zones/eu-central1-az1/instances/web-1": its tags, and its
+// network interface in vpc. The target groups it matches, by their selector,
+// get it as a target when they are next created or updated.
+func (f *fakeNetwork) setInstance(name string, tags map[string]string, vpc, networkInterface string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.instances[name] = fakeInstance{tags: tags, vpc: vpc, networkInterface: networkInterface}
+}
+
+// selectTargets makes the targets of the group named name the instances
+// that carry every pair of its selector, are in its project and have an
+// interface in its VPC. A target that stays keeps its creation time; one
+// that stops matching is gone at once, as with a deregistration delay of 0.
+func (f *fakeNetwork) selectTargets(name string) {
+	group := f.resources[name].(*networkv1beta1.TargetGroup)
+	project := strings.Split(name, "/")[1]
+	want := map[string]string{} // target name to instance name
+	for instance, i := range f.instances {
+		matches := strings.Split(instance, "/")[1] == project && i.vpc == group.Vpc
+		for k, v := range group.TargetSelector {
+			matches = matches && i.tags[k] == v
+		}
+		if matches {
+			want[name+"/targets/"+path.Base(i.networkInterface)] = instance
+		}
+	}
+	for target, m := range f.resources {
+		if _, ok := m.(*networkv1beta1.Target); ok && path.Dir(path.Dir(target)) == name {
+			if _, kept := want[target]; !kept {
+				delete(f.resources, target)
+			}
+		}
+	}
+	for target, instance := range want {
+		if f.resources[target] == nil {
+			f.resources[target] = &networkv1beta1.Target{
+				Name:             target,
+				NetworkInterface: f.instances[instance].networkInterface,
+				Instance:         instance,
+				Health:           &networkv1beta1.TargetHealth{State: networkv1beta1.TargetHealth_HEALTHY},
+				CreateTime:       timestamppb.New(networkCreateTime),
+			}
+		}
+	}
 }
 
 func (f *fakeNetwork) mutations() []string {
@@ -215,6 +285,8 @@ func (f *fakeNetwork) serve(w http.ResponseWriter, r *http.Request) {
 	}
 	kind, ok := networkKinds[strings.Join(collections, "/")]
 	switch {
+	case ok && strings.HasSuffix(strings.Join(collections, "/"), "/targets") && r.Method != http.MethodGet:
+		writeError(w, http.StatusNotFound, "NOT_FOUND", r.Method+" "+r.URL.Path+" isn't served: targets are read-only")
 	case !ok:
 		writeError(w, http.StatusNotFound, "NOT_FOUND", r.Method+" "+r.URL.Path+" isn't served")
 	case len(segments)%2 == 1 && r.Method == http.MethodGet:
@@ -286,6 +358,9 @@ func (f *fakeNetwork) create(w http.ResponseWriter, kind networkKind, collection
 	setNetworkField(m, "creator", protoreflect.ValueOfString("user:test"))
 	setNetworkField(m, "create_time", protoreflect.ValueOfMessage(timestamppb.New(networkCreateTime).ProtoReflect()))
 	f.resources[name] = m
+	if _, ok := m.(*networkv1beta1.TargetGroup); ok {
+		f.selectTargets(name)
+	}
 	response := f.view(m)
 	if connection, ok := m.(*networkv1beta1.VpnConnection); ok {
 		// The one answer that carries the preshared key.
@@ -319,7 +394,7 @@ func (f *fakeNetwork) rotateKey(w http.ResponseWriter, name string) {
 }
 
 // networkMutable are the fields an update may name, by their JSON names.
-var networkMutable = []string{"tags", "autoAssignPublicIp", "sourceAddressCheck", "displayName", "remotePrefixes", "ipsecProfile"}
+var networkMutable = []string{"targetSelector", "healthCheck", "deregistrationDelay", "tags", "autoAssignPublicIp", "sourceAddressCheck", "displayName", "remotePrefixes", "ipsecProfile"}
 
 func (f *fakeNetwork) resource(w http.ResponseWriter, r *http.Request, kind networkKind, name string, body []byte) {
 	m, ok := f.resources[name]
@@ -345,6 +420,12 @@ func (f *fakeNetwork) resource(w http.ResponseWriter, r *http.Request, kind netw
 				return
 			}
 		}
+		if group, ok := update.(*networkv1beta1.TargetGroup); ok && slices.Contains(mask, "targetSelector") {
+			if n := len(group.TargetSelector); n < 1 || n > 10 {
+				writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", fmt.Sprintf("target_selector has %d pairs: it takes 1 to 10", n))
+				return
+			}
+		}
 		for _, p := range mask {
 			field := fields.ByJSONName(p)
 			if update.ProtoReflect().Has(field) {
@@ -352,6 +433,9 @@ func (f *fakeNetwork) resource(w http.ResponseWriter, r *http.Request, kind netw
 			} else {
 				m.ProtoReflect().Clear(field)
 			}
+		}
+		if _, ok := m.(*networkv1beta1.TargetGroup); ok {
+			f.selectTargets(name)
 		}
 		f.writeOperation(w, name, f.view(m))
 	case http.MethodDelete:
@@ -364,6 +448,11 @@ func (f *fakeNetwork) resource(w http.ResponseWriter, r *http.Request, kind netw
 			}
 			return
 		}
+		for other, m := range f.resources {
+			if _, ok := m.(*networkv1beta1.Target); ok && path.Dir(path.Dir(other)) == name {
+				delete(f.resources, other) // a group's targets go with it
+			}
+		}
 		delete(f.resources, name)
 		f.writeOperation(w, name, &emptypb.Empty{})
 	}
@@ -374,6 +463,9 @@ func (f *fakeNetwork) resource(w http.ResponseWriter, r *http.Request, kind netw
 func (f *fakeNetwork) user(name string) string {
 	var users []string
 	for other, m := range f.resources {
+		if _, target := m.(*networkv1beta1.Target); target && strings.HasPrefix(other, name+"/") {
+			continue // a target group's own targets don't keep it
+		}
 		if strings.HasPrefix(other, name+"/") || slices.Contains(networkReferences(m), name) {
 			users = append(users, other)
 		}
@@ -505,6 +597,13 @@ func (f *fakeNetwork) check(parent string, m networkResource) *networkRefusal {
 		if m.SourceAddressCheck == nil {
 			m.SourceAddressCheck = proto.Bool(true)
 		}
+	case *networkv1beta1.TargetGroup:
+		if err := networkInRegion(parent, m.Vpc); err != nil {
+			return err
+		}
+		if n := len(m.TargetSelector); n < 1 || n > 10 {
+			return networkInvalid("target_selector has %d pairs: it takes 1 to 10", n)
+		}
 	case *networkv1beta1.FloatingIp:
 		m.Address = fmt.Sprintf("203.0.113.%d", f.next)
 	case *networkv1beta1.VpnGateway:
@@ -590,6 +689,9 @@ func (f *fakeNetwork) checkVpnConnection(parent string, m *networkv1beta1.VpnCon
 func (f *fakeNetwork) view(m networkResource) networkResource {
 	m = f.relativeView(m)
 	mapNetworkReferences(m, func(v string) string { return full("network", v) })
+	if target, ok := m.(*networkv1beta1.Target); ok {
+		target.Instance = full("compute", relativeName(target.Instance))
+	}
 	return m
 }
 

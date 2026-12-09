@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -785,4 +786,130 @@ data "origincloud_network_vpcs" "central" {
 			},
 		},
 	})
+}
+
+// targetGroupConfig returns a target group in the network provider's VPC
+// that selects the instances carrying selector, and the data sources that
+// read its targets. The data sources wait for the group, whose targets its
+// selector changes.
+func targetGroupConfig(fake *fakeNetwork, selector string) string {
+	return networkProvider(fake) + fmt.Sprintf(`
+resource "origincloud_network_target_group" "web" {
+  project         = local.project
+  region          = local.region
+  vpc             = origincloud_network_vpc.main.id
+  protocol        = "TCP"
+  port            = 8080
+  target_selector = %s
+}
+
+data "origincloud_network_targets" "web" {
+  project      = local.project
+  region       = local.region
+  target_group = origincloud_network_target_group.web.id
+  depends_on   = [origincloud_network_target_group.web]
+}
+`, selector)
+}
+
+func TestATargetGroupSelectsItsTargetsByInstanceTags(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeNetwork(t)
+	const group = "origincloud_network_target_group.web"
+	const targets = "data.origincloud_network_targets.web"
+	// The instances are set once the group's VPC exists.
+	setInstances := func() {
+		vpc := ""
+		fake.mu.Lock()
+		for name := range fake.resources {
+			if strings.Contains(name, "/vpcs/") {
+				vpc = name
+			}
+		}
+		fake.mu.Unlock()
+		const zone = "projects/p-1/zones/eu-central1-az1"
+		fake.setInstance(zone+"/instances/web-1", map[string]string{"role": "web", "env": "prod"}, vpc, zone+"/networkInterfaces/eni-91")
+		fake.setInstance(zone+"/instances/web-2", map[string]string{"role": "web", "env": "dev"}, vpc, zone+"/networkInterfaces/eni-92")
+		fake.setInstance(zone+"/instances/db-1", map[string]string{"role": "db", "env": "prod"}, vpc, zone+"/networkInterfaces/eni-93")
+		// In the project's VPC of no group of this test.
+		fake.setInstance(zone+"/instances/web-3", map[string]string{"role": "web", "env": "prod"}, "projects/p-1/regions/eu-central1/vpcs/other", zone+"/networkInterfaces/eni-94")
+	}
+	update := func(action plancheck.ResourceActionType) resource.ConfigPlanChecks {
+		return resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(group, action)}}
+	}
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			// No instance carries the tag yet: the group has no target.
+			{
+				Config: targetGroupConfig(fake, `{ role = "web" }`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(group, "target_selector.%", "1"),
+					resource.TestCheckResourceAttr(group, "target_selector.role", "web"),
+					resource.TestCheckResourceAttr(targets, "targets.#", "0"),
+				),
+			},
+			// The selector is updated in place, and the targets are the
+			// instances that match all of it, in the group's VPC.
+			{
+				PreConfig:        setInstances,
+				Config:           targetGroupConfig(fake, `{ role = "web", env = "prod" }`),
+				ConfigPlanChecks: update(plancheck.ResourceActionUpdate),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(group, "target_selector.%", "2"),
+					resource.TestCheckResourceAttr(targets, "targets.#", "1"),
+					resource.TestCheckResourceAttr(targets, "targets.0.instance", "//compute.origincloudapis.eu/projects/p-1/zones/eu-central1-az1/instances/web-1"),
+					resource.TestCheckResourceAttr(targets, "targets.0.network_interface", "//network.origincloudapis.eu/projects/p-1/zones/eu-central1-az1/networkInterfaces/eni-91"),
+					resource.TestCheckResourceAttr(targets, "targets.0.health.state", "HEALTHY"),
+					resource.TestCheckResourceAttr(targets, "targets.0.create_time", networkCreateTime.Format(time.RFC3339)),
+					resource.TestMatchResourceAttr(targets, "targets.0.name", regexp.MustCompile(`^projects/p-1/regions/eu-central1/targetGroups/tg-[0-9]+/targets/eni-91$`)),
+				),
+			},
+			// A wider selector adds the other instance; the first stays.
+			{
+				Config:           targetGroupConfig(fake, `{ role = "web" }`),
+				ConfigPlanChecks: update(plancheck.ResourceActionUpdate),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(targets, "targets.#", "2"),
+					resource.TestCheckResourceAttr(targets, "targets.0.instance", "//compute.origincloudapis.eu/projects/p-1/zones/eu-central1-az1/instances/web-1"),
+					resource.TestCheckResourceAttr(targets, "targets.1.instance", "//compute.origincloudapis.eu/projects/p-1/zones/eu-central1-az1/instances/web-2"),
+				),
+			},
+			// A selector of no pair is refused by the API.
+			{
+				Config:      targetGroupConfig(fake, `{}`),
+				ExpectError: regexp.MustCompile(`target_selector`),
+			},
+			// The target is read by its name too.
+			{
+				Config: targetGroupConfig(fake, `{ role = "web" }`) + `
+data "origincloud_network_target" "first" {
+  name = data.origincloud_network_targets.web.targets[0].name
+}
+`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttrPair("data.origincloud_network_target.first", "instance", targets, "targets.0.instance"),
+					resource.TestCheckResourceAttrPair("data.origincloud_network_target.first", "network_interface", targets, "targets.0.network_interface"),
+					resource.TestCheckResourceAttr("data.origincloud_network_target.first", "health.state", "HEALTHY"),
+				),
+			},
+		},
+		CheckDestroy: checkNetworkDestroyed(fake),
+	})
+}
+
+func TestATargetCantBeCreatedChangedOrDeleted(t *testing.T) {
+	fake := newFakeNetwork(t)
+	for _, method := range []string{http.MethodPost, http.MethodPatch, http.MethodDelete} {
+		req, _ := http.NewRequest(method, fake.URL+"/v1beta1/projects/p-1/regions/eu-central1/targetGroups/tg-1/targets/eni-1", nil)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s answered %d, not 404", method, resp.StatusCode)
+		}
+	}
 }
