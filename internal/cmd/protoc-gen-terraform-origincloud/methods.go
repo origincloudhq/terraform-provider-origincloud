@@ -75,6 +75,7 @@ var methodsNotManaged = []notManaged{
 	{"origincloud.support.v1beta1.CaseService.CloseCase", "support cases are created outside Terraform, so read only", false},
 	{"origincloud.support.v1beta1.CaseService.ReopenCase", "support cases are created outside Terraform, so read only", false},
 	{"origincloud.iam.v1beta1.HmacKeyService.RotateHmacKey", "issues a new key with a new secret and deletes the old one, an action whose answer would land in the state", true},
+	{"origincloud.objectstorage.v1beta1.ObjectStorageService.SetBucketHmacKeyAccess", "switches whether a bucket accepts HMAC keys, a permission of its own that whoever may manage a bucket doesn't hold; switch it with the CLI or the API", true},
 }
 
 // methodsCalled are the methods the generated resources and data sources
