@@ -250,6 +250,13 @@ to the plugin or `internal/framework`.
   value that names something else does. Nothing in the API marks such a
   field, so each is declared in `spellings.go`, which generation checks
   against the API, as it does secrets.
+- A field the API sets itself while the resource holds a member of a
+  oneof, whatever the request says, such as a record set's `ttl` when it
+  aliases a load balancer (60 seconds), has a **fixed value**: the state
+  keeps the value the plan or the state holds while the resource holds that
+  member, and an update that leaves the member sends it again. Nothing in
+  the API marks such a field, so each is declared in `fixed.go`, which
+  generation checks against the API, as it does secrets.
 - A resource type the API creates but never deletes, such as a support
   case, which is closed instead, is **created outside Terraform**: as a
   resource, Terraform could create it but never destroy it, so its create

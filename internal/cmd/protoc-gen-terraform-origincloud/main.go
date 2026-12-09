@@ -108,6 +108,9 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkSpellingsFound(gen.Files); err != nil {
 		return err
 	}
+	if err := checkFixedValuesFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkMovesFound(gen.Files); err != nil {
 		return err
 	}
@@ -587,7 +590,14 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 	g.P("var mask []string")
 	for _, a := range attrs {
 		if a.updatable {
-			g.P("if ", updateChanged(g, a), " {")
+			changed := updateChanged(g, a)
+			if a.fixed != nil {
+				// The API doesn't have the value of a resource that
+				// leaves the member that fixes it.
+				toProto := lowerFirst(t.message.GoIdent.GoName) + "ToProto"
+				changed += " || " + a.fixed.held(g, toProto+"(state)") + " && !" + a.fixed.held(g, toProto+"(plan)")
+			}
+			g.P("if ", changed, " {")
 			g.P("mask = append(mask, ", fmt.Sprintf("%q", a.field.Desc.Name()), ")")
 			g.P("}")
 		}

@@ -71,7 +71,7 @@ func recordSetSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"ttl": schema.StringAttribute{
-				MarkdownDescription: "How long resolvers may keep the answer, from 30 seconds to 7 days, in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`. Left out, it keeps its current value; see the field's description.",
+				MarkdownDescription: "How long resolvers may keep the answer, from 30 seconds to 7 days, in whole seconds. 300 seconds when left out. A duration in seconds, such as `90s` or `1.5s`. Left out, it keeps its current value; see the field's description. With `alias.network_load_balancer`, the API holds 60 seconds, whatever is set here: the resource keeps the value set here, or the one it had, and sends it when the record set stops following the load balancer.",
 				Optional:            true,
 				Computed:            true,
 				Validators:          []validator.String{framework.DurationFormat()},
@@ -199,7 +199,9 @@ func recordSetFromProto(p *v1beta1.RecordSet, m *recordSetModel) error {
 	m.Name = types.StringValue(p.GetName())
 	m.DnsName = types.StringValue(p.GetDnsName())
 	m.Type = types.StringValue(p.GetType().String())
-	m.Ttl = framework.Duration(p.GetTtl(), m.Ttl)
+	if !(framework.Is[*v1beta1.AliasRecordData_NetworkLoadBalancer](p.GetAlias().GetTarget()) && framework.IsSet(m.Ttl)) {
+		m.Ttl = framework.Duration(p.GetTtl(), m.Ttl)
+	}
 	m.Basic = framework.When(framework.Is[*v1beta1.RecordSet_Basic](p.GetData()), framework.Object(p.GetBasic(), m.Basic, recordSet_BasicAttrTypes(), recordSet_BasicFromProto), types.ObjectNull(recordSet_BasicAttrTypes()))
 	m.Alias = framework.When(framework.Is[*v1beta1.RecordSet_Alias](p.GetData()), framework.Object(p.GetAlias(), m.Alias, recordSet_AliasAttrTypes(), recordSet_AliasFromProto), types.ObjectNull(recordSet_AliasAttrTypes()))
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
@@ -220,7 +222,7 @@ func recordSetResource() framework.ResourceSpec[recordSetModel, *v1beta1.RecordS
 		FromProto: recordSetFromProto,
 		UpdateMask: func(plan, state *recordSetModel) []string {
 			var mask []string
-			if !proto.Equal(framework.DurationToProto(plan.Ttl), framework.DurationToProto(state.Ttl)) {
+			if !proto.Equal(framework.DurationToProto(plan.Ttl), framework.DurationToProto(state.Ttl)) || framework.Is[*v1beta1.AliasRecordData_NetworkLoadBalancer](recordSetToProto(state).GetAlias().GetTarget()) && !framework.Is[*v1beta1.AliasRecordData_NetworkLoadBalancer](recordSetToProto(plan).GetAlias().GetTarget()) {
 				mask = append(mask, "ttl")
 			}
 			if !proto.Equal(recordSet_BasicToProto(plan.Basic), recordSet_BasicToProto(state.Basic)) {

@@ -97,6 +97,9 @@ type attribute struct {
 	// spelling is the attribute's spelling, when the API answers it in a
 	// form of its own (spellings.go).
 	spelling *spelling
+	// fixed is set for an attribute the API sets itself while the resource
+	// holds a oneof's member (fixed.go).
+	fixed *resolvedFixedValue
 	// parent is set for the attribute of the resource a resource is a child
 	// of, such as a security group rule's security_group: it holds the
 	// parent's full name, which is its id.
@@ -236,6 +239,9 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 		}
 		if err == nil {
 			err = applySpelling(t, &a, forResource)
+		}
+		if err == nil {
+			err = applyFixedValue(t, &a, forResource)
 		}
 		if err == nil {
 			err = applyRevisionAttribute(t, &a, forResource)
@@ -870,6 +876,14 @@ func generateConversions(g *protogen.GeneratedFile, t resourceType, name, model,
 		}
 		if a.inputOnly {
 			continue // not in the answer: the state keeps the plan's
+		}
+		if a.fixed != nil {
+			// Not the API's answer while it fixes the value, unless the
+			// plan or the state has none.
+			g.P("if !(", a.fixed.held(g, "p"), " && ", c.framework("IsSet"), "(m.", a.goName, ")) {")
+			g.P("m.", a.goName, " = ", c.fromProto(a, "p", "m."+a.goName))
+			g.P("}")
+			continue
 		}
 		g.P("m.", a.goName, " = ", c.fromProto(a, "p", "m."+a.goName))
 	}
