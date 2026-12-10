@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 	"github.com/hashicorp/terraform-plugin-go/tfprotov6"
@@ -365,6 +366,96 @@ resource "origincloud_dns_record_set" "www" {
 					return nil
 				},
 			},
+		},
+	})
+}
+
+// The API stores and answers an alias to a load balancer with a TTL of 60
+// seconds, whatever the request says: a configured ttl is kept, so that the
+// record set plans clean, and sent again when the record set stops following
+// the load balancer.
+func TestALoadBalancerAliasPlansCleanWithOrWithoutTTL(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeDNS(t)
+	const (
+		set      = "origincloud_dns_record_set.set"
+		unset    = "origincloud_dns_record_set.unset"
+		balancer = `alias = { network_load_balancer = "//network.origincloudapis.eu/projects/p-1/regions/eu-central1/networkLoadBalancers/nlb-1" }`
+		values   = `basic = { values = ["192.0.2.10"] }`
+	)
+	// config has two A record sets that answer with data: one whose ttl
+	// line is ttl, and one that leaves it out.
+	config := func(ttl, data string) string {
+		return fmt.Sprintf(`
+provider "origincloud" {
+  endpoint = %q
+}
+
+resource "origincloud_dns_hosted_zone" "public" {
+  project    = "p-1"
+  dns_name   = "example.com"
+  visibility = "PUBLIC"
+}
+
+resource "origincloud_dns_record_set" "set" {
+  project     = "p-1"
+  hosted_zone = origincloud_dns_hosted_zone.public.id
+  dns_name    = "set.example.com"
+  type        = "A"
+  %s
+  %s
+}
+
+resource "origincloud_dns_record_set" "unset" {
+  project     = "p-1"
+  hosted_zone = origincloud_dns_hosted_zone.public.id
+  dns_name    = "unset.example.com"
+  type        = "A"
+  %s
+}
+`, fake.URL, ttl, data, data)
+	}
+	// step applies config and expects an empty plan afterwards, the state's
+	// ttls and the ones the API stores.
+	step := func(config, setTTL, unsetTTL string, setStored, unsetStored time.Duration) resource.TestStep {
+		return resource.TestStep{
+			Config:           config,
+			ConfigPlanChecks: resource.ConfigPlanChecks{PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()}},
+			Check: resource.ComposeTestCheckFunc(
+				resource.TestCheckResourceAttr(set, "ttl", setTTL),
+				resource.TestCheckResourceAttr(unset, "ttl", unsetTTL),
+				func(*terraform.State) error {
+					fake.mu.Lock()
+					defer fake.mu.Unlock()
+					want := map[string]time.Duration{"set.example.com": setStored, "unset.example.com": unsetStored}
+					for _, rs := range fake.recordSets {
+						if got := rs.GetTtl().AsDuration(); got != want[rs.GetDnsName()] {
+							return fmt.Errorf("%s is stored with a TTL of %s, want %s", rs.GetDnsName(), got, want[rs.GetDnsName()])
+						}
+					}
+					return nil
+				},
+			),
+		}
+	}
+	const minute = time.Minute
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			step(config(`ttl = "300s"`, balancer), "300s", "60s", minute, minute),
+			// A change of the ttl is sent, and kept too.
+			step(config(`ttl = "400s"`, balancer), "400s", "60s", minute, minute),
+			// Values of their own: the ttl configured takes effect, though
+			// the state held it already.
+			step(config(`ttl = "400s"`, values), "400s", "60s", 400*time.Second, minute),
+			// And back to the load balancer.
+			step(config(`ttl = "400s"`, balancer), "400s", "60s", minute, minute),
+			// Left out of the configuration, it keeps its value, which
+			// takes effect when the record set stops following the load
+			// balancer.
+			step(config("", balancer), "400s", "60s", minute, minute),
+			step(config("", values), "400s", "60s", 400*time.Second, minute),
 		},
 	})
 }

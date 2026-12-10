@@ -1030,6 +1030,31 @@ func TestSpellingsAreCheckedAgainstTheAPI(t *testing.T) {
 	}
 }
 
+// A fixed value declared for a field or a oneof's member the API hasn't
+// fails generation, as does one for a field an update can't change; one of
+// a package the API hasn't yet waits for it.
+func TestFixedValuesAreCheckedAgainstTheAPI(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		fixed fixedValue
+		want  string // empty: generation succeeds
+	}{
+		{"no such field", fixedValue{resource: "test.widgets.v1.Widget", field: "owner"}, "fixed value owner: no field test.widgets.v1.Widget.owner"},
+		{"an immutable field", fixedValue{resource: "test.widgets.v1.Widget", field: "member"}, "fixed value member: the field isn't an optional and computed attribute an update can change"},
+		{"a package the API hasn't yet", fixedValue{resource: "test.gizmos.v1.Gizmo", field: "member"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saved := fixedValues
+			fixedValues = []fixedValue{tc.fixed}
+			t.Cleanup(func() { fixedValues = saved })
+			_, failure := run(t, withMember)
+			if tc.want == "" && failure != "" || !strings.Contains(failure, tc.want) {
+				t.Errorf("generation failed with %q, want %q", failure, tc.want)
+			}
+		})
+	}
+}
+
 // polishWidget is a custom method no resource or data source calls.
 const polishWidget = `name: "PolishWidget" input_type: ".test.widgets.v1.NameRequest" output_type: ".test.widgets.v1.Widget"`
 

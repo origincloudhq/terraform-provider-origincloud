@@ -31,12 +31,15 @@ var dnsNameServers = []string{"ns1.origincloud.zone", "ns2.origincloud.zone"}
 // A public zone starts PENDING_VERIFICATION with its challenge and the
 // name servers, a private zone ACTIVE with neither; verify makes a pending
 // zone ACTIVE, as the platform's own check would. A record set left
-// without a TTL gets the API's default, 300 seconds.
+// without a TTL gets the API's default, 300 seconds, and an alias to a
+// network load balancer is stored and answered with 60 seconds, whatever
+// the request says.
 //
 // It refuses what the API refuses that the tests rely on: a zone of one
 // of the platform's own domains; a record set outside its zone, a second
-// one of the same name and type, or an alias to another project's
-// floating IP or of a type other than A; attaching a public zone, or a
+// one of the same name and type, an alias to another project's floating IP
+// or load balancer, of a type other than A, or to a load balancer in a
+// private zone; attaching a public zone, or a
 // VPC of another project; and deleting a zone that holds record sets or
 // attachments.
 type fakeDNS struct {
@@ -186,10 +189,15 @@ func (f *fakeDNS) deleteZone(w http.ResponseWriter, name string) {
 func checkRecordSet(zone *dnsv1beta1.HostedZone, rs *dnsv1beta1.RecordSet) string {
 	if alias := rs.GetAlias(); alias != nil {
 		project := strings.Join(strings.Split(zone.GetName(), "/")[:2], "/")
+		balancer := alias.GetNetworkLoadBalancer()
 		switch {
 		case rs.GetType() != dnsv1beta1.RecordSet_A:
 			return "an alias is of type A"
-		case !strings.HasPrefix(relativeName(alias.GetFloatingIp()), project+"/"):
+		case balancer != "" && zone.GetVisibility() != dnsv1beta1.HostedZone_PUBLIC:
+			return "an alias to a load balancer is in a public zone"
+		case balancer != "" && !strings.HasPrefix(relativeName(balancer), project+"/"):
+			return balancer + " isn't a load balancer of the zone's project"
+		case balancer == "" && !strings.HasPrefix(relativeName(alias.GetFloatingIp()), project+"/"):
 			return alias.GetFloatingIp() + " isn't a floating IP of the zone's project"
 		}
 	}
@@ -197,6 +205,17 @@ func checkRecordSet(zone *dnsv1beta1.HostedZone, rs *dnsv1beta1.RecordSet) strin
 		return "a record set needs basic or alias"
 	}
 	return ""
+}
+
+// storeTTL sets the TTL the API stores of rs: 60 seconds for an alias to a
+// load balancer, else its own, or the default when it has none.
+func storeTTL(rs *dnsv1beta1.RecordSet) {
+	switch {
+	case rs.GetAlias().GetNetworkLoadBalancer() != "":
+		rs.Ttl = durationpb.New(60 * time.Second)
+	case rs.Ttl == nil:
+		rs.Ttl = durationpb.New(300 * time.Second)
+	}
 }
 
 func (f *fakeDNS) createRecordSet(w http.ResponseWriter, collection string, body []byte) {
@@ -226,9 +245,7 @@ func (f *fakeDNS) createRecordSet(w http.ResponseWriter, collection string, body
 			return
 		}
 	}
-	if rs.Ttl == nil {
-		rs.Ttl = durationpb.New(300 * time.Second)
-	}
+	storeTTL(rs)
 	f.next++
 	rs.Name = fmt.Sprintf("%s/recordSets/rrset-%d", parent, f.next)
 	rs.CreateTime = timestamppb.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
@@ -255,9 +272,7 @@ func (f *fakeDNS) updateRecordSet(w http.ResponseWriter, r *http.Request, name s
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", err)
 		return
 	}
-	if updated.Ttl == nil {
-		updated.Ttl = durationpb.New(300 * time.Second)
-	}
+	storeTTL(updated)
 	updated.UpdateTime = timestamppb.New(time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC))
 	f.recordSets[name] = updated
 	writeMessage(w, updated)
