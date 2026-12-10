@@ -71,6 +71,7 @@ var methodsNotManaged = []notManaged{
 	{"origincloud.secretmanager.v1beta1.SecretManagerService.RestoreSecret", "brings a deleted secret back within its recovery window with every version as it was, which creating a secret does not do: the API refuses a create with the id of a deleted secret still in its window with CONFLICT, and so does the provider, rather than silently reviving old payloads; restore it with the CLI or the console, or destroy it with force_delete to free the id", false},
 	{"origincloud.observability.v1beta1.MetricService.QueryTimeSeries", "a query over a moving window of time series, not state: its answer changes at every plan", false},
 	{"origincloud.observability.v1beta1.MetricService.ListMetricDescriptors", "lists the platform's metric catalog, which no configuration sets or refers to", true},
+	{"origincloud.observability.v1beta1.MetricService.QueryTopTimeSeries", "reads a project's busiest resources' metrics, which no configuration sets or refers to", true},
 	{"origincloud.pvs.v1beta1.VolumeService.ImportVolume", "a second create, from a downloaded disk image; origincloud_pvs_volume creates one empty or from a snapshot", false},
 	{"origincloud.sts.v1beta1.SecurityTokenService.AssumeServiceAccount", "exchanges a credential for a short-lived token, an action whose answer is a secret that changes at every call", false},
 	{"origincloud.support.v1beta1.CaseService.CloseCase", "support cases are created outside Terraform, so read only", false},
