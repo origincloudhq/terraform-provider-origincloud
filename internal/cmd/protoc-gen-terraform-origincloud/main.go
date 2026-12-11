@@ -99,6 +99,9 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkDeleteOptionsFound(gen.Files); err != nil {
 		return err
 	}
+	if err := checkFreedIDsFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkRotationsFound(gen.Files); err != nil {
 		return err
 	}
@@ -713,10 +716,22 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 		g.P("return err")
 	}
 	g.P("},")
+	var options []*resolvedDeleteOption
 	for _, a := range attrs {
+		if a.deleteOption != nil {
+			options = append(options, a.deleteOption)
+		}
 		if a.deleteOption != nil && a.deleteOption.frees {
 			g.P("FreesIDOnDelete: func(m *", model, ") bool { return m.", a.goName, ".ValueBool() },")
 		}
+	}
+	freed, err := freesIDOnDelete(t, options)
+	if err != nil {
+		return err
+	}
+	if freed {
+		// Any delete frees it.
+		g.P("FreesIDOnDelete: func(*", model, ") bool { return true },")
 	}
 
 	generateToggles(g, t, model, message, client, attrs)

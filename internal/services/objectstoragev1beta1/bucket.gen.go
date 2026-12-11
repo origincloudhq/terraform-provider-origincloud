@@ -177,6 +177,7 @@ func bucketResource() framework.ResourceSpec[bucketModel, *v1beta1.Bucket] {
 			_, err := v1beta1.NewObjectStorageClient(client).DeleteBucket(ctx, &v1beta1.DeleteBucketRequest{Name: name})
 			return err
 		},
+		FreesIDOnDelete: func(*bucketModel) bool { return true },
 	}
 }
 

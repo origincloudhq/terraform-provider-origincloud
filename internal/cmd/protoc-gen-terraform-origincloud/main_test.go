@@ -1302,6 +1302,45 @@ func TestADeleteOptionNeedsABooleanFieldOfTheDeletesRequest(t *testing.T) {
 	}
 }
 
+// withFreedID declares widgets a freed id.
+func withFreedID(t *testing.T) {
+	saved := freedIDs
+	freedIDs = []freedID{{resource: "test.widgets.v1.Widget", why: "the test"}}
+	t.Cleanup(func() { freedIDs = saved })
+}
+
+const widgetID = `name: "widget_id" number: 9 label: LABEL_OPTIONAL type: TYPE_STRING options { [google.api.field_behavior]: REQUIRED }`
+
+// A resource whose delete frees its id may be replaced under the same id.
+func TestAFreedIDLetsAReplacementKeepTheID(t *testing.T) {
+	withFreedID(t)
+	files, failure := run(t, withField("CreateWidgetRequest", widgetID))
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	contains(t, "widget.gen.go", files["internal/services/widgetsv1/widget.gen.go"],
+		`ClientID: func(m *widgetModel) types.String { return m.WidgetId },`,
+		"FreesIDOnDelete: func(*widgetModel) bool { return true },",
+	)
+}
+
+// A freed id needs an id the client chooses, and a delete option that frees
+// it says so already.
+func TestAFreedIDNeedsAClientIDAndNoFreeingOption(t *testing.T) {
+	withFreedID(t)
+	if _, failure := run(t, nil); !strings.Contains(failure, "freed id: the client doesn't choose Widget's id") {
+		t.Errorf("a freed id without a client id failed with %q", failure)
+	}
+	option := withDeleteOption(t, `field { name: "force" number: 2 label: LABEL_OPTIONAL type: TYPE_BOOL }`)
+	_, failure := run(t, func(file *descriptorpb.FileDescriptorProto) {
+		withField("CreateWidgetRequest", widgetID)(file)
+		option(file)
+	})
+	if !strings.Contains(failure, "freed id: Widget also has a delete option that frees its id") {
+		t.Errorf("a freed id with a freeing delete option failed with %q", failure)
+	}
+}
+
 // withRotation declares the rotation rotation_triggers of widgets, by the
 // method RotateWidget, which answers with an operation on the widget, and
 // the secret token it renews.
