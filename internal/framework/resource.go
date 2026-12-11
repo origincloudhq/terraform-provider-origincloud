@@ -59,8 +59,9 @@ type ResourceSpec[M any, P proto.Message] struct {
 	DeleteState func(ctx context.Context, client *core.Client, state *M) error
 	// FreesIDOnDelete says that deleting the resource, as its state sets
 	// the delete's options, frees the id the client chose, so that a
-	// replacement may keep it. Nil when a deleted resource's id is never
-	// free.
+	// replacement may keep it; true whatever the state for a resource whose
+	// every delete frees it, such as a bucket. Nil when a deleted resource's
+	// id is never free.
 	FreesIDOnDelete func(state *M) bool
 
 	// Toggles are the resource's boolean attributes that methods of their

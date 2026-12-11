@@ -141,6 +141,8 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_secret_manager_secrets` | A project's secrets in a region, without any payload |
 | Data source | `origincloud_secret_manager_secret_version` | One version of a secret, `latest` unless named: its state and times, and its payload (sensitive, kept in the state) |
 | Data source | `origincloud_secret_manager_secret_versions` | A secret's versions, without any payload |
+| Resource | `origincloud_objectstorage_bucket` | A regional bucket: its name and tags, which replace it; its usage, as last sampled, read-only; destroyed only once it is empty |
+| Data source | `origincloud_objectstorage_buckets` | A project's buckets in a region, with their usage |
 
 ## Using it
 
