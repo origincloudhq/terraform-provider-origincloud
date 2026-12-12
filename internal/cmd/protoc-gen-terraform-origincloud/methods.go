@@ -79,6 +79,7 @@ var methodsNotManaged = []notManaged{
 	{"origincloud.iam.v1beta1.HmacKeyService.RotateHmacKey", "issues a new key with a new secret and deletes the old one, an action whose answer would land in the state", true},
 	{"origincloud.objectstorage.v1beta1.ObjectStorageService.SetBucketHmacKeyAccess", "switches whether a bucket accepts HMAC keys, a permission of its own that whoever may manage a bucket doesn't hold; switch it with the CLI or the API", true},
 	{"origincloud.objectstorage.v1beta1.ObjectStorageService.SetBucketPublicAccess", "switches whether anyone may read a bucket's objects without a credential, a permission of its own that whoever may manage a bucket doesn't hold; switch it with the CLI or the API", true},
+	{"origincloud.objectstorage.v1beta1.ObjectStorageService.SetBucketWebsite", "sets or removes a bucket's static website, a permission of its own that whoever may manage a bucket doesn't hold; set it with the CLI or the API", true},
 }
 
 // methodsCalled are the methods the generated resources and data sources
