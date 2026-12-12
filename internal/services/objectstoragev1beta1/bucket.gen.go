@@ -33,6 +33,7 @@ type bucketModel struct {
 	StoredBytes     types.Int64  `tfsdk:"stored_bytes"`
 	ObjectCount     types.Int64  `tfsdk:"object_count"`
 	UsageUpdateTime types.String `tfsdk:"usage_update_time"`
+	PublicAccess    types.String `tfsdk:"public_access"`
 }
 
 func bucketSchema() schema.Schema {
@@ -103,6 +104,10 @@ func bucketSchema() schema.Schema {
 				MarkdownDescription: "When `stored_bytes` and `object_count` were last sampled. Unset until the bucket's first sample. A time further back than a few sampling intervals means the latest samples failed: the values shown are the last ones read. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 				Computed:            true,
 			},
+			"public_access": schema.StringAttribute{
+				MarkdownDescription: "Whether anyone may read the bucket's objects without a credential. `PRIVATE` from the bucket's creation, and changed only by SetBucketPublicAccess. `PUBLIC_READ` opens `GetObject` and `HeadObject` to anonymous requests, never the listing or a write: anything in the bucket is then readable by anyone who knows or guesses its key. One of `PRIVATE`, `PUBLIC_READ`.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -137,6 +142,7 @@ func bucketFromProto(p *v1beta1.Bucket, m *bucketModel) error {
 	m.StoredBytes = framework.PresentInt64(p.StoredBytes)
 	m.ObjectCount = framework.PresentInt64(p.ObjectCount)
 	m.UsageUpdateTime = framework.Timestamp(p.GetUsageUpdateTime(), types.StringNull())
+	m.PublicAccess = types.StringValue(p.GetPublicAccess().String())
 	return nil
 }
 
@@ -194,6 +200,7 @@ type bucketItemModel struct {
 	StoredBytes     types.Int64  `tfsdk:"stored_bytes"`
 	ObjectCount     types.Int64  `tfsdk:"object_count"`
 	UsageUpdateTime types.String `tfsdk:"usage_update_time"`
+	PublicAccess    types.String `tfsdk:"public_access"`
 }
 
 func bucketItemFromProto(p *v1beta1.Bucket, m *bucketItemModel) error {
@@ -212,6 +219,7 @@ func bucketItemFromProto(p *v1beta1.Bucket, m *bucketItemModel) error {
 	m.StoredBytes = framework.PresentInt64(p.StoredBytes)
 	m.ObjectCount = framework.PresentInt64(p.ObjectCount)
 	m.UsageUpdateTime = framework.Timestamp(p.GetUsageUpdateTime(), types.StringNull())
+	m.PublicAccess = types.StringValue(p.GetPublicAccess().String())
 	return nil
 }
 
@@ -282,6 +290,10 @@ func bucketListSchema() schema1.Schema {
 						},
 						"usage_update_time": schema1.StringAttribute{
 							MarkdownDescription: "When `stored_bytes` and `object_count` were last sampled. Unset until the bucket's first sample. A time further back than a few sampling intervals means the latest samples failed: the values shown are the last ones read. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+							Computed:            true,
+						},
+						"public_access": schema1.StringAttribute{
+							MarkdownDescription: "Whether anyone may read the bucket's objects without a credential. `PRIVATE` from the bucket's creation, and changed only by SetBucketPublicAccess. `PUBLIC_READ` opens `GetObject` and `HeadObject` to anonymous requests, never the listing or a write: anything in the bucket is then readable by anyone who knows or guesses its key. One of `PRIVATE`, `PUBLIC_READ`.",
 							Computed:            true,
 						},
 					},
