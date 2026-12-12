@@ -46,6 +46,7 @@ type instanceModel struct {
 	LaunchTemplate     types.String `tfsdk:"launch_template"`
 	LocalDisks         types.List   `tfsdk:"local_disks"`
 	ShutdownBehavior   types.String `tfsdk:"shutdown_behavior"`
+	Etag               types.String `tfsdk:"etag"`
 	UserData           types.String `tfsdk:"user_data"`
 	UserDataBase64     types.String `tfsdk:"user_data_base64"`
 }
@@ -283,6 +284,10 @@ func instanceSchema() schema.Schema {
 				Validators:          []validator.String{framework.OneOf("STOP", "TERMINATE")},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"etag": schema.StringAttribute{
+				MarkdownDescription: "The instance's version, which changes whenever its state, state reason, type, tags, service account or shutdown behavior does. Given to UpdateInstance, the update is refused with `CONFLICT` unless the instance is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the instance has.",
+				Computed:            true,
+			},
 			"user_data": schema.StringAttribute{
 				MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as text, sent as its UTF-8 bytes; `user_data_base64` sets it as base64 instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported instance has it only if the caller holds the permission to read it, which `GetInstanceUserData` needs. Changing it replaces the instance, unless its `state` is `STOPPED`: then it is changed in place.",
 				Optional:            true,
@@ -494,6 +499,7 @@ func instanceFromProto(p *v1beta1.Instance, m *instanceModel) error {
 	m.LaunchTemplate = types.StringValue(p.GetLaunchTemplate())
 	m.LocalDisks = framework.MessageList(instance_LocalDisksAttrTypes(), p.GetLocalDisks(), m.LocalDisks, instance_LocalDisksFromProto)
 	m.ShutdownBehavior = framework.ChosenEnum(p.GetShutdownBehavior())
+	m.Etag = types.StringValue(p.GetEtag())
 	return nil
 }
 
@@ -610,6 +616,7 @@ type instanceItemModel struct {
 	LaunchTemplate     types.String `tfsdk:"launch_template"`
 	LocalDisks         types.List   `tfsdk:"local_disks"`
 	ShutdownBehavior   types.String `tfsdk:"shutdown_behavior"`
+	Etag               types.String `tfsdk:"etag"`
 }
 
 func instanceItem_BootVolumeAttrTypes() map[string]attr.Type {
@@ -775,6 +782,7 @@ func instanceItemFromProto(p *v1beta1.Instance, m *instanceItemModel) error {
 	m.LaunchTemplate = types.StringValue(p.GetLaunchTemplate())
 	m.LocalDisks = framework.MessageList(instanceItem_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: instanceItem_LocalDisksAttrTypes()}), instanceItem_LocalDisksFromProto)
 	m.ShutdownBehavior = types.StringValue(p.GetShutdownBehavior().String())
+	m.Etag = types.StringValue(p.GetEtag())
 	return nil
 }
 
@@ -974,6 +982,10 @@ func instanceListSchema() schema1.Schema {
 						},
 						"shutdown_behavior": schema1.StringAttribute{
 							MarkdownDescription: "What happens when the instance's operating system shuts it down: it stops, or it is terminated. `STOP` when left unspecified at launch. Changeable at any time before the instance is terminated. One of `STOP`, `TERMINATE`.",
+							Computed:            true,
+						},
+						"etag": schema1.StringAttribute{
+							MarkdownDescription: "The instance's version, which changes whenever its state, state reason, type, tags, service account or shutdown behavior does. Given to UpdateInstance, the update is refused with `CONFLICT` unless the instance is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the instance has.",
 							Computed:            true,
 						},
 					},
