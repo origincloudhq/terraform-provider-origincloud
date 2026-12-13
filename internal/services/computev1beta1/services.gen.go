@@ -16,6 +16,7 @@ func Resources() []func() resource.Resource {
 		framework.NewResource(launchTemplateResource()),
 		framework.NewResource(instanceResource()),
 		framework.NewResource(keyPairResource()),
+		framework.NewResource(placementGroupResource()),
 		framework.NewResource(volumeAttachmentResource()),
 	}
 }
@@ -34,6 +35,7 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(launchTemplateListDataSource()),
 		framework.NewListDataSource(instanceListDataSource()),
 		framework.NewListDataSource(keyPairListDataSource()),
+		framework.NewListDataSource(placementGroupListDataSource()),
 		framework.NewDataSource(publicImageDataSource()),
 		framework.NewListDataSource(publicImageListDataSource()),
 		framework.NewListDataSource(volumeAttachmentListDataSource()),
