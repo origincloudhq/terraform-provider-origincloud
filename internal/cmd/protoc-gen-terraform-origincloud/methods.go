@@ -60,6 +60,7 @@ var methodsNotManaged = []notManaged{
 	{"origincloud.network.v1beta1.ResolverPolicyService.SetDefaultResolverPolicy", "moves the project's default to another policy, which has no clear to pair it with", false},
 	{"origincloud.iam.v1beta1.UserService.ActivatePendingRoleBindings", "activates the roles granted to the caller's own verified email address, an action of the person signing in rather than configuration", false},
 	{"origincloud.iam.v1beta1.UserService.LookupUser", "finds a user by an email address, which origincloud_iam_user doesn't take", false},
+	{"origincloud.kubernetes.v1beta1.ClusterService.GetBreakGlassCredentials", "issues a new short-lived administrator credential with a new private key at every call, an action whose answer is a secret that would land in the state", true},
 	{"origincloud.kms.v1beta1.GrantService.RenewGrant", "extends a grant's lifetime, an action rather than configuration", false},
 	{"origincloud.kms.v1beta1.KeyService.Decrypt", "a cryptographic operation on data, not state", false},
 	{"origincloud.kms.v1beta1.KeyService.Encrypt", "a cryptographic operation on data, not state", false},
