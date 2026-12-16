@@ -38,5 +38,5 @@ Read-Only:
 - `kubernetes_version` (String) The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; a create with another is refused with `BAD_REQUEST`.
 - `name` (String) The cluster's resource name. Its last segment is the id the platform assigns, `cls-{id}`.
 - `state` (String) Where the cluster is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
-- `state_reason` (String) Why the cluster is `FAILED`, or why the change an `UPDATING` cluster is making was refused; empty otherwise.
+- `state_reason` (String) Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
