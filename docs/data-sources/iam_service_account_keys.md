@@ -3,12 +3,12 @@
 page_title: "origincloud_iam_service_account_keys Data Source - origincloud"
 subcategory: ""
 description: |-
-  Lists a service account's keys, oldest first, by their public metadata; never a private key. Deleted ones are listed only when show_deleted is set. Needs iam.service_account_key.list on the organization.
+  Lists a service account's keys, oldest first, by their public metadata; never a private key. Deleted ones are listed only when show_deleted is set. Needs iam.service_account_key.list on the service account.
 ---
 
 # origincloud_iam_service_account_keys (Data Source)
 
-Lists a service account's keys, oldest first, by their public metadata; never a private key. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account_key.list` on the organization.
+Lists a service account's keys, oldest first, by their public metadata; never a private key. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account_key.list` on the service account.
 
 
 
@@ -31,7 +31,7 @@ Read-Only:
 
 - `algorithm` (String) The algorithm the key signs with: `ES256`. One of `ES256`.
 - `create_time` (String) When the key was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
+- `creator` (String) The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
 - `delete_time` (String) When the key was deleted; unset while it is active. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `id` (String) The service account key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/keys/{key}`: what an argument that refers to the service account key takes. `name` is the relative name, without the host.
 - `last_use_time` (String) When an assertion signed with the key was last exchanged; unset while none has been. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.

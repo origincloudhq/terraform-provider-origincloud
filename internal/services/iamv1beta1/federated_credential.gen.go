@@ -86,7 +86,7 @@ func federatedCredentialSchema() schema.Schema {
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
-				MarkdownDescription: "The full name of who created the federated credential: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+				MarkdownDescription: "The full name of who created the federated credential: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
 				Computed:            true,
 			},
 			"create_time": schema.StringAttribute{
@@ -166,6 +166,99 @@ func federatedCredentialResource() framework.ResourceSpec[federatedCredentialMod
 	}
 }
 
+// federatedCredentialByNameModel is origincloud_iam_federated_credential's state.
+type federatedCredentialByNameModel struct {
+	ID          types.String `tfsdk:"id"`
+	Name        types.String `tfsdk:"name"`
+	DisplayName types.String `tfsdk:"display_name"`
+	Issuer      types.String `tfsdk:"issuer"`
+	Audience    types.String `tfsdk:"audience"`
+	Conditions  types.Map    `tfsdk:"conditions"`
+	State       types.String `tfsdk:"state"`
+	Creator     types.String `tfsdk:"creator"`
+	CreateTime  types.String `tfsdk:"create_time"`
+	DeleteTime  types.String `tfsdk:"delete_time"`
+}
+
+func federatedCredentialByNameSchema() schema1.Schema {
+	return schema1.Schema{
+		MarkdownDescription: "A `WORKLOAD` service account's trust in an identity provider's OIDC tokens that carry the given claims.",
+		Attributes: map[string]schema1.Attribute{
+			"id": schema1.StringAttribute{
+				MarkdownDescription: "The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.",
+				Computed:            true,
+			},
+			"name": schema1.StringAttribute{
+				MarkdownDescription: "The federated credential's resource name.",
+				Required:            true,
+			},
+			"display_name": schema1.StringAttribute{
+				MarkdownDescription: "A name of your own, shown in the console; at most 100 characters.",
+				Computed:            true,
+			},
+			"issuer": schema1.StringAttribute{
+				MarkdownDescription: "The identity provider whose tokens are trusted: a token's `iss`, matched exactly, an `https` URL that serves `/.well-known/openid-configuration`, such as `https://token.actions.githubusercontent.com`.",
+				Computed:            true,
+			},
+			"audience": schema1.StringAttribute{
+				MarkdownDescription: "The audience a token must be issued for, its `aud`, matched exactly; `https://sts.origincloudapis.eu` when the create leaves it empty.",
+				Computed:            true,
+			},
+			"conditions": schema1.MapAttribute{
+				MarkdownDescription: "The claims a token must carry, each with exactly this value, such as `repository_id` and `environment` for GitHub Actions. At least one, on an identity that never changes.",
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
+			"state": schema1.StringAttribute{
+				MarkdownDescription: "Where the federated credential is in its lifecycle. One of `ACTIVE`, `DELETED`.",
+				Computed:            true,
+			},
+			"creator": schema1.StringAttribute{
+				MarkdownDescription: "The full name of who created the federated credential: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+				Computed:            true,
+			},
+			"create_time": schema1.StringAttribute{
+				MarkdownDescription: "When the federated credential was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"delete_time": schema1.StringAttribute{
+				MarkdownDescription: "When the federated credential was deleted; unset while it is active. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+		},
+	}
+}
+
+func federatedCredentialByNameFromProto(p *v1beta1.FederatedCredential, m *federatedCredentialByNameModel) error {
+	id, err := framework.FullName("iam", p.GetName())
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	m.Name = types.StringValue(p.GetName())
+	m.DisplayName = types.StringValue(p.GetDisplayName())
+	m.Issuer = types.StringValue(p.GetIssuer())
+	m.Audience = types.StringValue(p.GetAudience())
+	m.Conditions = framework.StringMap(p.GetConditions())
+	m.State = types.StringValue(p.GetState().String())
+	m.Creator = types.StringValue(p.GetCreator())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.DeleteTime = framework.Timestamp(p.GetDeleteTime(), types.StringNull())
+	return nil
+}
+
+func federatedCredentialByNameDataSource() framework.DataSourceSpec[federatedCredentialByNameModel, *v1beta1.FederatedCredential] {
+	return framework.DataSourceSpec[federatedCredentialByNameModel, *v1beta1.FederatedCredential]{
+		TypeName:  "_iam_federated_credential",
+		Schema:    federatedCredentialByNameSchema(),
+		Name:      func(m *federatedCredentialByNameModel) string { return m.Name.ValueString() },
+		FromProto: federatedCredentialByNameFromProto,
+		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.FederatedCredential, error) {
+			return v1beta1.NewFederatedCredentialClient(client).GetFederatedCredential(ctx, &v1beta1.GetFederatedCredentialRequest{Name: name})
+		},
+	}
+}
+
 // federatedCredentialItemModel is an item of origincloud_iam_federated_credentials.
 type federatedCredentialItemModel struct {
 	ID          types.String `tfsdk:"id"`
@@ -207,7 +300,7 @@ type federatedCredentialListModel struct {
 
 func federatedCredentialListSchema() schema1.Schema {
 	return schema1.Schema{
-		MarkdownDescription: "Lists a service account's federated credentials, oldest first. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account.list` on the organization.",
+		MarkdownDescription: "Lists a service account's federated credentials, oldest first. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account.get` on the service account.",
 		Attributes: map[string]schema1.Attribute{
 			"organization": schema1.StringAttribute{
 				MarkdownDescription: "The organization whose federated credentials to list.",
@@ -253,7 +346,7 @@ func federatedCredentialListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{
-							MarkdownDescription: "The full name of who created the federated credential: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+							MarkdownDescription: "The full name of who created the federated credential: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
 							Computed:            true,
 						},
 						"create_time": schema1.StringAttribute{

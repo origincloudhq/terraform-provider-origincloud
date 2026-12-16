@@ -23,6 +23,7 @@ type imageFamilyModel struct {
 	OsVersion      types.String `tfsdk:"os_version"`
 	SupportEndTime types.String `tfsdk:"support_end_time"`
 	Available      types.Bool   `tfsdk:"available"`
+	Listed         types.Bool   `tfsdk:"listed"`
 }
 
 func imageFamilySchema() schema.Schema {
@@ -65,6 +66,10 @@ func imageFamilySchema() schema.Schema {
 				MarkdownDescription: "Whether an instance can be launched from the family now. Instances launched from a family no longer offered are unaffected.",
 				Computed:            true,
 			},
+			"listed": schema.BoolAttribute{
+				MarkdownDescription: "Whether the family is offered for picking. A family that isn't listed is made for one purpose, such as the nodes of a Kubernetes cluster, and still launches by name.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -83,6 +88,7 @@ func imageFamilyFromProto(p *v1beta1.ImageFamily, m *imageFamilyModel) error {
 	m.OsVersion = types.StringValue(p.GetOsVersion())
 	m.SupportEndTime = framework.Timestamp(p.GetSupportEndTime(), types.StringNull())
 	m.Available = types.BoolValue(p.GetAvailable())
+	m.Listed = types.BoolValue(p.GetListed())
 	return nil
 }
 
@@ -108,7 +114,7 @@ func imageFamilyListSchema() schema.Schema {
 		MarkdownDescription: "Lists every image family, including those no longer offered: check `available` before launching from one.",
 		Attributes: map[string]schema.Attribute{
 			"image_families": schema.ListNestedAttribute{
-				MarkdownDescription: "Every image family, by name.",
+				MarkdownDescription: "Every image family, those not listed included, in the order the platform offers them.",
 				Computed:            true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -146,6 +152,10 @@ func imageFamilyListSchema() schema.Schema {
 						},
 						"available": schema.BoolAttribute{
 							MarkdownDescription: "Whether an instance can be launched from the family now. Instances launched from a family no longer offered are unaffected.",
+							Computed:            true,
+						},
+						"listed": schema.BoolAttribute{
+							MarkdownDescription: "Whether the family is offered for picking. A family that isn't listed is made for one purpose, such as the nodes of a Kubernetes cluster, and still launches by name.",
 							Computed:            true,
 						},
 					},

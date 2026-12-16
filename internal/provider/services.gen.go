@@ -10,6 +10,7 @@ import (
 	dnsv1beta1 "github.com/origincloudhq/terraform-provider-origincloud/internal/services/dnsv1beta1"
 	iamv1beta1 "github.com/origincloudhq/terraform-provider-origincloud/internal/services/iamv1beta1"
 	kmsv1beta1 "github.com/origincloudhq/terraform-provider-origincloud/internal/services/kmsv1beta1"
+	kubernetesv1beta1 "github.com/origincloudhq/terraform-provider-origincloud/internal/services/kubernetesv1beta1"
 	locationv1beta1 "github.com/origincloudhq/terraform-provider-origincloud/internal/services/locationv1beta1"
 	networkv1beta1 "github.com/origincloudhq/terraform-provider-origincloud/internal/services/networkv1beta1"
 	objectstoragev1beta1 "github.com/origincloudhq/terraform-provider-origincloud/internal/services/objectstoragev1beta1"
@@ -27,6 +28,7 @@ func serviceResources() []func() resource.Resource {
 	all = append(all, dnsv1beta1.Resources()...)
 	all = append(all, iamv1beta1.Resources()...)
 	all = append(all, kmsv1beta1.Resources()...)
+	all = append(all, kubernetesv1beta1.Resources()...)
 	all = append(all, locationv1beta1.Resources()...)
 	all = append(all, networkv1beta1.Resources()...)
 	all = append(all, objectstoragev1beta1.Resources()...)
@@ -45,6 +47,7 @@ func serviceDataSources() []func() datasource.DataSource {
 	all = append(all, dnsv1beta1.DataSources()...)
 	all = append(all, iamv1beta1.DataSources()...)
 	all = append(all, kmsv1beta1.DataSources()...)
+	all = append(all, kubernetesv1beta1.DataSources()...)
 	all = append(all, locationv1beta1.DataSources()...)
 	all = append(all, networkv1beta1.DataSources()...)
 	all = append(all, objectstoragev1beta1.DataSources()...)

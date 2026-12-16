@@ -3,12 +3,12 @@
 page_title: "origincloud_iam_service_account Resource - origincloud"
 subcategory: ""
 description: |-
-  A credential of an organization for software.
+  An identity of an organization or a project for software.
 ---
 
 # origincloud_iam_service_account (Resource)
 
-A credential of an organization for software.
+An identity of an organization or a project for software.
 
 
 
@@ -27,9 +27,9 @@ A credential of an organization for software.
 ### Read-Only
 
 - `create_time` (String) When the service account was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
+- `creator` (String) The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
 - `delete_time` (String) When the service account was deleted; unset while it is active. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `id` (String) The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.
-- `member` (String) The service account's full name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, which a role binding names it by as a member.
+- `member` (String) The service account's full name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, which a role binding names it by as a member.
 - `name` (String) The service account's resource name.
 - `state` (String) Where the service account is in its lifecycle. One of `ACTIVE`, `DELETED`.
