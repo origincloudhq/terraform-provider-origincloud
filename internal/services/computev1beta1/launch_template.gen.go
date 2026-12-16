@@ -73,12 +73,12 @@ func launchTemplateSchema() schema.Schema {
 						Validators:          []validator.String{framework.FullNameReference()},
 					},
 					"key_pair": schema.StringAttribute{
-						MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the launch's project.",
-						Required:            true,
+						MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the launch's project. Left empty, the instance is launched without one: its login user is still created, with no SSH key installed, so nobody can log in to it over SSH.",
+						Optional:            true,
 						Validators:          []validator.String{framework.FullNameReference()},
 					},
 					"login_user": schema.StringAttribute{
-						MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
+						MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair, when there is one. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
 						Optional:            true,
 					},
 					"boot_volume": schema.SingleNestedAttribute{
@@ -245,7 +245,7 @@ func launchTemplate_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateData, p
 		"instance_type":      types.StringValue(p.GetInstanceType()),
 		"image":              framework.Optional(framework.Attr(prior, "image", types.StringNull()), types.StringValue(p.GetImage()), p.GetImage() == ""),
 		"image_family":       framework.Optional(framework.Attr(prior, "image_family", types.StringNull()), types.StringValue(p.GetImageFamily()), p.GetImageFamily() == ""),
-		"key_pair":           types.StringValue(p.GetKeyPair()),
+		"key_pair":           framework.Optional(framework.Attr(prior, "key_pair", types.StringNull()), types.StringValue(p.GetKeyPair()), p.GetKeyPair() == ""),
 		"login_user":         framework.Optional(framework.Attr(prior, "login_user", types.StringNull()), types.StringValue(p.GetLoginUser()), p.GetLoginUser() == ""),
 		"boot_volume":        framework.Object(p.GetBootVolume(), framework.Attr(prior, "boot_volume", types.ObjectNull(launchTemplate_LaunchTemplateData_BootVolumeAttrTypes())), launchTemplate_LaunchTemplateData_BootVolumeAttrTypes(), launchTemplate_LaunchTemplateData_BootVolumeFromProto),
 		"service_account":    framework.Optional(framework.Attr(prior, "service_account", types.StringNull()), types.StringValue(p.GetServiceAccount()), p.GetServiceAccount() == ""),
@@ -514,11 +514,11 @@ func launchTemplateByNameSchema() schema1.Schema {
 						Computed:            true,
 					},
 					"key_pair": schema1.StringAttribute{
-						MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the launch's project.",
+						MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the launch's project. Left empty, the instance is launched without one: its login user is still created, with no SSH key installed, so nobody can log in to it over SSH.",
 						Computed:            true,
 					},
 					"login_user": schema1.StringAttribute{
-						MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
+						MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair, when there is one. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
 						Computed:            true,
 					},
 					"boot_volume": schema1.SingleNestedAttribute{
@@ -829,11 +829,11 @@ func launchTemplateRevisionsSchema() schema1.Schema {
 									Computed:            true,
 								},
 								"key_pair": schema1.StringAttribute{
-									MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the launch's project.",
+									MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the launch's project. Left empty, the instance is launched without one: its login user is still created, with no SSH key installed, so nobody can log in to it over SSH.",
 									Computed:            true,
 								},
 								"login_user": schema1.StringAttribute{
-									MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
+									MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair, when there is one. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
 									Computed:            true,
 								},
 								"boot_volume": schema1.SingleNestedAttribute{
@@ -1174,11 +1174,11 @@ func launchTemplateListSchema() schema1.Schema {
 									Computed:            true,
 								},
 								"key_pair": schema1.StringAttribute{
-									MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the launch's project.",
+									MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the launch's project. Left empty, the instance is launched without one: its login user is still created, with no SSH key installed, so nobody can log in to it over SSH.",
 									Computed:            true,
 								},
 								"login_user": schema1.StringAttribute{
-									MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
+									MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair, when there is one. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
 									Computed:            true,
 								},
 								"boot_volume": schema1.SingleNestedAttribute{
