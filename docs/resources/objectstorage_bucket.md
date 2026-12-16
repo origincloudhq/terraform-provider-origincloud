@@ -45,6 +45,18 @@ The name is unique among all buckets of the region, in every project. A name ano
 - `name` (String) The bucket's resource name, `projects/{project}/regions/{region}/buckets/{bucket}`. Its last segment is the `bucket_id` given to CreateBucket, the name S3 clients use.
 - `object_count` (Number) The objects the bucket holds, as of `usage_update_time`, counted as `stored_bytes` counts bytes: every object version, noncurrent ones included. Unset until the bucket's first sample.
 - `public_access` (String) Whether anyone may read the bucket's objects without a credential. `PRIVATE` from the bucket's creation, and changed only by SetBucketPublicAccess. `PUBLIC_READ` opens `GetObject` and `HeadObject` to anonymous requests, never the listing or a write: anything in the bucket is then readable by anyone who knows or guesses its key. One of `PRIVATE`, `PUBLIC_READ`.
+- `state` (String) Whether the bucket serves requests yet. Independent of `blocked`: a blocked bucket is refused whatever its state. One of `CREATING`, `ACTIVE`, `FAILED`.
+- `state_reason` (String) Why the bucket is `FAILED`, and what fixes it; empty in any other state.
 - `stored_bytes` (Number) The bytes the bucket stores, as of `usage_update_time`, as the storage backend's bucket statistics count them: every object version counts, noncurrent versions of a versioned bucket included. Stored data is billed from the same figure. Sampled at least every 5 minutes, so it lags uploads and deletes by up to that long. Unset until the bucket's first sample, a few minutes after its creation.
 - `update_time` (String) When the bucket last changed. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `usage_update_time` (String) When `stored_bytes` and `object_count` were last sampled. Unset until the bucket's first sample. A time further back than a few sampling intervals means the latest samples failed: the values shown are the last ones read. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
+- `website` (Attributes) The bucket's static website; unset when it has none. Changed only by SetBucketWebsite. The site is served only while `public_access` is `PUBLIC_READ`: a website bucket made `PRIVATE` keeps its configuration, and its site stops being served until it is made public again. (see [below for nested schema](#nestedatt--website))
+- `website_uri` (String) The URL of the bucket's static website, `https://{bucket}.website.{region}.origincloud.zone/`; set exactly when `website` is. The site is served there only while the bucket is `PUBLIC_READ`.
+
+<a id="nestedatt--website"></a>
+### Nested Schema for `website`
+
+Read-Only:
+
+- `error_document` (String) The key of the object served, with status 404, for a key that doesn't exist, such as `404.html`. Unset, a missing key is a plain 404. An object key with no `.` or `..` segment, at most 1024 bytes.
+- `index_document` (String) The object name suffix served for `/` and for every path ending in `/`: `/docs/` serves the object `docs/{index_document}`. `index.html` when not given. A single name: not empty, no `/`, at most 1024 bytes.

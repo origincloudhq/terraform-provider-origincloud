@@ -20,22 +20,20 @@ import (
 
 // roleBindingModel is origincloud_iam_role_binding's state.
 type roleBindingModel struct {
-	ID             types.String `tfsdk:"id"`
-	Organization   types.String `tfsdk:"organization"`
-	Name           types.String `tfsdk:"name"`
-	Member         types.String `tfsdk:"member"`
-	Role           types.String `tfsdk:"role"`
-	Project        types.String `tfsdk:"project"`
-	ServiceAccount types.String `tfsdk:"service_account"`
-	Creator        types.String `tfsdk:"creator"`
-	CreateTime     types.String `tfsdk:"create_time"`
-	State          types.String `tfsdk:"state"`
-	Resources      types.Set    `tfsdk:"resources"`
+	ID           types.String `tfsdk:"id"`
+	Organization types.String `tfsdk:"organization"`
+	Name         types.String `tfsdk:"name"`
+	Member       types.String `tfsdk:"member"`
+	Role         types.String `tfsdk:"role"`
+	Creator      types.String `tfsdk:"creator"`
+	CreateTime   types.String `tfsdk:"create_time"`
+	State        types.String `tfsdk:"state"`
+	Resources    types.Set    `tfsdk:"resources"`
 }
 
 func roleBindingSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "One role granted to one member, organization-wide, in one project or on one service account, optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.",
+		MarkdownDescription: "One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
@@ -48,7 +46,7 @@ func roleBindingSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
-				MarkdownDescription: "The binding's resource name. A pending binding keeps its name when it becomes active.",
+				MarkdownDescription: "The binding's resource name, under the place it grants on: `organizations/{organization}/roleBindings/{role_binding}` or `projects/{project}/roleBindings/{role_binding}`. A pending binding keeps its name when it becomes active.",
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
@@ -64,20 +62,6 @@ func roleBindingSchema() schema.Schema {
 				Validators:          []validator.String{framework.FullNameReference()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
-			"project": schema.StringAttribute{
-				MarkdownDescription: "The full name of the project the binding is limited to, one of the organization's: `//resourcemanager.origincloudapis.eu/projects/{project}`. Empty for a binding on the whole organization, which covers every project in it, and for a binding on one service account. Changing it replaces the role binding.",
-				Optional:            true,
-				Computed:            true,
-				Validators:          []validator.String{framework.FullNameReference()},
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
-			},
-			"service_account": schema.StringAttribute{
-				MarkdownDescription: "The full name of the service account the binding is limited to, one of the organization's active accounts: `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. Such a binding grants its role on that account alone, and nothing on the organization or its projects. Only a role whose every permission acts on one service account can be bound so: `roles/iam.service-account-token-creator`, which lets the member get an access token for that account and no other. Empty for a binding on the whole organization or a project; never set together with `project`. The binding is removed when the account is deleted. Changing it replaces the role binding.",
-				Optional:            true,
-				Computed:            true,
-				Validators:          []validator.String{framework.FullNameReference()},
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
-			},
 			"creator": schema.StringAttribute{
 				MarkdownDescription: "The full name of who created the binding: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
 				Computed:            true,
@@ -91,7 +75,7 @@ func roleBindingSchema() schema.Schema {
 				Computed:            true,
 			},
 			"resources": schema.SetAttribute{
-				MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its scope or on the organization or the project itself. Empty for a binding on its whole scope. Each entry must be a resource of the binding's organization, in the binding's project if `project` is set, of a kind that can be listed. Never set together with `service_account`, nor on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.",
+				MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.",
 				Optional:            true,
 				ElementType:         types.StringType,
 				Validators:          []validator.Set{framework.ElementCheck{FullNames: true}},
@@ -102,12 +86,10 @@ func roleBindingSchema() schema.Schema {
 
 func roleBindingToProto(m *roleBindingModel) *v1beta1.RoleBinding {
 	return &v1beta1.RoleBinding{
-		Name:           m.Name.ValueString(),
-		Member:         m.Member.ValueString(),
-		Role:           m.Role.ValueString(),
-		Project:        m.Project.ValueString(),
-		ServiceAccount: m.ServiceAccount.ValueString(),
-		Resources:      framework.Elements(m.Resources, func(e attr.Value) string { return e.(types.String).ValueString() }),
+		Name:      m.Name.ValueString(),
+		Member:    m.Member.ValueString(),
+		Role:      m.Role.ValueString(),
+		Resources: framework.Elements(m.Resources, func(e attr.Value) string { return e.(types.String).ValueString() }),
 	}
 }
 
@@ -125,8 +107,6 @@ func roleBindingFromProto(p *v1beta1.RoleBinding, m *roleBindingModel) error {
 	m.Name = types.StringValue(p.GetName())
 	m.Member = types.StringValue(p.GetMember())
 	m.Role = types.StringValue(p.GetRole())
-	m.Project = types.StringValue(p.GetProject())
-	m.ServiceAccount = types.StringValue(p.GetServiceAccount())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.State = types.StringValue(p.GetState().String())
@@ -139,7 +119,7 @@ func roleBindingResource() framework.ResourceSpec[roleBindingModel, *v1beta1.Rol
 		TypeName:   "_iam_role_binding",
 		Pattern:    "organizations/{organization}/roleBindings/{role_binding}",
 		Service:    "iam",
-		References: map[string]string{"role": "iam", "project": "resourcemanager", "service_account": "iam"},
+		References: map[string]string{"role": "iam"},
 		Schema:     roleBindingSchema(),
 		Name:       func(m *roleBindingModel) string { return m.Name.ValueString() },
 		ToProto:    roleBindingToProto,
@@ -170,18 +150,97 @@ func roleBindingResource() framework.ResourceSpec[roleBindingModel, *v1beta1.Rol
 	}
 }
 
+// roleBindingByNameModel is origincloud_iam_role_binding's state.
+type roleBindingByNameModel struct {
+	ID         types.String `tfsdk:"id"`
+	Name       types.String `tfsdk:"name"`
+	Member     types.String `tfsdk:"member"`
+	Role       types.String `tfsdk:"role"`
+	Creator    types.String `tfsdk:"creator"`
+	CreateTime types.String `tfsdk:"create_time"`
+	State      types.String `tfsdk:"state"`
+	Resources  types.Set    `tfsdk:"resources"`
+}
+
+func roleBindingByNameSchema() schema1.Schema {
+	return schema1.Schema{
+		MarkdownDescription: "One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.",
+		Attributes: map[string]schema1.Attribute{
+			"id": schema1.StringAttribute{
+				MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
+				Computed:            true,
+			},
+			"name": schema1.StringAttribute{
+				MarkdownDescription: "The binding's resource name, under the place it grants on: `organizations/{organization}/roleBindings/{role_binding}` or `projects/{project}/roleBindings/{role_binding}`. A pending binding keeps its name when it becomes active.",
+				Required:            true,
+			},
+			"member": schema1.StringAttribute{
+				MarkdownDescription: "The full name of who holds the role: a user, `//iam.origincloudapis.eu/users/{user}`, one of the organization's service accounts, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent, `//iam.origincloudapis.eu/serviceAgents/{service_agent}`. A pending binding's member is `user:{email}`, the address it was granted to, as typed, until it becomes active. On create, `user:{email}` names a user by email address: see CreateRoleBinding.",
+				Computed:            true,
+			},
+			"role": schema1.StringAttribute{
+				MarkdownDescription: "The full name of the role granted: a built-in role, `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`, or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`. An organization's role binds anywhere in it, a project's only in that project.",
+				Computed:            true,
+			},
+			"creator": schema1.StringAttribute{
+				MarkdownDescription: "The full name of who created the binding: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+				Computed:            true,
+			},
+			"create_time": schema1.StringAttribute{
+				MarkdownDescription: "When the binding was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"state": schema1.StringAttribute{
+				MarkdownDescription: "Whether the binding grants its role yet. One of `ACTIVE`, `PENDING`.",
+				Computed:            true,
+			},
+			"resources": schema1.SetAttribute{
+				MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.",
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
+		},
+	}
+}
+
+func roleBindingByNameFromProto(p *v1beta1.RoleBinding, m *roleBindingByNameModel) error {
+	id, err := framework.FullName("iam", p.GetName())
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	m.Name = types.StringValue(p.GetName())
+	m.Member = types.StringValue(p.GetMember())
+	m.Role = types.StringValue(p.GetRole())
+	m.Creator = types.StringValue(p.GetCreator())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.State = types.StringValue(p.GetState().String())
+	m.Resources = framework.StringSet(p.GetResources())
+	return nil
+}
+
+func roleBindingByNameDataSource() framework.DataSourceSpec[roleBindingByNameModel, *v1beta1.RoleBinding] {
+	return framework.DataSourceSpec[roleBindingByNameModel, *v1beta1.RoleBinding]{
+		TypeName:  "_iam_role_binding",
+		Schema:    roleBindingByNameSchema(),
+		Name:      func(m *roleBindingByNameModel) string { return m.Name.ValueString() },
+		FromProto: roleBindingByNameFromProto,
+		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.RoleBinding, error) {
+			return v1beta1.NewRoleBindingClient(client).GetRoleBinding(ctx, &v1beta1.GetRoleBindingRequest{Name: name})
+		},
+	}
+}
+
 // roleBindingItemModel is an item of origincloud_iam_role_bindings.
 type roleBindingItemModel struct {
-	ID             types.String `tfsdk:"id"`
-	Name           types.String `tfsdk:"name"`
-	Member         types.String `tfsdk:"member"`
-	Role           types.String `tfsdk:"role"`
-	Project        types.String `tfsdk:"project"`
-	ServiceAccount types.String `tfsdk:"service_account"`
-	Creator        types.String `tfsdk:"creator"`
-	CreateTime     types.String `tfsdk:"create_time"`
-	State          types.String `tfsdk:"state"`
-	Resources      types.Set    `tfsdk:"resources"`
+	ID         types.String `tfsdk:"id"`
+	Name       types.String `tfsdk:"name"`
+	Member     types.String `tfsdk:"member"`
+	Role       types.String `tfsdk:"role"`
+	Creator    types.String `tfsdk:"creator"`
+	CreateTime types.String `tfsdk:"create_time"`
+	State      types.String `tfsdk:"state"`
+	Resources  types.Set    `tfsdk:"resources"`
 }
 
 func roleBindingItemFromProto(p *v1beta1.RoleBinding, m *roleBindingItemModel) error {
@@ -193,8 +252,6 @@ func roleBindingItemFromProto(p *v1beta1.RoleBinding, m *roleBindingItemModel) e
 	m.Name = types.StringValue(p.GetName())
 	m.Member = types.StringValue(p.GetMember())
 	m.Role = types.StringValue(p.GetRole())
-	m.Project = types.StringValue(p.GetProject())
-	m.ServiceAccount = types.StringValue(p.GetServiceAccount())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.State = types.StringValue(p.GetState().String())
@@ -210,7 +267,7 @@ type roleBindingListModel struct {
 
 func roleBindingListSchema() schema1.Schema {
 	return schema1.Schema{
-		MarkdownDescription: "Lists an organization's role bindings, active and pending, oldest first, optionally only a member's, a project's or a service account's, or only those that apply to one resource. Needs `iam.member.list` on the organization. With the parent `organizations/-` it lists the caller's own active bindings in every organization and needs no permission; `member` must be empty there.",
+		MarkdownDescription: "Lists role bindings, oldest first, optionally only a member's, or only those that apply to one resource.\n\nWith an organization as the parent, lists every binding in it, active and pending: the organization's own and those of each of its projects. That list can be limited to one project's with `project`. Needs `iam.member.list` on the organization.\n\nWith a project as the parent, lists that project's bindings alone, never the organization's, though those apply in the project too. Needs `iam.member.list` on the project; `project` must be empty.\n\nWith the parent `organizations/-`, lists the caller's own active bindings in every organization and needs no permission; `member` must be empty there.",
 		Attributes: map[string]schema1.Attribute{
 			"organization": schema1.StringAttribute{
 				MarkdownDescription: "The organization whose role bindings to list.",
@@ -226,7 +283,7 @@ func roleBindingListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"name": schema1.StringAttribute{
-							MarkdownDescription: "The binding's resource name. A pending binding keeps its name when it becomes active.",
+							MarkdownDescription: "The binding's resource name, under the place it grants on: `organizations/{organization}/roleBindings/{role_binding}` or `projects/{project}/roleBindings/{role_binding}`. A pending binding keeps its name when it becomes active.",
 							Computed:            true,
 						},
 						"member": schema1.StringAttribute{
@@ -235,14 +292,6 @@ func roleBindingListSchema() schema1.Schema {
 						},
 						"role": schema1.StringAttribute{
 							MarkdownDescription: "The full name of the role granted: a built-in role, `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`, or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`. An organization's role binds anywhere in it, a project's only in that project.",
-							Computed:            true,
-						},
-						"project": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the project the binding is limited to, one of the organization's: `//resourcemanager.origincloudapis.eu/projects/{project}`. Empty for a binding on the whole organization, which covers every project in it, and for a binding on one service account.",
-							Computed:            true,
-						},
-						"service_account": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the service account the binding is limited to, one of the organization's active accounts: `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. Such a binding grants its role on that account alone, and nothing on the organization or its projects. Only a role whose every permission acts on one service account can be bound so: `roles/iam.service-account-token-creator`, which lets the member get an access token for that account and no other. Empty for a binding on the whole organization or a project; never set together with `project`. The binding is removed when the account is deleted.",
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{
@@ -258,7 +307,7 @@ func roleBindingListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"resources": schema1.SetAttribute{
-							MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its scope or on the organization or the project itself. Empty for a binding on its whole scope. Each entry must be a resource of the binding's organization, in the binding's project if `project` is set, of a kind that can be listed. Never set together with `service_account`, nor on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.",
+							MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.",
 							Computed:            true,
 							ElementType:         types.StringType,
 						},

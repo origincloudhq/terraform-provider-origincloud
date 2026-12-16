@@ -46,7 +46,7 @@ func hmacKeySchema() schema.Schema {
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
-				MarkdownDescription: "The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+				MarkdownDescription: "The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
 				Computed:            true,
 			},
 			"create_time": schema.StringAttribute{
@@ -102,7 +102,7 @@ type hmacKeyListModel struct {
 
 func hmacKeyListSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "Lists a service account's HMAC keys, oldest first; never a secret. Deleted ones are listed only when `show_deleted` is set. Needs `iam.hmac_key.list` on the organization.",
+		MarkdownDescription: "Lists a service account's HMAC keys, oldest first; never a secret. Deleted ones are listed only when `show_deleted` is set. Needs `iam.hmac_key.list` on the service account.",
 		Attributes: map[string]schema.Attribute{
 			"organization": schema.StringAttribute{
 				MarkdownDescription: "The organization whose hmac keys to list.",
@@ -135,7 +135,7 @@ func hmacKeyListSchema() schema.Schema {
 							Computed:            true,
 						},
 						"creator": schema.StringAttribute{
-							MarkdownDescription: "The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+							MarkdownDescription: "The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
 							Computed:            true,
 						},
 						"create_time": schema.StringAttribute{

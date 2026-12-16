@@ -98,7 +98,7 @@ func launchTemplateSchema() schema.Schema {
 						},
 					},
 					"service_account": schema.StringAttribute{
-						MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the project's organization that isn't deleted. Launching with one needs `iam.service_account.act_as` on the organization as well. Empty for an instance that runs as none.",
+						MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the project's organization, or of one of its projects, that isn't deleted. Launching with one needs `iam.service_account.act_as` on the service account as well. Empty for an instance that runs as none.",
 						Optional:            true,
 						Validators:          []validator.String{framework.FullNameReference()},
 					},
@@ -177,6 +177,11 @@ func launchTemplateSchema() schema.Schema {
 						Sensitive:           true,
 						Validators:          []validator.String{framework.BytesBase64(16384, "user_data")},
 					},
+					"placement_group": schema.StringAttribute{
+						MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
+						Optional:            true,
+						Validators:          []validator.String{framework.FullNameReference()},
+					},
 				},
 			},
 			"default_version": schema.Int64Attribute{
@@ -231,6 +236,7 @@ func launchTemplate_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 		"shutdown_behavior":  types.StringType,
 		"user_data":          types.StringType,
 		"user_data_base64":   types.StringType,
+		"placement_group":    types.StringType,
 	}
 }
 
@@ -249,6 +255,7 @@ func launchTemplate_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateData, p
 		"shutdown_behavior":  framework.ChosenEnum(p.GetShutdownBehavior()),
 		"user_data":          framework.Attr(prior, "user_data", types.StringNull()),
 		"user_data_base64":   framework.Attr(prior, "user_data_base64", types.StringNull()),
+		"placement_group":    framework.Optional(framework.Attr(prior, "placement_group", types.StringNull()), types.StringValue(p.GetPlacementGroup()), p.GetPlacementGroup() == ""),
 	})
 }
 
@@ -273,6 +280,7 @@ func launchTemplate_LaunchTemplateDataToProto(o types.Object) *v1beta1.LaunchTem
 		}),
 		ShutdownBehavior: v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[framework.Attr(o, "shutdown_behavior", types.StringNull()).ValueString()]),
 		UserData:         framework.Bytes(framework.Attr(o, "user_data", types.StringNull()), framework.Attr(o, "user_data_base64", types.StringNull())),
+		PlacementGroup:   framework.Attr(o, "placement_group", types.StringNull()).ValueString(),
 	}
 }
 
@@ -528,7 +536,7 @@ func launchTemplateByNameSchema() schema1.Schema {
 						},
 					},
 					"service_account": schema1.StringAttribute{
-						MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the project's organization that isn't deleted. Launching with one needs `iam.service_account.act_as` on the organization as well. Empty for an instance that runs as none.",
+						MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the project's organization, or of one of its projects, that isn't deleted. Launching with one needs `iam.service_account.act_as` on the service account as well. Empty for an instance that runs as none.",
 						Computed:            true,
 					},
 					"tags": schema1.MapAttribute{
@@ -583,6 +591,10 @@ func launchTemplateByNameSchema() schema1.Schema {
 						MarkdownDescription: "What happens when the instance's operating system shuts it down. `STOP` when left unspecified. One of `STOP`, `TERMINATE`.",
 						Computed:            true,
 					},
+					"placement_group": schema1.StringAttribute{
+						MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
+						Computed:            true,
+					},
 				},
 			},
 			"default_version": schema1.Int64Attribute{
@@ -631,6 +643,7 @@ func launchTemplateByName_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 		"network_interfaces": types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
 		"local_disks":        types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes()}},
 		"shutdown_behavior":  types.StringType,
+		"placement_group":    types.StringType,
 	}
 }
 
@@ -647,6 +660,7 @@ func launchTemplateByName_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateD
 		"network_interfaces": framework.MessageList(launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes()}), launchTemplateByName_LaunchTemplateData_NetworkInterfacesFromProto),
 		"local_disks":        framework.MessageList(launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes()}), launchTemplateByName_LaunchTemplateData_LocalDisksFromProto),
 		"shutdown_behavior":  types.StringValue(p.GetShutdownBehavior().String()),
+		"placement_group":    types.StringValue(p.GetPlacementGroup()),
 	})
 }
 
@@ -837,7 +851,7 @@ func launchTemplateRevisionsSchema() schema1.Schema {
 									},
 								},
 								"service_account": schema1.StringAttribute{
-									MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the project's organization that isn't deleted. Launching with one needs `iam.service_account.act_as` on the organization as well. Empty for an instance that runs as none.",
+									MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the project's organization, or of one of its projects, that isn't deleted. Launching with one needs `iam.service_account.act_as` on the service account as well. Empty for an instance that runs as none.",
 									Computed:            true,
 								},
 								"tags": schema1.MapAttribute{
@@ -890,6 +904,10 @@ func launchTemplateRevisionsSchema() schema1.Schema {
 								},
 								"shutdown_behavior": schema1.StringAttribute{
 									MarkdownDescription: "What happens when the instance's operating system shuts it down. `STOP` when left unspecified. One of `STOP`, `TERMINATE`.",
+									Computed:            true,
+								},
+								"placement_group": schema1.StringAttribute{
+									MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
 									Computed:            true,
 								},
 							},
@@ -982,6 +1000,7 @@ func launchTemplateItem_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 		"network_interfaces": types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
 		"local_disks":        types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes()}},
 		"shutdown_behavior":  types.StringType,
+		"placement_group":    types.StringType,
 	}
 }
 
@@ -998,6 +1017,7 @@ func launchTemplateItem_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateDat
 		"network_interfaces": framework.MessageList(launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes()}), launchTemplateItem_LaunchTemplateData_NetworkInterfacesFromProto),
 		"local_disks":        framework.MessageList(launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes()}), launchTemplateItem_LaunchTemplateData_LocalDisksFromProto),
 		"shutdown_behavior":  types.StringValue(p.GetShutdownBehavior().String()),
+		"placement_group":    types.StringValue(p.GetPlacementGroup()),
 	})
 }
 
@@ -1176,7 +1196,7 @@ func launchTemplateListSchema() schema1.Schema {
 									},
 								},
 								"service_account": schema1.StringAttribute{
-									MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the project's organization that isn't deleted. Launching with one needs `iam.service_account.act_as` on the organization as well. Empty for an instance that runs as none.",
+									MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the project's organization, or of one of its projects, that isn't deleted. Launching with one needs `iam.service_account.act_as` on the service account as well. Empty for an instance that runs as none.",
 									Computed:            true,
 								},
 								"tags": schema1.MapAttribute{
@@ -1229,6 +1249,10 @@ func launchTemplateListSchema() schema1.Schema {
 								},
 								"shutdown_behavior": schema1.StringAttribute{
 									MarkdownDescription: "What happens when the instance's operating system shuts it down. `STOP` when left unspecified. One of `STOP`, `TERMINATE`.",
+									Computed:            true,
+								},
+								"placement_group": schema1.StringAttribute{
+									MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
 									Computed:            true,
 								},
 							},

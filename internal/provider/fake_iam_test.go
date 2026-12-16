@@ -58,7 +58,7 @@ type iamUser struct {
 // account, or a service account, as the API's do, and is answered with
 // the member as the account is now.
 type iamBinding struct {
-	name, role, project, creator string
+	name, role, creator string
 	// user is the user's id, or serviceAccount the service account's.
 	user, serviceAccount string
 	// resources are the full names the binding is limited to, in name
@@ -347,7 +347,7 @@ func (f *fakeIAM) bindingMessage(b *iamBinding, own bool) *iamv1beta1.RoleBindin
 	}
 	return &iamv1beta1.RoleBinding{
 		Name:   b.name,
-		Member: f.member(b, own), Role: role, Project: b.project, Creator: creator,
+		Member: f.member(b, own), Role: role, Creator: creator,
 		Resources:  b.resources,
 		CreateTime: timestamppb.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)),
 	}
@@ -381,7 +381,7 @@ func (f *fakeIAM) createBinding(w http.ResponseWriter, organization, requestID s
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "no role "+in.GetRole())
 		return
 	}
-	b := &iamBinding{role: in.GetRole(), project: in.GetProject(), creator: "//iam.origincloudapis.eu/users/" + iamCaller, name: "organizations/" + organization + "/"}
+	b := &iamBinding{role: in.GetRole(), creator: "//iam.origincloudapis.eu/users/" + iamCaller, name: "organizations/" + organization + "/"}
 	if b.resources = sortedResources(w, in.GetResources()); b.resources == nil && len(in.GetResources()) > 0 {
 		return
 	}
@@ -406,7 +406,7 @@ func (f *fakeIAM) createBinding(w http.ResponseWriter, organization, requestID s
 	}
 	for _, other := range f.bindings {
 		if strings.HasPrefix(other.name, "organizations/"+organization+"/") && other.user == b.user &&
-			other.serviceAccount == b.serviceAccount && other.role == b.role && other.project == b.project {
+			other.serviceAccount == b.serviceAccount && other.role == b.role {
 			writeError(w, http.StatusConflict, "CONFLICT", in.GetMember()+" already holds "+b.role+" there")
 			return
 		}
@@ -415,7 +415,7 @@ func (f *fakeIAM) createBinding(w http.ResponseWriter, organization, requestID s
 	b.name = fmt.Sprintf("organizations/%s/roleBindings/rb-%d", organization, f.next)
 	f.bindings[b.name] = b
 	f.created[requestID] = b.name
-	f.audit(organization, b.project, "iam.role.assign", f.member(b, false), map[string]string{"role": b.role})
+	f.audit(organization, "iam.role.assign", f.member(b, false), map[string]string{"role": b.role})
 	writeMessage(w, f.bindingMessage(b, false))
 }
 
@@ -472,13 +472,13 @@ func (f *fakeIAM) binding(w http.ResponseWriter, r *http.Request, name, requestI
 		f.updateBinding(w, r, b, body)
 	case http.MethodDelete:
 		organization := strings.Split(name, "/")[1]
-		if relativeName(b.role) == "roles/owner" && b.project == "" && f.owners(organization) == 1 {
+		if relativeName(b.role) == "roles/owner" && f.owners(organization) == 1 {
 			writeError(w, http.StatusConflict, "CONFLICT", "the organization's last owner can't be removed: bind another owner first")
 			return
 		}
 		delete(f.bindings, name)
 		f.created["delete "+requestID] = name
-		f.audit(organization, b.project, "iam.role.revoke", f.member(b, false), map[string]string{"role": b.role})
+		f.audit(organization, "iam.role.revoke", f.member(b, false), map[string]string{"role": b.role})
 		writeMessage(w, &emptypb.Empty{})
 	default:
 		writeError(w, http.StatusMethodNotAllowed, "INVALID_ARGUMENT", r.Method+" "+name+" isn't served")
@@ -490,7 +490,7 @@ func (f *fakeIAM) binding(w http.ResponseWriter, r *http.Request, name, requestI
 func (f *fakeIAM) owners(organization string) int {
 	n := 0
 	for _, b := range f.bindings {
-		if strings.HasPrefix(b.name, "organizations/"+organization+"/") && relativeName(b.role) == "roles/owner" && b.project == "" {
+		if strings.HasPrefix(b.name, "organizations/"+organization+"/") && relativeName(b.role) == "roles/owner" {
 			n++
 		}
 	}
@@ -521,7 +521,7 @@ func (f *fakeIAM) createServiceAccount(w http.ResponseWriter, organization, requ
 	a.CreateTime = timestamppb.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
 	f.serviceAccounts[a.Name] = a
 	f.created[requestID] = a.Name
-	f.audit(organization, "", "iam.service_account.create", a.Member, map[string]string{"display_name": a.GetDisplayName()})
+	f.audit(organization, "iam.service_account.create", a.Member, map[string]string{"display_name": a.GetDisplayName()})
 	if f.loseCreateAnswer {
 		f.loseCreateAnswer = false
 		conn, _, err := w.(http.Hijacker).Hijack()
@@ -555,7 +555,7 @@ func (f *fakeIAM) serviceAccount(w http.ResponseWriter, r *http.Request, name st
 					delete(f.bindings, n)
 				}
 			}
-			f.audit(strings.Split(name, "/")[1], "", "iam.service_account.revoke", a.GetMember(), nil)
+			f.audit(strings.Split(name, "/")[1], "iam.service_account.revoke", a.GetMember(), nil)
 		}
 		writeMessage(w, &emptypb.Empty{})
 	default:
@@ -685,10 +685,10 @@ func (f *fakeIAM) deleteFederatedCredential(name string) {
 }
 
 // audit records a change in the organization's audit log.
-func (f *fakeIAM) audit(organization, project, action, target string, details map[string]string) {
+func (f *fakeIAM) audit(organization, action, target string, details map[string]string) {
 	f.auditLog = append(f.auditLog, &iamv1beta1.AuditLogEntry{
-		Name:    fmt.Sprintf("organizations/%s/auditLogEntries/e-%d", organization, len(f.auditLog)+1),
-		Project: project, Actor: f.actor, ActingParty: f.actingParty, Action: action, Target: target,
+		Name:  fmt.Sprintf("organizations/%s/auditLogEntries/e-%d", organization, len(f.auditLog)+1),
+		Actor: f.actor, ActingParty: f.actingParty, Action: action, Target: target,
 		Outcome:   iamv1beta1.AuditLogEntry_SUCCEEDED,
 		OccurTime: timestamppb.New(time.Date(2026, 11, 1, 12, 0, len(f.auditLog), 0, time.UTC)),
 		Details:   details,

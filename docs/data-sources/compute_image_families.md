@@ -17,7 +17,7 @@ Lists every image family, including those no longer offered: check `available` b
 
 ### Read-Only
 
-- `image_families` (Attributes List) Every image family, by name. (see [below for nested schema](#nestedatt--image_families))
+- `image_families` (Attributes List) Every image family, those not listed included, in the order the platform offers them. (see [below for nested schema](#nestedatt--image_families))
 
 <a id="nestedatt--image_families"></a>
 ### Nested Schema for `image_families`
@@ -28,6 +28,7 @@ Read-Only:
 - `description` (String) What the family's images hold.
 - `display_name` (String) The name the console shows.
 - `id` (String) The image family's full resource name, `//compute.origincloudapis.eu/imageFamilies/{image_family}`: what an argument that refers to the image family takes. `name` is the relative name, without the host.
+- `listed` (Boolean) Whether the family is offered for picking. A family that isn't listed is made for one purpose, such as the nodes of a Kubernetes cluster, and still launches by name.
 - `name` (String) The family's resource name, `imageFamilies/ubuntu-24-04-minimal`. Never renamed, and never reused for another release.
 - `os` (String) The operating system, such as `ubuntu`.
 - `os_version` (String) The release, such as `24.04`.

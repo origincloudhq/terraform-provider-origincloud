@@ -3,12 +3,12 @@
 page_title: "origincloud_iam_hmac_keys Data Source - origincloud"
 subcategory: ""
 description: |-
-  Lists a service account's HMAC keys, oldest first; never a secret. Deleted ones are listed only when show_deleted is set. Needs iam.hmac_key.list on the organization.
+  Lists a service account's HMAC keys, oldest first; never a secret. Deleted ones are listed only when show_deleted is set. Needs iam.hmac_key.list on the service account.
 ---
 
 # origincloud_iam_hmac_keys (Data Source)
 
-Lists a service account's HMAC keys, oldest first; never a secret. Deleted ones are listed only when `show_deleted` is set. Needs `iam.hmac_key.list` on the organization.
+Lists a service account's HMAC keys, oldest first; never a secret. Deleted ones are listed only when `show_deleted` is set. Needs `iam.hmac_key.list` on the service account.
 
 
 
@@ -31,7 +31,7 @@ Read-Only:
 
 - `access_key_id` (String) The access key id an S3 client sends with each request: 20 uppercase letters and digits, starting with `OC`. It is unique among all keys, deleted ones included, and never given to another key.
 - `create_time` (String) When the key was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
+- `creator` (String) The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
 - `delete_time` (String) When the key was deleted, and so revoked, whether by DeleteHmacKey, by RotateHmacKey or with its service account; unset while it is active. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `id` (String) The hmac key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/hmacKeys/{hmac_key}`: what an argument that refers to the hmac key takes. `name` is the relative name, without the host.
 - `name` (String) The key's resource name, `organizations/{organization}/serviceAccounts/{service_account}/hmacKeys/{hmac_key}`. The platform assigns its last segment.

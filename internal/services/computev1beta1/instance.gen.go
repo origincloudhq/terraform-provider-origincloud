@@ -47,6 +47,7 @@ type instanceModel struct {
 	LocalDisks         types.List   `tfsdk:"local_disks"`
 	ShutdownBehavior   types.String `tfsdk:"shutdown_behavior"`
 	Etag               types.String `tfsdk:"etag"`
+	PlacementGroup     types.String `tfsdk:"placement_group"`
 	UserData           types.String `tfsdk:"user_data"`
 	UserDataBase64     types.String `tfsdk:"user_data_base64"`
 }
@@ -242,7 +243,7 @@ func instanceSchema() schema.Schema {
 				},
 			},
 			"service_account": schema.StringAttribute{
-				MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the instance's organization that isn't deleted. Launching with one, or updating the instance to one, needs `iam.service_account.act_as` on the organization as well; an update that leaves it empty removes it, and a terminated instance's can't change. Empty for an instance that runs as none. Left out, it keeps its current value, the template's when launched from one; set it empty to clear it.",
+				MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the instance's organization, or of one of its projects, that isn't deleted. Launching with one, or updating the instance to one, needs `iam.service_account.act_as` on the service account as well; an update that leaves it empty removes it, and a terminated instance's can't change. Empty for an instance that runs as none. Left out, it keeps its current value, the template's when launched from one; set it empty to clear it.",
 				Optional:            true,
 				Computed:            true,
 				Validators:          []validator.String{framework.FullNameReference()},
@@ -287,6 +288,13 @@ func instanceSchema() schema.Schema {
 			"etag": schema.StringAttribute{
 				MarkdownDescription: "The instance's version, which changes whenever its state, state reason, type, tags, service account or shutdown behavior does. Given to UpdateInstance, the update is refused with `CONFLICT` unless the instance is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the instance has.",
 				Computed:            true,
+			},
+			"placement_group": schema.StringAttribute{
+				MarkdownDescription: "The full name of the placement group the instance was launched into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`: one of the instance's project, in the instance's zone. Empty for an instance in none. A `SPREAD_HOSTS` group's instances never share a host while they hold one: a launch that can't be placed on a host without another of the group's instances is refused with `RESOURCE_EXHAUSTED`, never placed anyway. Fixed at launch. Changing it replaces the instance.",
+				Optional:            true,
+				Computed:            true,
+				Validators:          []validator.String{framework.FullNameReference()},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"user_data": schema.StringAttribute{
 				MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as text, sent as its UTF-8 bytes; `user_data_base64` sets it as base64 instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported instance has it only if the caller holds the permission to read it, which `GetInstanceUserData` needs. Changing it replaces the instance, unless its `state` is `STOPPED`: then it is changed in place.",
@@ -465,6 +473,7 @@ func instanceToProto(m *instanceModel) *v1beta1.Instance {
 		LaunchTemplate:    m.LaunchTemplate.ValueString(),
 		LocalDisks:        framework.Elements(m.LocalDisks, func(e attr.Value) *v1beta1.LocalDisk { return instance_LocalDisksToProto(e.(types.Object)) }),
 		ShutdownBehavior:  v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[m.ShutdownBehavior.ValueString()]),
+		PlacementGroup:    m.PlacementGroup.ValueString(),
 	}
 }
 
@@ -500,6 +509,7 @@ func instanceFromProto(p *v1beta1.Instance, m *instanceModel) error {
 	m.LocalDisks = framework.MessageList(instance_LocalDisksAttrTypes(), p.GetLocalDisks(), m.LocalDisks, instance_LocalDisksFromProto)
 	m.ShutdownBehavior = framework.ChosenEnum(p.GetShutdownBehavior())
 	m.Etag = types.StringValue(p.GetEtag())
+	m.PlacementGroup = types.StringValue(p.GetPlacementGroup())
 	return nil
 }
 
@@ -508,7 +518,7 @@ func instanceResource() framework.ResourceSpec[instanceModel, *v1beta1.Instance]
 		TypeName:   "_compute_instance",
 		Pattern:    "projects/{project}/zones/{zone}/instances/{instance}",
 		Service:    "compute",
-		References: map[string]string{"instance_type": "compute", "image": "compute", "image_family": "compute", "key_pair": "compute", "service_account": "iam", "launch_template": "compute"},
+		References: map[string]string{"instance_type": "compute", "image": "compute", "image_family": "compute", "key_pair": "compute", "service_account": "iam", "launch_template": "compute", "placement_group": "compute"},
 		Schema:     instanceSchema(),
 		Name:       func(m *instanceModel) string { return m.Name.ValueString() },
 		ToProto:    instanceToProto,
@@ -617,6 +627,7 @@ type instanceItemModel struct {
 	LocalDisks         types.List   `tfsdk:"local_disks"`
 	ShutdownBehavior   types.String `tfsdk:"shutdown_behavior"`
 	Etag               types.String `tfsdk:"etag"`
+	PlacementGroup     types.String `tfsdk:"placement_group"`
 }
 
 func instanceItem_BootVolumeAttrTypes() map[string]attr.Type {
@@ -783,6 +794,7 @@ func instanceItemFromProto(p *v1beta1.Instance, m *instanceItemModel) error {
 	m.LocalDisks = framework.MessageList(instanceItem_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: instanceItem_LocalDisksAttrTypes()}), instanceItem_LocalDisksFromProto)
 	m.ShutdownBehavior = types.StringValue(p.GetShutdownBehavior().String())
 	m.Etag = types.StringValue(p.GetEtag())
+	m.PlacementGroup = types.StringValue(p.GetPlacementGroup())
 	return nil
 }
 
@@ -957,7 +969,7 @@ func instanceListSchema() schema1.Schema {
 							},
 						},
 						"service_account": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the instance's organization that isn't deleted. Launching with one, or updating the instance to one, needs `iam.service_account.act_as` on the organization as well; an update that leaves it empty removes it, and a terminated instance's can't change. Empty for an instance that runs as none.",
+							MarkdownDescription: "The full name of the service account the instance runs as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: a `WORKLOAD` service account of the instance's organization, or of one of its projects, that isn't deleted. Launching with one, or updating the instance to one, needs `iam.service_account.act_as` on the service account as well; an update that leaves it empty removes it, and a terminated instance's can't change. Empty for an instance that runs as none.",
 							Computed:            true,
 						},
 						"launch_template": schema1.StringAttribute{
@@ -986,6 +998,10 @@ func instanceListSchema() schema1.Schema {
 						},
 						"etag": schema1.StringAttribute{
 							MarkdownDescription: "The instance's version, which changes whenever its state, state reason, type, tags, service account or shutdown behavior does. Given to UpdateInstance, the update is refused with `CONFLICT` unless the instance is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the instance has.",
+							Computed:            true,
+						},
+						"placement_group": schema1.StringAttribute{
+							MarkdownDescription: "The full name of the placement group the instance was launched into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`: one of the instance's project, in the instance's zone. Empty for an instance in none. A `SPREAD_HOSTS` group's instances never share a host while they hold one: a launch that can't be placed on a host without another of the group's instances is refused with `RESOURCE_EXHAUSTED`, never placed anyway. Fixed at launch.",
 							Computed:            true,
 						},
 					},

@@ -32,7 +32,7 @@ type serviceAccountModel struct {
 
 func serviceAccountSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "A credential of an organization for software.",
+		MarkdownDescription: "An identity of an organization or a project for software.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.",
@@ -55,7 +55,7 @@ func serviceAccountSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"member": schema.StringAttribute{
-				MarkdownDescription: "The service account's full name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, which a role binding names it by as a member.",
+				MarkdownDescription: "The service account's full name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, which a role binding names it by as a member.",
 				Computed:            true,
 			},
 			"state": schema.StringAttribute{
@@ -63,7 +63,7 @@ func serviceAccountSchema() schema.Schema {
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
-				MarkdownDescription: "The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+				MarkdownDescription: "The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
 				Computed:            true,
 			},
 			"create_time": schema.StringAttribute{
@@ -146,6 +146,92 @@ func serviceAccountResource() framework.ResourceSpec[serviceAccountModel, *v1bet
 	}
 }
 
+// serviceAccountByNameModel is origincloud_iam_service_account's state.
+type serviceAccountByNameModel struct {
+	ID          types.String `tfsdk:"id"`
+	Name        types.String `tfsdk:"name"`
+	DisplayName types.String `tfsdk:"display_name"`
+	Member      types.String `tfsdk:"member"`
+	State       types.String `tfsdk:"state"`
+	Creator     types.String `tfsdk:"creator"`
+	CreateTime  types.String `tfsdk:"create_time"`
+	DeleteTime  types.String `tfsdk:"delete_time"`
+	Type        types.String `tfsdk:"type"`
+}
+
+func serviceAccountByNameSchema() schema1.Schema {
+	return schema1.Schema{
+		MarkdownDescription: "An identity of an organization or a project for software.",
+		Attributes: map[string]schema1.Attribute{
+			"id": schema1.StringAttribute{
+				MarkdownDescription: "The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.",
+				Computed:            true,
+			},
+			"name": schema1.StringAttribute{
+				MarkdownDescription: "The service account's resource name.",
+				Required:            true,
+			},
+			"display_name": schema1.StringAttribute{
+				MarkdownDescription: "A name of your own, shown in the console; at most 100 characters.",
+				Computed:            true,
+			},
+			"member": schema1.StringAttribute{
+				MarkdownDescription: "The service account's full name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, which a role binding names it by as a member.",
+				Computed:            true,
+			},
+			"state": schema1.StringAttribute{
+				MarkdownDescription: "Where the service account is in its lifecycle. One of `ACTIVE`, `DELETED`.",
+				Computed:            true,
+			},
+			"creator": schema1.StringAttribute{
+				MarkdownDescription: "The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+				Computed:            true,
+			},
+			"create_time": schema1.StringAttribute{
+				MarkdownDescription: "When the service account was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"delete_time": schema1.StringAttribute{
+				MarkdownDescription: "When the service account was deleted; unset while it is active. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
+				Computed:            true,
+			},
+			"type": schema1.StringAttribute{
+				MarkdownDescription: "How the service account authenticates; `EXTERNAL` when the create leaves it unset. One of `EXTERNAL`, `WORKLOAD`.",
+				Computed:            true,
+			},
+		},
+	}
+}
+
+func serviceAccountByNameFromProto(p *v1beta1.ServiceAccount, m *serviceAccountByNameModel) error {
+	id, err := framework.FullName("iam", p.GetName())
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	m.Name = types.StringValue(p.GetName())
+	m.DisplayName = types.StringValue(p.GetDisplayName())
+	m.Member = types.StringValue(p.GetMember())
+	m.State = types.StringValue(p.GetState().String())
+	m.Creator = types.StringValue(p.GetCreator())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.DeleteTime = framework.Timestamp(p.GetDeleteTime(), types.StringNull())
+	m.Type = types.StringValue(p.GetType().String())
+	return nil
+}
+
+func serviceAccountByNameDataSource() framework.DataSourceSpec[serviceAccountByNameModel, *v1beta1.ServiceAccount] {
+	return framework.DataSourceSpec[serviceAccountByNameModel, *v1beta1.ServiceAccount]{
+		TypeName:  "_iam_service_account",
+		Schema:    serviceAccountByNameSchema(),
+		Name:      func(m *serviceAccountByNameModel) string { return m.Name.ValueString() },
+		FromProto: serviceAccountByNameFromProto,
+		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.ServiceAccount, error) {
+			return v1beta1.NewServiceAccountClient(client).GetServiceAccount(ctx, &v1beta1.GetServiceAccountRequest{Name: name})
+		},
+	}
+}
+
 // serviceAccountItemModel is an item of origincloud_iam_service_accounts.
 type serviceAccountItemModel struct {
 	ID          types.String `tfsdk:"id"`
@@ -184,7 +270,7 @@ type serviceAccountListModel struct {
 
 func serviceAccountListSchema() schema1.Schema {
 	return schema1.Schema{
-		MarkdownDescription: "Lists an organization's service accounts, oldest first. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account.list` on the organization.",
+		MarkdownDescription: "Lists the service accounts of an organization or a project, oldest first: an organization's list holds its own service accounts, not its projects'. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account.list` on the organization or the project.",
 		Attributes: map[string]schema1.Attribute{
 			"organization": schema1.StringAttribute{
 				MarkdownDescription: "The organization whose service accounts to list.",
@@ -208,7 +294,7 @@ func serviceAccountListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"member": schema1.StringAttribute{
-							MarkdownDescription: "The service account's full name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, which a role binding names it by as a member.",
+							MarkdownDescription: "The service account's full name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, which a role binding names it by as a member.",
 							Computed:            true,
 						},
 						"state": schema1.StringAttribute{
@@ -216,7 +302,7 @@ func serviceAccountListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{
-							MarkdownDescription: "The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
+							MarkdownDescription: "The full name of who created the service account: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.",
 							Computed:            true,
 						},
 						"create_time": schema1.StringAttribute{

@@ -5,6 +5,7 @@ package objectstoragev1beta1
 
 import (
 	context "context"
+	attr "github.com/hashicorp/terraform-plugin-framework/attr"
 	schema1 "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	mapplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
@@ -34,6 +35,10 @@ type bucketModel struct {
 	ObjectCount     types.Int64  `tfsdk:"object_count"`
 	UsageUpdateTime types.String `tfsdk:"usage_update_time"`
 	PublicAccess    types.String `tfsdk:"public_access"`
+	Website         types.Object `tfsdk:"website"`
+	WebsiteUri      types.String `tfsdk:"website_uri"`
+	State           types.String `tfsdk:"state"`
+	StateReason     types.String `tfsdk:"state_reason"`
 }
 
 func bucketSchema() schema.Schema {
@@ -108,8 +113,55 @@ func bucketSchema() schema.Schema {
 				MarkdownDescription: "Whether anyone may read the bucket's objects without a credential. `PRIVATE` from the bucket's creation, and changed only by SetBucketPublicAccess. `PUBLIC_READ` opens `GetObject` and `HeadObject` to anonymous requests, never the listing or a write: anything in the bucket is then readable by anyone who knows or guesses its key. One of `PRIVATE`, `PUBLIC_READ`.",
 				Computed:            true,
 			},
+			"website": schema.SingleNestedAttribute{
+				MarkdownDescription: "The bucket's static website; unset when it has none. Changed only by SetBucketWebsite. The site is served only while `public_access` is `PUBLIC_READ`: a website bucket made `PRIVATE` keeps its configuration, and its site stops being served until it is made public again.",
+				Computed:            true,
+				Attributes: map[string]schema.Attribute{
+					"index_document": schema.StringAttribute{
+						MarkdownDescription: "The object name suffix served for `/` and for every path ending in `/`: `/docs/` serves the object `docs/{index_document}`. `index.html` when not given. A single name: not empty, no `/`, at most 1024 bytes.",
+						Computed:            true,
+					},
+					"error_document": schema.StringAttribute{
+						MarkdownDescription: "The key of the object served, with status 404, for a key that doesn't exist, such as `404.html`. Unset, a missing key is a plain 404. An object key with no `.` or `..` segment, at most 1024 bytes.",
+						Computed:            true,
+					},
+				},
+			},
+			"website_uri": schema.StringAttribute{
+				MarkdownDescription: "The URL of the bucket's static website, `https://{bucket}.website.{region}.origincloud.zone/`; set exactly when `website` is. The site is served there only while the bucket is `PUBLIC_READ`.",
+				Computed:            true,
+			},
+			"state": schema.StringAttribute{
+				MarkdownDescription: "Whether the bucket serves requests yet. Independent of `blocked`: a blocked bucket is refused whatever its state. One of `CREATING`, `ACTIVE`, `FAILED`.",
+				Computed:            true,
+			},
+			"state_reason": schema.StringAttribute{
+				MarkdownDescription: "Why the bucket is `FAILED`, and what fixes it; empty in any other state.",
+				Computed:            true,
+			},
 		},
 	}
+}
+
+func bucket_WebsiteAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"index_document": types.StringType,
+		"error_document": types.StringType,
+	}
+}
+
+func bucket_WebsiteFromProto(p *v1beta1.Bucket_Website, prior types.Object) types.Object {
+	return types.ObjectValueMust(bucket_WebsiteAttrTypes(), map[string]attr.Value{
+		"index_document": types.StringValue(p.GetIndexDocument()),
+		"error_document": types.StringValue(p.GetErrorDocument()),
+	})
+}
+
+func bucket_WebsiteToProto(o types.Object) *v1beta1.Bucket_Website {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.Bucket_Website{}
 }
 
 func bucketToProto(m *bucketModel) *v1beta1.Bucket {
@@ -143,6 +195,10 @@ func bucketFromProto(p *v1beta1.Bucket, m *bucketModel) error {
 	m.ObjectCount = framework.PresentInt64(p.ObjectCount)
 	m.UsageUpdateTime = framework.Timestamp(p.GetUsageUpdateTime(), types.StringNull())
 	m.PublicAccess = types.StringValue(p.GetPublicAccess().String())
+	m.Website = framework.Object(p.GetWebsite(), types.ObjectNull(bucket_WebsiteAttrTypes()), bucket_WebsiteAttrTypes(), bucket_WebsiteFromProto)
+	m.WebsiteUri = types.StringValue(p.GetWebsiteUri())
+	m.State = types.StringValue(p.GetState().String())
+	m.StateReason = types.StringValue(p.GetStateReason())
 	return nil
 }
 
@@ -201,6 +257,31 @@ type bucketItemModel struct {
 	ObjectCount     types.Int64  `tfsdk:"object_count"`
 	UsageUpdateTime types.String `tfsdk:"usage_update_time"`
 	PublicAccess    types.String `tfsdk:"public_access"`
+	Website         types.Object `tfsdk:"website"`
+	WebsiteUri      types.String `tfsdk:"website_uri"`
+	State           types.String `tfsdk:"state"`
+	StateReason     types.String `tfsdk:"state_reason"`
+}
+
+func bucketItem_WebsiteAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"index_document": types.StringType,
+		"error_document": types.StringType,
+	}
+}
+
+func bucketItem_WebsiteFromProto(p *v1beta1.Bucket_Website, prior types.Object) types.Object {
+	return types.ObjectValueMust(bucketItem_WebsiteAttrTypes(), map[string]attr.Value{
+		"index_document": types.StringValue(p.GetIndexDocument()),
+		"error_document": types.StringValue(p.GetErrorDocument()),
+	})
+}
+
+func bucketItem_WebsiteToProto(o types.Object) *v1beta1.Bucket_Website {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.Bucket_Website{}
 }
 
 func bucketItemFromProto(p *v1beta1.Bucket, m *bucketItemModel) error {
@@ -220,6 +301,10 @@ func bucketItemFromProto(p *v1beta1.Bucket, m *bucketItemModel) error {
 	m.ObjectCount = framework.PresentInt64(p.ObjectCount)
 	m.UsageUpdateTime = framework.Timestamp(p.GetUsageUpdateTime(), types.StringNull())
 	m.PublicAccess = types.StringValue(p.GetPublicAccess().String())
+	m.Website = framework.Object(p.GetWebsite(), types.ObjectNull(bucketItem_WebsiteAttrTypes()), bucketItem_WebsiteAttrTypes(), bucketItem_WebsiteFromProto)
+	m.WebsiteUri = types.StringValue(p.GetWebsiteUri())
+	m.State = types.StringValue(p.GetState().String())
+	m.StateReason = types.StringValue(p.GetStateReason())
 	return nil
 }
 
@@ -294,6 +379,32 @@ func bucketListSchema() schema1.Schema {
 						},
 						"public_access": schema1.StringAttribute{
 							MarkdownDescription: "Whether anyone may read the bucket's objects without a credential. `PRIVATE` from the bucket's creation, and changed only by SetBucketPublicAccess. `PUBLIC_READ` opens `GetObject` and `HeadObject` to anonymous requests, never the listing or a write: anything in the bucket is then readable by anyone who knows or guesses its key. One of `PRIVATE`, `PUBLIC_READ`.",
+							Computed:            true,
+						},
+						"website": schema1.SingleNestedAttribute{
+							MarkdownDescription: "The bucket's static website; unset when it has none. Changed only by SetBucketWebsite. The site is served only while `public_access` is `PUBLIC_READ`: a website bucket made `PRIVATE` keeps its configuration, and its site stops being served until it is made public again.",
+							Computed:            true,
+							Attributes: map[string]schema1.Attribute{
+								"index_document": schema1.StringAttribute{
+									MarkdownDescription: "The object name suffix served for `/` and for every path ending in `/`: `/docs/` serves the object `docs/{index_document}`. `index.html` when not given. A single name: not empty, no `/`, at most 1024 bytes.",
+									Computed:            true,
+								},
+								"error_document": schema1.StringAttribute{
+									MarkdownDescription: "The key of the object served, with status 404, for a key that doesn't exist, such as `404.html`. Unset, a missing key is a plain 404. An object key with no `.` or `..` segment, at most 1024 bytes.",
+									Computed:            true,
+								},
+							},
+						},
+						"website_uri": schema1.StringAttribute{
+							MarkdownDescription: "The URL of the bucket's static website, `https://{bucket}.website.{region}.origincloud.zone/`; set exactly when `website` is. The site is served there only while the bucket is `PUBLIC_READ`.",
+							Computed:            true,
+						},
+						"state": schema1.StringAttribute{
+							MarkdownDescription: "Whether the bucket serves requests yet. Independent of `blocked`: a blocked bucket is refused whatever its state. One of `CREATING`, `ACTIVE`, `FAILED`.",
+							Computed:            true,
+						},
+						"state_reason": schema1.StringAttribute{
+							MarkdownDescription: "Why the bucket is `FAILED`, and what fixes it; empty in any other state.",
 							Computed:            true,
 						},
 					},
