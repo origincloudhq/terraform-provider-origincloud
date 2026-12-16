@@ -126,7 +126,7 @@ func TestServiceAccountsAndRoleBindingsAreCreatedImportedReplacedAndDestroyed(t 
 				ResourceName:  anaBinding,
 				ImportState:   true,
 				ImportStateId: "rb-1",
-				ExpectError:   regexp.MustCompile(`"rb-1" isn't a name of the form\s+organizations/\{organization\}/roleBindings/\{role_binding\}`),
+				ExpectError:   regexp.MustCompile(`"rb-1" isn't a name of the form\s+organizations/\{organization\}/roleBindings/\{role_binding\}\s+or`),
 			},
 			// A new display name replaces the service account, and with it
 			// the binding of its member.

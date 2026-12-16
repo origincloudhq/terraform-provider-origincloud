@@ -131,27 +131,7 @@ func TestAStateOfV0180UpgradesAndPlansNoChanges(t *testing.T) {
 				ProtectionState: pvsv1beta1.Snapshot_UNPROTECTED, Creator: full("iam", "users/u-1"), Tags: map[string]string{"kept": "yes"},
 			}
 
-			provider, err := factories()["origincloud"]()
-			if err != nil {
-				t.Fatal(err)
-			}
-			schemas, err := provider.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			providerType := schemas.Provider.ValueType()
-			attributes := map[string]tftypes.Value{}
-			for _, a := range schemas.Provider.Block.Attributes {
-				attributes[a.Name] = tftypes.NewValue(a.ValueType(), nil)
-			}
-			attributes["endpoint"] = tftypes.NewValue(tftypes.String, fake.URL)
-			providerConfig, err := tfprotov6.NewDynamicValue(providerType, tftypes.NewValue(providerType, attributes))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if resp, err := provider.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{Config: &providerConfig}); err != nil || len(resp.Diagnostics) > 0 {
-				t.Fatalf("configuring the provider: %v %v", err, resp.Diagnostics)
-			}
+			provider, schemas := configuredProvider(t, fake.URL)
 
 			for _, r := range recordedState(t) {
 				if v := r.Instances[0].SchemaVersion; v != 0 {
@@ -217,6 +197,35 @@ func TestAStateOfV0180UpgradesAndPlansNoChanges(t *testing.T) {
 			}
 		})
 	}
+}
+
+// configuredProvider returns the provider, configured to call endpoint,
+// and its schemas.
+func configuredProvider(t *testing.T, endpoint string) (tfprotov6.ProviderServer, *tfprotov6.GetProviderSchemaResponse) {
+	t.Helper()
+	ctx := context.Background()
+	provider, err := factories()["origincloud"]()
+	if err != nil {
+		t.Fatal(err)
+	}
+	schemas, err := provider.GetProviderSchema(ctx, &tfprotov6.GetProviderSchemaRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	providerType := schemas.Provider.ValueType()
+	attributes := map[string]tftypes.Value{}
+	for _, a := range schemas.Provider.Block.Attributes {
+		attributes[a.Name] = tftypes.NewValue(a.ValueType(), nil)
+	}
+	attributes["endpoint"] = tftypes.NewValue(tftypes.String, endpoint)
+	providerConfig, err := tfprotov6.NewDynamicValue(providerType, tftypes.NewValue(providerType, attributes))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, err := provider.ConfigureProvider(ctx, &tfprotov6.ConfigureProviderRequest{Config: &providerConfig}); err != nil || len(resp.Diagnostics) > 0 {
+		t.Fatalf("configuring the provider: %v %v", err, resp.Diagnostics)
+	}
+	return provider, schemas
 }
 
 func configuredFor(t *testing.T, configured map[string]map[string]bool, typeName string) map[string]bool {

@@ -137,7 +137,7 @@ data "origincloud_iam_role_bindings" "mine" {
 					resource.TestCheckTypeSetElemNestedAttrs("data.origincloud_iam_roles.all", "roles.*", map[string]string{"name": "roles/owner"}),
 					// The caller holds a role somewhere, or couldn't run
 					// TestLivePVS.
-					resource.TestMatchResourceAttr("data.origincloud_iam_role_bindings.mine", "role_bindings.0.name", regexp.MustCompile(`^organizations/[^/]+/roleBindings/[^/]+$`)),
+					resource.TestMatchResourceAttr("data.origincloud_iam_role_bindings.mine", "role_bindings.0.name", regexp.MustCompile(`^(organizations|projects)/[^/]+/roleBindings/[^/]+$`)),
 					resource.TestMatchResourceAttr("data.origincloud_iam_role_bindings.mine", "role_bindings.0.role", regexp.MustCompile(`^roles/`)),
 				),
 			},

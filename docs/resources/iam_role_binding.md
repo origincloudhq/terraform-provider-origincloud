@@ -13,12 +13,19 @@ One role granted to one member, on its parent: an organization, or one of its pr
 ## Example Usage
 
 ```terraform
-# A role granted on the whole project.
-resource "origincloud_iam_role_binding" "ci_project" {
+# A role granted on the whole organization, and so on every project in it.
+resource "origincloud_iam_role_binding" "auditor" {
   organization = "my-org-123"
-  member       = "//iam.origincloudapis.eu/organizations/my-org-123/serviceAccounts/deploy"
+  member       = "//iam.origincloudapis.eu/organizations/my-org-123/serviceAccounts/audit"
   role         = "//iam.origincloudapis.eu/roles/viewer"
-  project      = "//resourcemanager.origincloudapis.eu/projects/my-project-123"
+}
+
+# A role granted on one project alone. project takes the project's id, not
+# its full name.
+resource "origincloud_iam_role_binding" "ci_project" {
+  project = "my-project-123"
+  member  = "//iam.origincloudapis.eu/organizations/my-org-123/serviceAccounts/deploy"
+  role    = "//iam.origincloudapis.eu/roles/viewer"
 }
 
 # A role limited to one secret: the member holds it on this secret alone, and
@@ -38,11 +45,24 @@ variable "secret_reader_role" {
 }
 
 resource "origincloud_iam_role_binding" "billing_reader" {
+  project   = "my-project-123"
+  member    = "//iam.origincloudapis.eu/organizations/my-org-123/serviceAccounts/billing"
+  role      = var.secret_reader_role
+  resources = [origincloud_secret_manager_secret.db.id]
+}
+
+# A member who may get an access token for one service account, and for no
+# other.
+resource "origincloud_iam_service_account" "deploy" {
   organization = "my-org-123"
-  member       = "//iam.origincloudapis.eu/organizations/my-org-123/serviceAccounts/billing"
-  role         = var.secret_reader_role
-  project      = "//resourcemanager.origincloudapis.eu/projects/my-project-123"
-  resources    = [origincloud_secret_manager_secret.db.id]
+  display_name = "Deploy"
+}
+
+resource "origincloud_iam_role_binding" "deploy_token_creator" {
+  organization = "my-org-123"
+  member       = "//iam.origincloudapis.eu/organizations/my-org-123/serviceAccounts/ci"
+  role         = "//iam.origincloudapis.eu/roles/iam.service-account-token-creator"
+  resources    = [origincloud_iam_service_account.deploy.id]
 }
 ```
 
@@ -52,18 +72,19 @@ resource "origincloud_iam_role_binding" "billing_reader" {
 ### Required
 
 - `member` (String) The full name of who holds the role: a user, `//iam.origincloudapis.eu/users/{user}`, one of the organization's service accounts, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent, `//iam.origincloudapis.eu/serviceAgents/{service_agent}`. A pending binding's member is `user:{email}`, the address it was granted to, as typed, until it becomes active. On create, `user:{email}` names a user by email address: see CreateRoleBinding. Changing it replaces the role binding.
-- `organization` (String) The organization the role binding is in. Changing it replaces the role binding.
 - `role` (String) The full name of the role granted: a built-in role, `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`, or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`. An organization's role binds anywhere in it, a project's only in that project. Changing it replaces the role binding.
 
 ### Optional
 
+- `organization` (String) The id of the organization the role binding is on. Set exactly one of `organization` and `project`. Changing it replaces the role binding.
+- `project` (String) The id of the project the role binding is on. Set exactly one of `organization` and `project`. Changing it replaces the role binding.
 - `resources` (Set of String) The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.
 
 ### Read-Only
 
 - `create_time` (String) When the binding was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The full name of who created the binding: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
-- `id` (String) The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.
+- `id` (String) The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}` or `//iam.origincloudapis.eu/projects/{project}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.
 - `name` (String) The binding's resource name, under the place it grants on: `organizations/{organization}/roleBindings/{role_binding}` or `projects/{project}/roleBindings/{role_binding}`. A pending binding keeps its name when it becomes active.
 - `state` (String) Whether the binding grants its role yet. One of `ACTIVE`, `PENDING`.
 
@@ -75,5 +96,7 @@ The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/c
 
 ```shell
 # A role binding is imported by its full resource name, or its relative one.
-terraform import origincloud_iam_role_binding.billing_reader //iam.origincloudapis.eu/organizations/my-org-123/roleBindings/rb-1a2b3c
+# Its name says whether it is an organization's or a project's.
+terraform import origincloud_iam_role_binding.auditor //iam.origincloudapis.eu/organizations/my-org-123/roleBindings/rb-1a2b3c
+terraform import origincloud_iam_role_binding.ci_project projects/my-project-123/roleBindings/rb-4d5e6f
 ```

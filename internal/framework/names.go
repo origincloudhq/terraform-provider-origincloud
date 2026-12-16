@@ -29,6 +29,16 @@ import (
 // forms.
 const StateVersion = 3
 
+// stateVersion is the version of the resource's state schema: one more
+// than StateVersion for a resource with a field that became a parent
+// (ResourceSpec.MovedToParent).
+func (s ResourceSpec[M, P]) stateVersion() int64 {
+	if len(s.MovedToParent) > 0 {
+		return StateVersion + 1
+	}
+	return StateVersion
+}
+
 // FullName returns the full resource name of the resource of service, a
 // short code such as "pvs", whose relative name the API answered with. A
 // name that is full already is returned as it is.
@@ -197,15 +207,25 @@ func UpgradeRawOneofs(oneofs [][]string, raw []byte) ([]byte, error) {
 	return json.Marshal(state)
 }
 
-// UpgradeState upgrades the states of versions 0, 1 and 2, which Terraform
-// hands over as JSON of the old schema: what it holds that the schema no
-// longer has is dropped, and what the schema has that it doesn't is null.
+// UpgradeState upgrades the states of versions 0, 1 and 2, and 3 for a
+// resource with a field that became a parent, which Terraform hands over
+// as JSON of the old schema: what it holds that the schema no longer has
+// is dropped, and what the schema has that it doesn't is null.
 func (r *Resource[M, P]) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
+	upgraders := map[int64]resource.StateUpgrader{
 		0: {StateUpgrader: r.upgradeFromVersion0},
 		1: {StateUpgrader: r.upgradeFromVersion1},
 		2: {StateUpgrader: r.upgradeFromVersion2},
 	}
+	if len(r.spec.MovedToParent) > 0 {
+		upgraders[3] = resource.StateUpgrader{StateUpgrader: r.upgradeFromVersion3}
+	}
+	return upgraders
+}
+
+func (r *Resource[M, P]) upgradeFromVersion3(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
+	// The rewrite every version gets (upgrade) is all it needs.
+	r.upgrade(ctx, req, resp, func(raw []byte) ([]byte, error) { return raw, nil })
 }
 
 func (r *Resource[M, P]) upgradeFromVersion0(ctx context.Context, req resource.UpgradeStateRequest, resp *resource.UpgradeStateResponse) {
@@ -243,6 +263,12 @@ func (r *Resource[M, P]) upgrade(ctx context.Context, req resource.UpgradeStateR
 		return
 	}
 	upgraded, err := rewrite(req.RawState.JSON)
+	for _, variable := range r.spec.MovedToParent {
+		if err != nil {
+			break
+		}
+		upgraded, err = UpgradeRawParentField(r.spec.Service, r.spec.Patterns, variable, upgraded)
+	}
 	if err != nil {
 		resp.Diagnostics.AddError(r.summary("upgrade the state of"), err.Error())
 		return

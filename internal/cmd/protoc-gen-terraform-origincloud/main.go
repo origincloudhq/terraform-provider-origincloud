@@ -117,6 +117,9 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkMovesFound(gen.Files); err != nil {
 		return err
 	}
+	if err := checkMultiParentsFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkRevisionsFound(gen.Files); err != nil {
 		return err
 	}
@@ -159,6 +162,11 @@ type resourceType struct {
 	patterns []string
 	// The variables of pattern, such as project, zone and volume.
 	variables []string
+	// places are the parents of a type with several (parents.go), pattern
+	// being the first's; movedToParent the attributes of its parents that
+	// were fields before.
+	places        []place
+	movedToParent []string
 
 	// plural is the resource's, such as "storageClasses".
 	plural string
@@ -321,6 +329,9 @@ func generateFile(gen *protogen.Plugin, f *protogen.File, packages *[]*servicePa
 				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
 			}
 			if err := choosePattern(&t); err != nil {
+				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
+			}
+			if err := applyParents(&t); err != nil {
 				return fmt.Errorf("%s: %w", t.message.Desc.Name(), err)
 			}
 			if err := applyRevision(&t); err != nil {
@@ -533,7 +544,14 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 	g.P("func ", lowerFirst(t.message.GoIdent.GoName), "Resource() ", g.QualifiedGoIdent(frameworkPackage.Ident("ResourceSpec")), "[", model, ", ", message, "] {")
 	g.P("return ", g.QualifiedGoIdent(frameworkPackage.Ident("ResourceSpec")), "[", model, ", ", message, "]{")
 	g.P("TypeName: ", fmt.Sprintf("%q", typeName), ",")
-	g.P("Pattern: ", fmt.Sprintf("%q", t.pattern), ",")
+	if t.places == nil {
+		g.P("Pattern: ", fmt.Sprintf("%q", t.pattern), ",")
+	} else {
+		g.P("Patterns: []string{", quoted(t.patterns), "},")
+	}
+	if len(t.movedToParent) > 0 {
+		g.P("MovedToParent: []string{", quoted(t.movedToParent), "},")
+	}
 	g.P("Service: ", fmt.Sprintf("%q", t.shortcode), ",")
 	var references []string
 	for _, a := range attrs {
@@ -1092,12 +1110,16 @@ func generateListDataSource(g *protogen.GeneratedFile, t resourceType) error {
 		return fmt.Errorf("%s's parent is optional, which is supported only for a parent of one variable", method)
 	}
 	var attrs []attribute
-	for i, v := range t.parentVariables() {
+	parentVariables := t.parentVariables()
+	if t.places != nil {
+		attrs, parentVariables = listParentAttributes(t), nil
+	}
+	for i, v := range parentVariables {
 		a := attribute{
 			name: v, goName: camel(v), kind: "String", required: !optionalParent, optional: optionalParent,
 			doc: fmt.Sprintf("The %s whose %s to list.", words(v), words(t.plural)),
 		}
-		if i == len(t.parentVariables())-1 {
+		if i == len(parentVariables)-1 {
 			if pattern, ok := t.parentResource(); ok {
 				a.parent = &parentReference{service: t.shortcode, pattern: pattern, name: words(v)}
 				a.doc = fmt.Sprintf("The %s whose %s to list. %s", words(v), words(t.plural), a.parent.sentence())
@@ -1168,6 +1190,18 @@ func generateListDataSource(g *protogen.GeneratedFile, t resourceType) error {
 			expression = conv{g}.framework("UnlessNull") + "(m." + attrs[0].goName + ", " + expression + ")"
 		}
 		fields = append(fields, "Parent: "+expression)
+	}
+	for _, p := range t.places {
+		f := t.listFilter(p.variable)
+		if f == nil {
+			continue
+		}
+		service, err := filterService(f)
+		if err != nil {
+			return err
+		}
+		c := conv{g}
+		fields = append(fields, fmt.Sprintf("%s: %s(m.%s, %q, %q, m.%s)", f.GoName, c.framework("PlaceFilter"), camel(t.places[0].variable), service, p.collection, camel(p.variable)))
 	}
 	for _, f := range filters {
 		fields = append(fields, f.goName+": "+conv{g}.toProto(f, "m."+f.goName))
@@ -1318,6 +1352,9 @@ func nameExpression(pattern, model string) string {
 // parentExpression returns the Go expression building a resource's parent
 // from a model's variables: "projects/" + plan.Project.ValueString() + ...
 func parentExpression(g *protogen.GeneratedFile, t resourceType, model string) string {
+	if t.places != nil {
+		return placeExpression(conv{g}, t, model)
+	}
 	if _, ok := t.parentResource(); ok {
 		// The parent's full name holds its whole place.
 		variables := t.parentVariables()
