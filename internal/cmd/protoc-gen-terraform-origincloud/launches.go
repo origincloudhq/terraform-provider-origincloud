@@ -19,7 +19,9 @@ import (
 // configuration sets override the recipe's.
 //
 // So that the recipe can supply them, the arguments the API requires
-// (requiredWithout) are required only without one, and the ones the API
+// (requiredWithout) are required only without one. One of them the API
+// makes optional (optionalDocs) is optional with or without a recipe, and
+// keeps what the API answers. So do the ones the API
 // chooses when they are left out, or that the recipe supplies (chosen),
 // keep what the API answers.
 //
@@ -41,6 +43,10 @@ type launch struct {
 	// are required only without one; chosen those that keep what the API
 	// chose when the configuration leaves them out.
 	requiredWithout, chosen []protoreflect.Name
+	// optionalDocs names the requiredWithout fields that the API may also
+	// make optional, and says for each what leaving it out means without a
+	// recipe. Any other one that isn't required fails generation.
+	optionalDocs map[protoreflect.Name]string
 	// overrides is the function, of the resource's package, that returns
 	// the recipe's overrides a resource's arguments describe.
 	overrides string
@@ -54,7 +60,10 @@ var launches = []launch{
 		data:            "launch_template_data",
 		requiredWithout: []protoreflect.Name{"instance_type", "key_pair", "network_interfaces"},
 		chosen:          []protoreflect.Name{"tags", "service_account"},
-		overrides:       "instanceLaunchOverrides",
+		optionalDocs: map[protoreflect.Name]string{
+			"key_pair": "without one, the instance has no SSH key, so nobody can log in to it over SSH",
+		},
+		overrides: "instanceLaunchOverrides",
 	},
 }
 
@@ -124,6 +133,13 @@ func applyLaunchAttribute(t resourceType, a *attribute, forResource bool) error 
 		a.spelling = &spelling{framework: "TemplateSpelling", replacer: "StringReplaceTemplate", doc: "Changing it replaces the " + words(t.singular) + ", unless it names the version it was launched from."}
 		a.doc = strings.TrimSpace(a.doc + " Set it to launch the " + words(t.singular) + " from a template: `//compute.origincloudapis.eu/projects/{project}/launchTemplates/{launch_template}` for its default version, or with `@{version}`, `@default` or `@latest` after it for that version. The arguments set with it override the version's for this launch only. The state keeps what was configured while the template is the one launched from.")
 	case slices.Contains(t.launch.requiredWithout, name):
+		if without, ok := t.launch.optionalDocs[name]; ok && !a.required && a.optional {
+			// Optional without a recipe too: it is never required, and
+			// keeps what the API answers, the recipe's or nothing.
+			a.computed, a.keep = true, true
+			a.doc = strings.TrimSpace(a.doc + " Left out, it is the template's when `" + string(t.launch.template) + "` is set; " + without + ". Removing it from the configuration keeps its current value.")
+			return nil
+		}
 		if !a.required {
 			return fmt.Errorf("%s isn't required", name)
 		}

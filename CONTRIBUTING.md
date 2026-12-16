@@ -375,7 +375,10 @@ to the plugin or `internal/framework`.
   with the version it resolved to; the state keeps what was written while
   it names the same template, and a number differing from the answered one
   replaces the resource. The arguments the API requires are required only
-  without a recipe, and the ones it chooses keep what it answers.
+  without a recipe, and the ones it chooses keep what it answers. One of the
+  former that the API makes optional, such as an instance's `key_pair`, is
+  optional and keeps what the API answers, when the declaration says what
+  leaving it out without a recipe means; any other fails generation.
 - A bytes field of a launch's recipe that no answer returns, such as an
   instance's user data, and that methods of its own read and change on the
   resource, is a **user input**, declared in `userdata.go`: the resource gets
