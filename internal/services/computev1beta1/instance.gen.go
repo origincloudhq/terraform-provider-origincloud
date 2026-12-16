@@ -98,14 +98,14 @@ func instanceSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"key_pair": schema.StringAttribute{
-				MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the instance's project. Changing it replaces the instance. Required unless `launch_template` is set; left out, it is the template's.",
+				MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the instance's project. Empty when the instance was launched without one: its login user is still created, with no SSH key installed, so nobody can log in to it over SSH. Changing it replaces the instance. Left out, it is the template's when `launch_template` is set; without one, the instance has no SSH key, so nobody can log in to it over SSH. Removing it from the configuration keeps its current value.",
 				Optional:            true,
 				Computed:            true,
-				Validators:          []validator.String{framework.FullNameReference(), framework.RequiredUnless{Template: "launch_template"}},
+				Validators:          []validator.String{framework.FullNameReference()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"login_user": schema.StringAttribute{
-				MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty. Changing it replaces the instance.",
+				MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair, when there is one. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty. Changing it replaces the instance.",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
@@ -843,11 +843,11 @@ func instanceListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"key_pair": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the instance's project.",
+							MarkdownDescription: "The full name of the key pair whose public key is installed for `login_user`, in the instance's project. Empty when the instance was launched without one: its login user is still created, with no SSH key installed, so nobody can log in to it over SSH.",
 							Computed:            true,
 						},
 						"login_user": schema1.StringAttribute{
-							MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
+							MarkdownDescription: "The account to log in as: a user created at first boot that holds the key pair, when there is one. A POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. The image's `default_user` when left empty.",
 							Computed:            true,
 						},
 						"boot_volume": schema1.SingleNestedAttribute{
