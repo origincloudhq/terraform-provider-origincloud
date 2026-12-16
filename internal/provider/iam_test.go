@@ -57,7 +57,6 @@ resource "origincloud_iam_role_binding" "ci" {
   organization = "acme"
   member       = origincloud_iam_service_account.ci.member
   role         = "//iam.origincloudapis.eu/roles/viewer"
-  project      = "//resourcemanager.origincloudapis.eu/projects/acme-prod"
 }
 
 resource "origincloud_iam_role_binding" "ana" {
@@ -92,9 +91,7 @@ func TestServiceAccountsAndRoleBindingsAreCreatedImportedReplacedAndDestroyed(t 
 					resource.TestCheckNoResourceAttr(ciServiceAccount, "client_secret"),
 					resource.TestMatchResourceAttr(ciBinding, "name", regexp.MustCompile(`^organizations/acme/roleBindings/rb-[0-9]+$`)),
 					resource.TestCheckResourceAttrPair(ciBinding, "member", ciServiceAccount, "member"),
-					resource.TestCheckResourceAttr(ciBinding, "project", "//resourcemanager.origincloudapis.eu/projects/acme-prod"),
 					resource.TestCheckResourceAttr(anaBinding, "member", "//iam.origincloudapis.eu/users/u-ana"),
-					resource.TestCheckResourceAttr(anaBinding, "project", ""),
 					resource.TestCheckResourceAttr(anaBinding, "creator", "//iam.origincloudapis.eu/users/u-me"),
 					resource.TestCheckResourceAttr(anaBinding, "create_time", "2026-11-01T12:00:00Z"),
 				),
@@ -512,7 +509,7 @@ data "origincloud_iam_audit_log_entry" "first" {
 					resource.TestCheckResourceAttr("data.origincloud_iam_role_bindings.acme", "role_bindings.0.member", "//iam.origincloudapis.eu/users/u-me"),
 					resource.TestCheckResourceAttr("data.origincloud_iam_role_bindings.acme", "role_bindings.0.creator", "platform"),
 					resource.TestCheckTypeSetElemNestedAttrs("data.origincloud_iam_role_bindings.acme", "role_bindings.*", map[string]string{
-						"member": "//iam.origincloudapis.eu/users/u-ana", "role": "roles/editor", "project": "",
+						"member": "//iam.origincloudapis.eu/users/u-ana", "role": "//iam.origincloudapis.eu/roles/editor",
 					}),
 					resource.TestCheckTypeSetElemAttrPair("data.origincloud_iam_role_bindings.acme", "role_bindings.*.name", ciBinding, "name"),
 					// The caller's own, shown by their id.
@@ -683,8 +680,7 @@ func roleBindingResourcesConfig(fake *fakeIAM, role string, resources ...string)
 resource "origincloud_iam_role_binding" "ana" {
   organization = "acme"
   member       = "//iam.origincloudapis.eu/users/u-ana"
-  role         = "//iam.origincloudapis.eu/roles/%s"
-  project      = "//resourcemanager.origincloudapis.eu/projects/acme-prod"%s
+  role         = "//iam.origincloudapis.eu/roles/%s"%s
 }
 `, role, limit)
 }

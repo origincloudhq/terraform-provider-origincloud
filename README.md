@@ -66,6 +66,7 @@ data sources are generated from the API definitions in
 | Resource | `origincloud_network_resolver_policy_association` | The resolver policy a VPC's resolver relays through |
 | Resource | `origincloud_network_network_load_balancer` | A network load balancer, one address in each zone it is enabled in |
 | Resource | `origincloud_network_listener` | A protocol and port a network load balancer forwards to a target group |
+| Resource | `origincloud_network_network_load_balancer_security_group_association` | A security group whose ingress rules decide which clients reach a network load balancer |
 | Resource | `origincloud_network_vpc_endpoint` | A VPC's private way to a platform service |
 | Data source | `origincloud_network_vpcs` | The VPCs in a region |
 | Data source | `origincloud_network_subnets` | The subnets in a zone |
@@ -90,21 +91,25 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_network_resolver_policy_associations` | A VPC's resolver policy association |
 | Data source | `origincloud_network_network_load_balancers` | The network load balancers in a region |
 | Data source | `origincloud_network_listeners` | A network load balancer's listeners |
+| Data source | `origincloud_network_network_load_balancer_security_group_associations` | A network load balancer's security groups |
 | Data source | `origincloud_network_vpc_endpoints` | The VPC endpoints in a region |
 | Resource | `origincloud_iam_service_account` | An identity of an organization for software |
-| Resource | `origincloud_iam_role_binding` | One role granted to one member, organization-wide or in one project |
+| Resource | `origincloud_iam_role_binding` | One role granted to one member on an organization, optionally only on a list of its resources |
 | Resource | `origincloud_iam_federated_credential` | A `WORKLOAD` service account's trust in a CI provider's OIDC tokens |
 | Resource | `origincloud_iam_role` | A custom role of an organization |
 | Data source | `origincloud_iam_role` | A predefined or custom set of permissions |
 | Data source | `origincloud_iam_roles` | The predefined roles, or an organization's custom roles |
+| Data source | `origincloud_iam_role_binding` | One role binding, of an organization or a project |
 | Data source | `origincloud_iam_permission` | One action the platform checks |
 | Data source | `origincloud_iam_permissions` | Every permission |
-| Data source | `origincloud_iam_role_bindings` | An organization's role bindings, or your own in every organization |
+| Data source | `origincloud_iam_role_bindings` | An organization's role bindings, its projects' included, or your own in every organization |
+| Data source | `origincloud_iam_service_account` | One service account, of an organization or a project |
 | Data source | `origincloud_iam_service_accounts` | An organization's service accounts |
 | Data source | `origincloud_iam_service_account_key` | A key an `EXTERNAL` service account authenticates with, by its public metadata |
 | Data source | `origincloud_iam_service_account_keys` | A service account's keys, by their public metadata |
 | Data source | `origincloud_iam_hmac_key` | A key S3 clients sign requests with, without its secret |
 | Data source | `origincloud_iam_hmac_keys` | A service account's HMAC keys, without their secrets |
+| Data source | `origincloud_iam_federated_credential` | One of a service account's federated credentials |
 | Data source | `origincloud_iam_federated_credentials` | A service account's federated credentials |
 | Data source | `origincloud_iam_user` | You, as the platform knows you |
 | Data source | `origincloud_iam_audit_log_entry` | One recorded change to who may do what |
@@ -143,6 +148,10 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_secret_manager_secret_versions` | A secret's versions, without any payload |
 | Resource | `origincloud_objectstorage_bucket` | A regional bucket: its name and tags, which replace it; its usage, as last sampled, read-only; destroyed only once it is empty |
 | Data source | `origincloud_objectstorage_buckets` | A project's buckets in a region, with their usage |
+| Resource | `origincloud_kubernetes_cluster` | A Kubernetes cluster in a region, whose control plane Origin runs; its version replaces it, its tags and endpoint allow list change in place |
+| Resource | `origincloud_kubernetes_node_pool` | A group of a cluster's worker nodes, all alike, in one zone; its node count, labels and tags change in place |
+| Data source | `origincloud_kubernetes_clusters` | A project's clusters in a region |
+| Data source | `origincloud_kubernetes_node_pools` | A cluster's node pools |
 
 ## Using it
 
