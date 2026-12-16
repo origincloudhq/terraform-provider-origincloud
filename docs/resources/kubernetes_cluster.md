@@ -35,4 +35,4 @@ A Kubernetes cluster in a region, whose control plane Origin runs.
 - `id` (String) The cluster's full resource name, `//kubernetes.origincloudapis.eu/projects/{project}/regions/{region}/clusters/{cluster}`: what an argument that refers to the cluster takes. `name` is the relative name, without the host.
 - `name` (String) The cluster's resource name. Its last segment is the id the platform assigns, `cls-{id}`.
 - `state` (String) Where the cluster is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
-- `state_reason` (String) Why the cluster is `FAILED`, or why the change an `UPDATING` cluster is making was refused; empty otherwise.
+- `state_reason` (String) Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.

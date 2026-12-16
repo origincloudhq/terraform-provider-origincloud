@@ -69,7 +69,7 @@ func clusterSchema() schema.Schema {
 				Computed:            true,
 			},
 			"state_reason": schema.StringAttribute{
-				MarkdownDescription: "Why the cluster is `FAILED`, or why the change an `UPDATING` cluster is making was refused; empty otherwise.",
+				MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.",
 				Computed:            true,
 			},
 			"endpoint": schema.StringAttribute{
@@ -255,7 +255,7 @@ func clusterListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"state_reason": schema1.StringAttribute{
-							MarkdownDescription: "Why the cluster is `FAILED`, or why the change an `UPDATING` cluster is making was refused; empty otherwise.",
+							MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.",
 							Computed:            true,
 						},
 						"endpoint": schema1.StringAttribute{
