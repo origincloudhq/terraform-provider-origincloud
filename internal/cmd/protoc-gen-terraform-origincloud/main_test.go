@@ -1233,6 +1233,57 @@ func TestRevisionsAndLaunchesAreCheckedAgainstTheAPI(t *testing.T) {
 	}
 }
 
+// withLaunch makes Widget a launch, with the field key_pair of the given
+// behaviours, and declares it one that may be required or optional.
+func withLaunch(t *testing.T, behaviors string, optionalDocs map[protoreflect.Name]string) func(*descriptorpb.FileDescriptorProto) {
+	saved := launches
+	launches = []launch{{
+		resource: "test.widgets.v1.Widget", method: "LaunchWidget", template: "launch_template", data: "launch_template_data",
+		requiredWithout: []protoreflect.Name{"key_pair"}, optionalDocs: optionalDocs, overrides: "widgetLaunchOverrides",
+	}}
+	launchesFound = map[protoreflect.FullName]bool{}
+	t.Cleanup(func() { launches = saved })
+	keyPair := withField("Widget", `name: "key_pair" number: 9 label: LABEL_OPTIONAL type: TYPE_STRING options { `+behaviors+` }`)
+	template := withField("Widget", `name: "launch_template" number: 10 label: LABEL_OPTIONAL type: TYPE_STRING options { [google.api.field_behavior]: OUTPUT_ONLY }`,
+		`name: "LaunchWidgetRequest"
+		 field { name: "parent" number: 1 label: LABEL_OPTIONAL type: TYPE_STRING }
+		 field { name: "launch_template" number: 2 label: LABEL_OPTIONAL type: TYPE_STRING }
+		 field { name: "launch_template_data" number: 3 label: LABEL_OPTIONAL type: TYPE_STRING }`)
+	return func(file *descriptorpb.FileDescriptorProto) {
+		keyPair(file)
+		template(file)
+		withMethods(`name: "LaunchWidget" input_type: ".test.widgets.v1.LaunchWidgetRequest" output_type: ".google.longrunning.Operation"
+			options { [google.longrunning.operation_info] { response_type: "Widget" metadata_type: "Widget" } }`)(file)
+	}
+}
+
+// A launch's argument that the API requires is required only without a
+// recipe. One the API makes optional is never required, keeps what the API
+// answers, and says what leaving it out means, if the launch declares that.
+func TestALaunchsArgumentMayBeRequiredOrOptional(t *testing.T) {
+	const (
+		required = `[google.api.field_behavior]: REQUIRED [google.api.field_behavior]: IMMUTABLE`
+		optional = `[google.api.field_behavior]: OPTIONAL [google.api.field_behavior]: IMMUTABLE`
+	)
+	docs := map[protoreflect.Name]string{"key_pair": "without one, there is none"}
+	for _, c := range []struct{ name, behaviors, want string }{
+		{"required", required, `"key_pair": schema.StringAttribute{ MarkdownDescription: "Changing it replaces the widget. Required unless ` + "`launch_template`" + ` is set; left out, it is the template's.", Optional: true, Computed: true, Validators: []validator.String{framework.RequiredUnless{Template: "launch_template"}}, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()}, },`},
+		{"optional", optional, `"key_pair": schema.StringAttribute{ MarkdownDescription: "Changing it replaces the widget. Left out, it is the template's when ` + "`launch_template`" + ` is set; without one, there is none. Removing it from the configuration keeps its current value.", Optional: true, Computed: true, PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()}, },`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files, failure := run(t, withLaunch(t, c.behaviors, docs))
+			if failure != "" {
+				t.Fatal(failure)
+			}
+			contains(t, "widget.gen.go", files["internal/services/widgetsv1/widget.gen.go"], c.want)
+		})
+	}
+	// An optional argument the declaration doesn't expect fails.
+	if _, failure := run(t, withLaunch(t, optional, nil)); !strings.Contains(failure, "key_pair isn't required") {
+		t.Errorf("generation failed with %q", failure)
+	}
+}
+
 // A user input declared for a type the API doesn't have, or for a resource
 // that isn't a launch, fails generation.
 func TestUserInputsAreCheckedAgainstTheAPI(t *testing.T) {
