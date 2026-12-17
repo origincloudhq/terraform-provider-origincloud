@@ -3,12 +3,12 @@
 page_title: "origincloud_kms_grants Data Source - origincloud"
 subcategory: ""
 description: |-
-  Lists a key's grants that haven't expired, in every zone, ordered by name. A grant made moments ago may be missing from the list until its zone's change arrives. Needs kms.grant.list on the project.
+  Lists a key's grants that haven't expired, in every zone, ordered by name. A grant made moments ago may be missing from the list until its zone's change arrives. Needs kms.grant.list on the key.
 ---
 
 # origincloud_kms_grants (Data Source)
 
-Lists a key's grants that haven't expired, in every zone, ordered by name. A grant made moments ago may be missing from the list until its zone's change arrives. Needs `kms.grant.list` on the project.
+Lists a key's grants that haven't expired, in every zone, ordered by name. A grant made moments ago may be missing from the list until its zone's change arrives. Needs `kms.grant.list` on the key.
 
 
 
