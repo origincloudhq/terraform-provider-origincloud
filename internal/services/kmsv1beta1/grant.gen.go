@@ -225,7 +225,7 @@ type grantListModel struct {
 
 func grantListSchema() schema1.Schema {
 	return schema1.Schema{
-		MarkdownDescription: "Lists a key's grants that haven't expired, in every zone, ordered by name. A grant made moments ago may be missing from the list until its zone's change arrives. Needs `kms.grant.list` on the project.",
+		MarkdownDescription: "Lists a key's grants that haven't expired, in every zone, ordered by name. A grant made moments ago may be missing from the list until its zone's change arrives. Needs `kms.grant.list` on the key.",
 		Attributes: map[string]schema1.Attribute{
 			"project": schema1.StringAttribute{
 				MarkdownDescription: "The project whose grants to list.",
