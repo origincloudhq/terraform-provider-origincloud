@@ -43,6 +43,16 @@ to the plugin or `internal/framework`.
   takes (`{parent=projects/*}`): without such a binding, or with one no
   pattern matches, generation fails. It also gets a data source of the
   same name, which reads one in any pattern by its resource name.
+- A resource type **with several parents**, such as a role binding, which is
+  an organization's or a project's, is declared in `parents.go`. Each of its
+  patterns is `{collection}/{id}/` followed by the same segments, and the
+  create has an HTTP binding of each. The resource takes an attribute for
+  each parent's id, of which exactly one is set, and changing it replaces the
+  resource; an import takes a name of any pattern. The list data source takes
+  the same attributes, and sends a second one as the filter of the first's
+  list where the list request has a field of its name. A parent attribute
+  that was a field in an earlier release is declared too, so that the state
+  is upgraded to a name under it.
 - A create that takes the id the client chooses (AIP-133), such as
   `CreateProject`'s `project_id`, makes it an attribute that replaces the
   resource: required when the field is `REQUIRED`, optional and computed

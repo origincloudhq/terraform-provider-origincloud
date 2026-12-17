@@ -222,11 +222,11 @@ func (f *fakeIAM) serve(w http.ResponseWriter, r *http.Request) {
 		writeNamed(w, path, iamPermissions)
 	case len(s) == 2 && s[0] == "users" && r.Method == http.MethodGet:
 		f.user(w, s[1])
-	case len(s) == 3 && s[0] == "organizations" && s[2] == "roleBindings" && r.Method == http.MethodGet:
-		f.listBindings(w, r, s[1])
-	case len(s) == 3 && s[0] == "organizations" && s[2] == "roleBindings" && r.Method == http.MethodPost:
-		f.createBinding(w, s[1], requestID, body)
-	case len(s) == 4 && s[0] == "organizations" && s[2] == "roleBindings":
+	case len(s) == 3 && (s[0] == "organizations" || s[0] == "projects") && s[2] == "roleBindings" && r.Method == http.MethodGet:
+		f.listBindings(w, r, s[0]+"/"+s[1])
+	case len(s) == 3 && (s[0] == "organizations" || s[0] == "projects") && s[2] == "roleBindings" && r.Method == http.MethodPost:
+		f.createBinding(w, s[0]+"/"+s[1], requestID, body)
+	case len(s) == 4 && (s[0] == "organizations" || s[0] == "projects") && s[2] == "roleBindings":
 		f.binding(w, r, path, requestID, body)
 	case len(s) == 3 && s[0] == "organizations" && s[2] == "serviceAccounts" && r.Method == http.MethodGet:
 		show := r.URL.Query().Get("showDeleted") == "true"
@@ -335,7 +335,7 @@ func (f *fakeIAM) user(w http.ResponseWriter, id string) {
 // member returns the full name of the member b is for, as the API names it.
 func (f *fakeIAM) member(b *iamBinding, _ bool) string {
 	if b.serviceAccount != "" {
-		return "//iam.origincloudapis.eu/" + strings.Join(strings.Split(b.name, "/")[:2], "/") + "/serviceAccounts/" + b.serviceAccount
+		return "//iam.origincloudapis.eu/organizations/" + organizationOf(b.name) + "/serviceAccounts/" + b.serviceAccount
 	}
 	return "//iam.origincloudapis.eu/users/" + b.user
 }
@@ -353,13 +353,41 @@ func (f *fakeIAM) bindingMessage(b *iamBinding, own bool) *iamv1beta1.RoleBindin
 	}
 }
 
-func (f *fakeIAM) listBindings(w http.ResponseWriter, r *http.Request, organization string) {
-	own := organization == "-"
-	prefix := "organizations/" + organization + "/roleBindings/"
-	if own {
-		prefix = "organizations/"
+// organizationOf returns the organization of the binding or parent name:
+// the fake's projects are all acme's.
+func organizationOf(name string) string {
+	s := strings.Split(name, "/")
+	if s[0] == "projects" {
+		return "acme"
 	}
-	items, next := page(f.bindings, prefix, r, func(b *iamBinding) bool { return !own || b.user == iamCaller })
+	return s[1]
+}
+
+// listBindings lists the bindings of parent: a project's own, or an
+// organization's, its projects' included, which the project filter limits
+// to one project's.
+func (f *fakeIAM) listBindings(w http.ResponseWriter, r *http.Request, parent string) {
+	own := parent == "organizations/-"
+	project := r.URL.Query().Get("project")
+	if project != "" {
+		id, ok := strings.CutPrefix(project, "//resourcemanager.origincloudapis.eu/projects/")
+		if !ok || !strings.HasPrefix(parent, "organizations/") {
+			writeError(w, http.StatusBadRequest, "BAD_REQUEST", "project is a project's full name, under an organization only, not "+project)
+			return
+		}
+		project = "projects/" + id + "/"
+	}
+	items, next := page(f.bindings, "", r, func(b *iamBinding) bool {
+		switch {
+		case own:
+			return b.user == iamCaller
+		case project != "":
+			return strings.HasPrefix(b.name, project)
+		case strings.HasPrefix(parent, "projects/"):
+			return strings.HasPrefix(b.name, parent+"/")
+		}
+		return organizationOf(b.name) == organizationOf(parent)
+	})
 	answer := &iamv1beta1.ListRoleBindingsResponse{NextPageToken: next}
 	for _, b := range items {
 		answer.RoleBindings = append(answer.RoleBindings, f.bindingMessage(b, own))
@@ -367,7 +395,8 @@ func (f *fakeIAM) listBindings(w http.ResponseWriter, r *http.Request, organizat
 	writeMessage(w, answer)
 }
 
-func (f *fakeIAM) createBinding(w http.ResponseWriter, organization, requestID string, body []byte) {
+func (f *fakeIAM) createBinding(w http.ResponseWriter, parent, requestID string, body []byte) {
+	organization := organizationOf(parent)
 	if name, ok := f.created[requestID]; ok && requestID != "" {
 		writeMessage(w, f.bindingMessage(f.bindings[name], false))
 		return
@@ -381,7 +410,7 @@ func (f *fakeIAM) createBinding(w http.ResponseWriter, organization, requestID s
 		writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", "no role "+in.GetRole())
 		return
 	}
-	b := &iamBinding{role: in.GetRole(), creator: "//iam.origincloudapis.eu/users/" + iamCaller, name: "organizations/" + organization + "/"}
+	b := &iamBinding{role: in.GetRole(), creator: "//iam.origincloudapis.eu/users/" + iamCaller, name: parent + "/"}
 	if b.resources = sortedResources(w, in.GetResources()); b.resources == nil && len(in.GetResources()) > 0 {
 		return
 	}
@@ -405,14 +434,14 @@ func (f *fakeIAM) createBinding(w http.ResponseWriter, organization, requestID s
 		return
 	}
 	for _, other := range f.bindings {
-		if strings.HasPrefix(other.name, "organizations/"+organization+"/") && other.user == b.user &&
+		if strings.HasPrefix(other.name, parent+"/") && other.user == b.user &&
 			other.serviceAccount == b.serviceAccount && other.role == b.role {
 			writeError(w, http.StatusConflict, "CONFLICT", in.GetMember()+" already holds "+b.role+" there")
 			return
 		}
 	}
 	f.next++
-	b.name = fmt.Sprintf("organizations/%s/roleBindings/rb-%d", organization, f.next)
+	b.name = fmt.Sprintf("%s/roleBindings/rb-%d", parent, f.next)
 	f.bindings[b.name] = b
 	f.created[requestID] = b.name
 	f.audit(organization, "iam.role.assign", f.member(b, false), map[string]string{"role": b.role})
@@ -471,8 +500,8 @@ func (f *fakeIAM) binding(w http.ResponseWriter, r *http.Request, name, requestI
 	case http.MethodPatch:
 		f.updateBinding(w, r, b, body)
 	case http.MethodDelete:
-		organization := strings.Split(name, "/")[1]
-		if relativeName(b.role) == "roles/owner" && f.owners(organization) == 1 {
+		organization := organizationOf(name)
+		if strings.HasPrefix(name, "organizations/") && relativeName(b.role) == "roles/owner" && f.owners(organization) == 1 {
 			writeError(w, http.StatusConflict, "CONFLICT", "the organization's last owner can't be removed: bind another owner first")
 			return
 		}

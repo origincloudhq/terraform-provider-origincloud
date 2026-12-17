@@ -108,6 +108,9 @@ type attribute struct {
 	// of an attribute that isn't a field but a part of the name: a parent's
 	// variable, or the id the client chooses.
 	nameValue int
+	// place is set for the attribute of one of several parents (parents.go),
+	// nameValue being that parent's index.
+	place bool
 	// number is a computed number that is the last segment of the resource's
 	// name; input is an argument of the resource's add that isn't a field of
 	// it (additions.go), which the answer doesn't hold: the state keeps the
@@ -184,15 +187,19 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 	// anything refers to the resource; name stays the relative one.
 	attrs = append(attrs, attribute{
 		name: "id", goName: "ID", kind: "String", computed: true, keep: forResource,
-		doc: fmt.Sprintf("The %s's full resource name, `//%s.%s/%s`: what an argument that refers to the %s takes. `name` is the relative name, without the host.", singular, t.shortcode, apiDomain, t.pattern, singular),
+		doc: fmt.Sprintf("The %s's full resource name, %s: what an argument that refers to the %s takes. `name` is the relative name, without the host.", singular, t.patternsText(), singular),
 	})
 	if forResource {
-		for i, v := range t.parentVariables() {
+		parentVariables := t.parentVariables()
+		if t.places != nil {
+			attrs, parentVariables = append(attrs, resourceParentAttributes(t)...), nil
+		}
+		for i, v := range parentVariables {
 			a := attribute{
 				name: v, goName: camel(v), kind: "String", required: true, replace: true, nameValue: i,
 				doc: fmt.Sprintf("The %s the %s is in. Changing it replaces the %s.", words(v), singular, singular),
 			}
-			if pattern, ok := t.parentResource(); ok && i == len(t.parentVariables())-1 {
+			if pattern, ok := t.parentResource(); ok && i == len(parentVariables)-1 {
 				a.parent = &parentReference{service: t.shortcode, pattern: pattern, name: words(v)}
 				a.doc = fmt.Sprintf("The %s the %s is in. %s Changing it replaces the %s.", words(v), singular, a.parent.sentence(), singular)
 			}
@@ -832,7 +839,10 @@ func generateConversions(g *protogen.GeneratedFile, t resourceType, name, model,
 		used := slices.ContainsFunc(attrs, func(a attribute) bool {
 			return a.field == nil && a.name != "id" && a.toggle == nil && a.deleteOption == nil && a.rotation == nil && !a.input
 		})
-		if used {
+		if t.places != nil {
+			g.P("places, err := ", c.framework("PlaceValues"), "(p.GetName(), ", quoted(t.patterns), ")")
+			g.P("if err != nil {")
+		} else if used {
 			g.P("values, err := ", c.framework("NameValues"), "(", fmt.Sprintf("%q", t.pattern), ", p.GetName())")
 			g.P("if err != nil {")
 		} else {
@@ -865,7 +875,9 @@ func generateConversions(g *protogen.GeneratedFile, t resourceType, name, model,
 				g.P("}")
 				g.P("m.ID = id")
 			} else {
-				if a.parent != nil {
+				if a.place {
+					g.P("m.", a.goName, " = places[", a.nameValue, "]")
+				} else if a.parent != nil {
 					// The parent's full name, which holds its place.
 					g.P("m.", a.goName, " = ", c.framework("ParentOf"), "(", fmt.Sprintf("%q", t.shortcode), ", p.GetName())")
 				} else {

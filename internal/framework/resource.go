@@ -95,6 +95,13 @@ type ResourceSpec[M any, P proto.Message] struct {
 	// Pattern is the pattern of the resource's names, which an imported
 	// name must have, such as projects/{project}/zones/{zone}/volumes/{volume}.
 	Pattern string
+	// Patterns are the patterns of a resource with several parents, one of
+	// which a name has, instead of Pattern.
+	Patterns []string
+	// MovedToParent are the parents' attributes that the state of version 3
+	// and before held as a field beside the first parent, such as a role
+	// binding's project.
+	MovedToParent []string
 
 	// ClientID returns the id the client chooses (AIP-133), for a
 	// resource that has one, such as a project's project_id; IDAttribute
@@ -252,7 +259,7 @@ func (r *Resource[M, P]) Metadata(_ context.Context, req resource.MetadataReques
 
 func (r *Resource[M, P]) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = r.spec.Schema
-	resp.Schema.Version = StateVersion
+	resp.Schema.Version = r.spec.stateVersion()
 }
 
 func (r *Resource[M, P]) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -347,13 +354,13 @@ func (r *Resource[M, P]) keepCreated(ctx context.Context, target string, m M, re
 // else's.
 func (r *Resource[M, P]) replayedCreate(err error) string {
 	var apiErr *core.Error
-	if !r.spec.RefusesReplays || r.spec.ClientID != nil || r.spec.Pattern == "" ||
+	if !r.spec.RefusesReplays || r.spec.ClientID != nil || len(r.spec.patterns()) == 0 ||
 		!errors.As(err, &apiErr) || apiErr.Reason != "CONFLICT" {
 		return ""
 	}
 	var named []string
 	for _, v := range apiErr.Metadata {
-		if _, err := NameValues(r.spec.Pattern, v); err == nil {
+		if r.spec.checkName(v) == nil {
 			named = append(named, v)
 		}
 	}
@@ -607,12 +614,31 @@ func (r *Resource[M, P]) importName(id string) (string, error) {
 			return "", err
 		}
 	}
-	if r.spec.Pattern != "" {
-		if _, err := NameValues(r.spec.Pattern, name); err != nil {
+	if len(r.spec.patterns()) > 0 {
+		if err := r.spec.checkName(name); err != nil {
 			return "", err
 		}
 	}
 	return name, nil
+}
+
+// patterns returns the patterns a name of the resource may have; none when
+// the spec declares none.
+func (s ResourceSpec[M, P]) patterns() []string {
+	if s.Pattern != "" {
+		return []string{s.Pattern}
+	}
+	return s.Patterns
+}
+
+// checkName fails on a name that has none of the resource's patterns.
+func (s ResourceSpec[M, P]) checkName(name string) error {
+	for _, pattern := range s.patterns() {
+		if _, err := NameValues(pattern, name); err == nil {
+			return nil
+		}
+	}
+	return notOfPatterns(name, s.patterns())
 }
 
 func (r *Resource[M, P]) summary(verb string) string {

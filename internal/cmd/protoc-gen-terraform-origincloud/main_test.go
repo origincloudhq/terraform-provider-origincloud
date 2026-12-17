@@ -437,6 +437,103 @@ func TestAResourceWithTwoPatterns(t *testing.T) {
 	}
 }
 
+// A resource type declared to have several parents takes an attribute for
+// each, one of which is set, and is listed under either, the first parent's
+// list limited to another where the list request has a field of its name.
+func TestAResourceWithSeveralParents(t *testing.T) {
+	saved := multiParents
+	t.Cleanup(func() { multiParents = saved })
+	multiParents = []multiParent{{resource: "test.widgets.v1.Widget", movedToParent: []string{"project"}}}
+
+	files, failure := run(t, severalParents("organizations", "projects"))
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	widget := files["internal/services/widgetsv1/widget.gen.go"]
+	contains(t, "widget.gen.go", widget,
+		`Patterns: []string{"organizations/{organization}/widgets/{widget}", "projects/{project}/widgets/{widget}"},`,
+		`MovedToParent: []string{"project"},`,
+		`Validators: []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},`,
+		`framework.PlaceValues(p.GetName(), "organizations/{organization}/widgets/{widget}", "projects/{project}/widgets/{widget}")`,
+		"m.Organization = places[0] m.Project = places[1]",
+		`Parent: framework.PlaceName(framework.Place{Collection: "organizations", ID: plan.Organization}, framework.Place{Collection: "projects", ID: plan.Project}),`,
+		// The list request of the widgets has no project filter.
+		`framework.ExactlyOne("organization", "project")`,
+	)
+
+	files, failure = run(t, func(file *descriptorpb.FileDescriptorProto) {
+		severalParents("organizations", "projects")(file)
+		filter := &descriptorpb.FieldOptions{}
+		proto.SetExtension(filter, annotations.E_ResourceReference, &annotations.ResourceReference{Type: "resourcemanager.origincloudapis.eu/Project"})
+		m := message(file, "ListWidgetsRequest")
+		m.Field = append(m.Field, &descriptorpb.FieldDescriptorProto{
+			Name: proto.String("project"), Number: proto.Int32(9), Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(), Options: filter,
+		})
+	})
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	contains(t, "widget.gen.go", files["internal/services/widgetsv1/widget.gen.go"],
+		`framework.AtLeastOne("organization", "project")`,
+		`Project: framework.PlaceFilter(m.Organization, "resourcemanager", "projects", m.Project)`,
+	)
+
+	for _, tc := range []struct {
+		parents []string
+		want    string
+	}{
+		{[]string{"organizations"}, "Widget: several parents: Create"},
+		{nil, "Widget: CreateWidget has no HTTP binding of its parent"},
+	} {
+		change := severalParents("organizations", "projects")
+		_, failure := run(t, func(file *descriptorpb.FileDescriptorProto) {
+			change(file)
+			bind(file, tc.parents...)
+		})
+		if !strings.Contains(failure, tc.want) {
+			t.Errorf("bound to %v, generation failed with %q, want %q", tc.parents, failure, tc.want)
+		}
+	}
+	multiParents = []multiParent{{resource: "test.widgets.v1.Sprocket"}}
+	if _, failure := run(t, nil); !strings.Contains(failure, "several parents: no resource type test.widgets.v1.Sprocket") {
+		t.Errorf("a declaration of a type the API hasn't failed with %q", failure)
+	}
+}
+
+// severalParents gives the widgets a pattern under each collection's
+// parent, and their create a binding of each.
+func severalParents(collections ...string) func(*descriptorpb.FileDescriptorProto) {
+	return func(file *descriptorpb.FileDescriptorProto) {
+		r := proto.GetExtension(message(file, "Widget").GetOptions(), annotations.E_Resource).(*annotations.ResourceDescriptor)
+		r.Pattern = nil
+		for _, c := range collections {
+			r.Pattern = append(r.Pattern, c+"/{"+strings.TrimSuffix(c, "s")+"}/widgets/{widget}")
+		}
+		bind(file, collections...)
+	}
+}
+
+// bind gives CreateWidget an HTTP binding of each collection's parent.
+func bind(file *descriptorpb.FileDescriptorProto, collections ...string) {
+	rule := &annotations.HttpRule{}
+	for i, c := range collections {
+		binding := &annotations.HttpRule{Pattern: &annotations.HttpRule_Post{Post: "/v1/{parent=" + c + "/*}/widgets"}, Body: "widget"}
+		if i == 0 {
+			rule = binding
+		} else {
+			rule.AdditionalBindings = append(rule.AdditionalBindings, binding)
+		}
+	}
+	for _, m := range file.GetService()[0].GetMethod() {
+		if m.GetName() == "CreateWidget" {
+			if m.Options == nil {
+				m.Options = &descriptorpb.MethodOptions{}
+			}
+			proto.SetExtension(m.Options, annotations.E_Http, rule)
+		}
+	}
+}
+
 // A list request's required field, such as the organization projects are
 // listed in, is a required attribute of the list data source, sent in the
 // request.

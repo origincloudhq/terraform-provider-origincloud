@@ -22,6 +22,7 @@ import (
 type roleBindingModel struct {
 	ID           types.String `tfsdk:"id"`
 	Organization types.String `tfsdk:"organization"`
+	Project      types.String `tfsdk:"project"`
 	Name         types.String `tfsdk:"name"`
 	Member       types.String `tfsdk:"member"`
 	Role         types.String `tfsdk:"role"`
@@ -36,13 +37,20 @@ func roleBindingSchema() schema.Schema {
 		MarkdownDescription: "One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}` or `//iam.origincloudapis.eu/projects/{project}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"organization": schema.StringAttribute{
-				MarkdownDescription: "The organization the role binding is in. Changing it replaces the role binding.",
-				Required:            true,
+				MarkdownDescription: "The id of the organization the role binding is on. Set exactly one of `organization` and `project`. Changing it replaces the role binding.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"project": schema.StringAttribute{
+				MarkdownDescription: "The id of the project the role binding is on. Set exactly one of `organization` and `project`. Changing it replaces the role binding.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
@@ -94,7 +102,7 @@ func roleBindingToProto(m *roleBindingModel) *v1beta1.RoleBinding {
 }
 
 func roleBindingFromProto(p *v1beta1.RoleBinding, m *roleBindingModel) error {
-	values, err := framework.NameValues("organizations/{organization}/roleBindings/{role_binding}", p.GetName())
+	places, err := framework.PlaceValues(p.GetName(), "organizations/{organization}/roleBindings/{role_binding}", "projects/{project}/roleBindings/{role_binding}")
 	if err != nil {
 		return err
 	}
@@ -103,7 +111,8 @@ func roleBindingFromProto(p *v1beta1.RoleBinding, m *roleBindingModel) error {
 		return err
 	}
 	m.ID = id
-	m.Organization = types.StringValue(values[0])
+	m.Organization = places[0]
+	m.Project = places[1]
 	m.Name = types.StringValue(p.GetName())
 	m.Member = types.StringValue(p.GetMember())
 	m.Role = types.StringValue(p.GetRole())
@@ -116,14 +125,15 @@ func roleBindingFromProto(p *v1beta1.RoleBinding, m *roleBindingModel) error {
 
 func roleBindingResource() framework.ResourceSpec[roleBindingModel, *v1beta1.RoleBinding] {
 	return framework.ResourceSpec[roleBindingModel, *v1beta1.RoleBinding]{
-		TypeName:   "_iam_role_binding",
-		Pattern:    "organizations/{organization}/roleBindings/{role_binding}",
-		Service:    "iam",
-		References: map[string]string{"role": "iam"},
-		Schema:     roleBindingSchema(),
-		Name:       func(m *roleBindingModel) string { return m.Name.ValueString() },
-		ToProto:    roleBindingToProto,
-		FromProto:  roleBindingFromProto,
+		TypeName:      "_iam_role_binding",
+		Patterns:      []string{"organizations/{organization}/roleBindings/{role_binding}", "projects/{project}/roleBindings/{role_binding}"},
+		MovedToParent: []string{"project"},
+		Service:       "iam",
+		References:    map[string]string{"role": "iam"},
+		Schema:        roleBindingSchema(),
+		Name:          func(m *roleBindingModel) string { return m.Name.ValueString() },
+		ToProto:       roleBindingToProto,
+		FromProto:     roleBindingFromProto,
 		UpdateMask: func(plan, state *roleBindingModel) []string {
 			var mask []string
 			if !plan.Resources.Equal(state.Resources) {
@@ -133,7 +143,7 @@ func roleBindingResource() framework.ResourceSpec[roleBindingModel, *v1beta1.Rol
 		},
 		CreateSync: func(ctx context.Context, client *core.Client, plan *roleBindingModel) (*v1beta1.RoleBinding, error) {
 			return v1beta1.NewRoleBindingClient(client).CreateRoleBinding(ctx, &v1beta1.CreateRoleBindingRequest{
-				Parent:      "organizations/" + plan.Organization.ValueString(),
+				Parent:      framework.PlaceName(framework.Place{Collection: "organizations", ID: plan.Organization}, framework.Place{Collection: "projects", ID: plan.Project}),
 				RoleBinding: roleBindingToProto(plan),
 			})
 		},
@@ -167,7 +177,7 @@ func roleBindingByNameSchema() schema1.Schema {
 		MarkdownDescription: "One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.",
 		Attributes: map[string]schema1.Attribute{
 			"id": schema1.StringAttribute{
-				MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}` or `//iam.origincloudapis.eu/projects/{project}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
 				Computed:            true,
 			},
 			"name": schema1.StringAttribute{
@@ -262,6 +272,7 @@ func roleBindingItemFromProto(p *v1beta1.RoleBinding, m *roleBindingItemModel) e
 // roleBindingListModel is origincloud_iam_role_bindings's state.
 type roleBindingListModel struct {
 	Organization types.String           `tfsdk:"organization"`
+	Project      types.String           `tfsdk:"project"`
 	RoleBindings []roleBindingItemModel `tfsdk:"role_bindings"`
 }
 
@@ -270,8 +281,14 @@ func roleBindingListSchema() schema1.Schema {
 		MarkdownDescription: "Lists role bindings, oldest first, optionally only a member's, or only those that apply to one resource.\n\nWith an organization as the parent, lists every binding in it, active and pending: the organization's own and those of each of its projects. That list can be limited to one project's with `project`. Needs `iam.member.list` on the organization.\n\nWith a project as the parent, lists that project's bindings alone, never the organization's, though those apply in the project too. Needs `iam.member.list` on the project; `project` must be empty.\n\nWith the parent `organizations/-`, lists the caller's own active bindings in every organization and needs no permission; `member` must be empty there.",
 		Attributes: map[string]schema1.Attribute{
 			"organization": schema1.StringAttribute{
-				MarkdownDescription: "The organization whose role bindings to list.",
-				Required:            true,
+				MarkdownDescription: "The id of the organization whose role bindings to list. Set at least one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID(), framework.AtLeastOne("organization", "project")},
+			},
+			"project": schema1.StringAttribute{
+				MarkdownDescription: "The id of the project whose role bindings to list. Alone, lists the project's own; with `organization`, the organization's list limited to this project. Set at least one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID()},
 			},
 			"role_bindings": schema1.ListNestedAttribute{
 				MarkdownDescription: "The role bindings listed, from every page.",
@@ -279,7 +296,7 @@ func roleBindingListSchema() schema1.Schema {
 				NestedObject: schema1.NestedAttributeObject{
 					Attributes: map[string]schema1.Attribute{
 						"id": schema1.StringAttribute{
-							MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
+							MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}` or `//iam.origincloudapis.eu/projects/{project}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
 						"name": schema1.StringAttribute{
@@ -324,7 +341,7 @@ func roleBindingListDataSource() framework.ListDataSourceSpec[roleBindingListMod
 		Schema:   roleBindingListSchema(),
 		List: func(ctx context.Context, client *core.Client, m *roleBindingListModel) error {
 			m.RoleBindings = []roleBindingItemModel{}
-			for p, err := range v1beta1.NewRoleBindingClient(client).AllRoleBindings(ctx, &v1beta1.ListRoleBindingsRequest{Parent: "organizations/" + m.Organization.ValueString()}) {
+			for p, err := range v1beta1.NewRoleBindingClient(client).AllRoleBindings(ctx, &v1beta1.ListRoleBindingsRequest{Parent: framework.PlaceName(framework.Place{Collection: "organizations", ID: m.Organization}, framework.Place{Collection: "projects", ID: m.Project}), Project: framework.PlaceFilter(m.Organization, "resourcemanager", "projects", m.Project)}) {
 				if err != nil {
 					return err
 				}
