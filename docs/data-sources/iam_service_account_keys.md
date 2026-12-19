@@ -17,8 +17,12 @@ Lists a service account's keys, oldest first, by their public metadata; never a 
 
 ### Required
 
-- `organization` (String) The organization whose service account keys to list.
-- `service_account` (String) The service account whose service account keys to list. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. `organization` must be the one it is in.
+- `service_account` (String) The service account whose service account keys to list. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`. `organization` and `project`: the one set must be the one it is in.
+
+### Optional
+
+- `organization` (String) The id of the organization the service account is in. Set exactly one of `organization` and `project`.
+- `project` (String) The id of the project the service account is in. Set exactly one of `organization` and `project`.
 
 ### Read-Only
 
@@ -33,7 +37,7 @@ Read-Only:
 - `create_time` (String) When the key was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The full name of who created the key: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
 - `delete_time` (String) When the key was deleted; unset while it is active. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `id` (String) The service account key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/keys/{key}`: what an argument that refers to the service account key takes. `name` is the relative name, without the host.
+- `id` (String) The service account key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/keys/{key}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/keys/{key}`: what an argument that refers to the service account key takes. `name` is the relative name, without the host.
 - `last_use_time` (String) When an assertion signed with the key was last exchanged; unset while none has been. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `name` (String) The key's resource name.
 - `state` (String) Where the key is in its lifecycle. One of `ACTIVE`, `DELETED`.

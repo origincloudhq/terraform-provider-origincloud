@@ -366,14 +366,27 @@ func ParentPath(parent types.String) string {
 // parent's own place, its project and region here, are the child's
 // attributes of the same names: when the configuration sets them, they
 // must be the parent's. parent names the parent in the message.
-func ParentReference(service, pattern, parent string) validator.String {
-	return parentValidator{service: service, pattern: pattern, parent: parent}
+//
+// A parent with several parents of its own, such as a service account, an
+// organization's or a project's, has others, its further patterns: the
+// name has one of them, and the child's attribute of a place the name's
+// pattern doesn't have must be left out.
+func ParentReference(service, pattern, parent string, others ...string) validator.String {
+	return parentValidator{service: service, patterns: append([]string{pattern}, others...), parent: parent}
 }
 
-type parentValidator struct{ service, pattern, parent string }
+type parentValidator struct {
+	service  string
+	patterns []string
+	parent   string
+}
 
 func (v parentValidator) Description(context.Context) string {
-	return fmt.Sprintf("value must be the full resource name of the %s, //%s.%s/%s: use the `id` of the %[1]s, not its `name`", v.parent, v.service, core.Domain, v.pattern)
+	var names []string
+	for _, p := range v.patterns {
+		names = append(names, fmt.Sprintf("//%s.%s/%s", v.service, core.Domain, p))
+	}
+	return fmt.Sprintf("value must be the full resource name of the %s, %s: use the `id` of the %[1]s, not its `name`", v.parent, strings.Join(names, " or "))
 }
 
 func (v parentValidator) MarkdownDescription(ctx context.Context) string { return v.Description(ctx) }
@@ -406,14 +419,35 @@ func (v parentValidator) ValidateString(ctx context.Context, req validator.Strin
 			return
 		}
 	}
-	values, err := NameValues(v.pattern, relative)
-	if err != nil {
-		fail("Not the full name of a "+v.parent, err.Error())
+	var pattern string
+	var values []string
+	for _, p := range v.patterns {
+		if found, err := NameValues(p, relative); err == nil {
+			pattern, values = p, found
+			break
+		}
+	}
+	if values == nil {
+		fail("Not the full name of a "+v.parent, notOfPatterns(relative, v.patterns).Error())
 		return
 	}
 	// The place the parent is in: its variables but its own, each an
 	// attribute of the child.
-	variables := patternVariables(v.pattern)
+	variables := patternVariables(pattern)
+	for _, other := range v.patterns {
+		for _, variable := range patternVariables(other) {
+			if slices.Contains(variables, variable) {
+				continue
+			}
+			var set types.String
+			if resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(variable), &set)...); resp.Diagnostics.HasError() {
+				return
+			}
+			if !set.IsNull() {
+				resp.Diagnostics.AddAttributeError(req.Path, "The "+v.parent+" is elsewhere", fmt.Sprintf("the %s is in %s %q: set %[2]s in place of %s", v.parent, variables[0], values[0], variable))
+			}
+		}
+	}
 	for i, variable := range variables[:len(variables)-1] {
 		var set types.String
 		if resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(variable), &set)...); resp.Diagnostics.HasError() {

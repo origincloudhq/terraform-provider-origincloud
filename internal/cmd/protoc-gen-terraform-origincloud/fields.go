@@ -126,6 +126,18 @@ type parentReference struct {
 	service string // short code
 	pattern string // the parent's, such as projects/{project}/securityGroups/{security_group}
 	name    string // in words, such as "security group"
+	// others are the parent's other patterns, when it has several parents.
+	others []string
+}
+
+// parentReference returns the reference to the type's parent resource,
+// whose pattern is pattern unless it has several.
+func (t resourceType) parentReference(pattern, name string) *parentReference {
+	p := &parentReference{service: t.shortcode, pattern: pattern, name: name}
+	if t.childOfSeveralParents() {
+		p.pattern, p.others = t.parentPatterns[0], t.parentPatterns[1:]
+	}
+	return p
 }
 
 // sentence describes what the attribute takes, after what it is.
@@ -136,6 +148,14 @@ func (p parentReference) sentence() string {
 		place = append(place, "`"+v+"`")
 	}
 	text := fmt.Sprintf("Its `id`, the full resource name `//%s.%s/%s`.", p.service, apiDomain, p.pattern)
+	if len(p.others) > 0 {
+		var places []string
+		for _, other := range p.others {
+			text = strings.TrimSuffix(text, ".") + fmt.Sprintf(" or `//%s.%s/%s`.", p.service, apiDomain, other)
+			places = append(places, patternVariables(other)[0])
+		}
+		return text + " " + codeList(append([]string{variables[0]}, places...)) + ": the one set must be the one it is in."
+	}
 	switch len(place) {
 	case 0:
 	case 1:
@@ -194,13 +214,20 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 		if t.places != nil {
 			attrs, parentVariables = append(attrs, resourceParentAttributes(t)...), nil
 		}
+		if t.childOfSeveralParents() {
+			// The places are set above; the parent is the last variable's.
+			parentVariables = t.parentVariables()
+		}
 		for i, v := range parentVariables {
+			if t.childOfSeveralParents() && i < len(parentVariables)-1 {
+				continue
+			}
 			a := attribute{
 				name: v, goName: camel(v), kind: "String", required: true, replace: true, nameValue: i,
 				doc: fmt.Sprintf("The %s the %s is in. Changing it replaces the %s.", words(v), singular, singular),
 			}
 			if pattern, ok := t.parentResource(); ok && i == len(parentVariables)-1 {
-				a.parent = &parentReference{service: t.shortcode, pattern: pattern, name: words(v)}
+				a.parent = t.parentReference(pattern, words(v))
 				a.doc = fmt.Sprintf("The %s the %s is in. %s Changing it replaces the %s.", words(v), singular, a.parent.sentence(), singular)
 			}
 			attrs = append(attrs, a)
@@ -751,7 +778,7 @@ func attributeValidators(c conv, a attribute, attrs []attribute) []string {
 	var validators []string
 	switch {
 	case a.parent != nil:
-		validators = append(validators, c.framework("ParentReference")+"("+quoted([]string{a.parent.service, a.parent.pattern, a.parent.name})+")")
+		validators = append(validators, c.framework("ParentReference")+"("+quoted(append([]string{a.parent.service, a.parent.pattern, a.parent.name}, a.parent.others...))+")")
 	case a.kind == "Int64" && a.int32 && settable:
 		validators = append(validators, c.framework("Int32")+"()")
 	case a.kind == "String" && a.enum != nil && settable:

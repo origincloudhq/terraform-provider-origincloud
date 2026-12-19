@@ -21,6 +21,7 @@ import (
 type federatedCredentialModel struct {
 	ID             types.String `tfsdk:"id"`
 	Organization   types.String `tfsdk:"organization"`
+	Project        types.String `tfsdk:"project"`
 	ServiceAccount types.String `tfsdk:"service_account"`
 	Name           types.String `tfsdk:"name"`
 	DisplayName    types.String `tfsdk:"display_name"`
@@ -38,19 +39,26 @@ func federatedCredentialSchema() schema.Schema {
 		MarkdownDescription: "A `WORKLOAD` service account's trust in an identity provider's OIDC tokens that carry the given claims.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				MarkdownDescription: "The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.",
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"organization": schema.StringAttribute{
-				MarkdownDescription: "The organization the federated credential is in. Changing it replaces the federated credential.",
-				Required:            true,
+				MarkdownDescription: "The id of the organization the service account is in. Set exactly one of `organization` and `project`. Changing it replaces the federated credential.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"project": schema.StringAttribute{
+				MarkdownDescription: "The id of the project the service account is in. Set exactly one of `organization` and `project`. Changing it replaces the federated credential.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"service_account": schema.StringAttribute{
-				MarkdownDescription: "The service account the federated credential is in. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. `organization` must be the one it is in. Changing it replaces the federated credential.",
+				MarkdownDescription: "The service account the federated credential is in. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`. `organization` and `project`: the one set must be the one it is in. Changing it replaces the federated credential.",
 				Required:            true,
-				Validators:          []validator.String{framework.ParentReference("iam", "organizations/{organization}/serviceAccounts/{service_account}", "service account")},
+				Validators:          []validator.String{framework.ParentReference("iam", "organizations/{organization}/serviceAccounts/{service_account}", "service account", "projects/{project}/serviceAccounts/{service_account}")},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
@@ -112,7 +120,7 @@ func federatedCredentialToProto(m *federatedCredentialModel) *v1beta1.FederatedC
 }
 
 func federatedCredentialFromProto(p *v1beta1.FederatedCredential, m *federatedCredentialModel) error {
-	values, err := framework.NameValues("organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}", p.GetName())
+	places, err := framework.PlaceValues(p.GetName(), "organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}", "projects/{project}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}")
 	if err != nil {
 		return err
 	}
@@ -121,7 +129,8 @@ func federatedCredentialFromProto(p *v1beta1.FederatedCredential, m *federatedCr
 		return err
 	}
 	m.ID = id
-	m.Organization = types.StringValue(values[0])
+	m.Organization = places[0]
+	m.Project = places[1]
 	m.ServiceAccount = framework.ParentOf("iam", p.GetName())
 	m.Name = types.StringValue(p.GetName())
 	m.DisplayName = types.StringValue(p.GetDisplayName())
@@ -138,7 +147,7 @@ func federatedCredentialFromProto(p *v1beta1.FederatedCredential, m *federatedCr
 func federatedCredentialResource() framework.ResourceSpec[federatedCredentialModel, *v1beta1.FederatedCredential] {
 	return framework.ResourceSpec[federatedCredentialModel, *v1beta1.FederatedCredential]{
 		TypeName:  "_iam_federated_credential",
-		Pattern:   "organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}",
+		Patterns:  []string{"organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}", "projects/{project}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}"},
 		Service:   "iam",
 		Parent:    "service_account",
 		Schema:    federatedCredentialSchema(),
@@ -185,7 +194,7 @@ func federatedCredentialByNameSchema() schema1.Schema {
 		MarkdownDescription: "A `WORKLOAD` service account's trust in an identity provider's OIDC tokens that carry the given claims.",
 		Attributes: map[string]schema1.Attribute{
 			"id": schema1.StringAttribute{
-				MarkdownDescription: "The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.",
 				Computed:            true,
 			},
 			"name": schema1.StringAttribute{
@@ -294,6 +303,7 @@ func federatedCredentialItemFromProto(p *v1beta1.FederatedCredential, m *federat
 // federatedCredentialListModel is origincloud_iam_federated_credentials's state.
 type federatedCredentialListModel struct {
 	Organization         types.String                   `tfsdk:"organization"`
+	Project              types.String                   `tfsdk:"project"`
 	ServiceAccount       types.String                   `tfsdk:"service_account"`
 	FederatedCredentials []federatedCredentialItemModel `tfsdk:"federated_credentials"`
 }
@@ -303,13 +313,19 @@ func federatedCredentialListSchema() schema1.Schema {
 		MarkdownDescription: "Lists a service account's federated credentials, oldest first. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account.get` on the service account.",
 		Attributes: map[string]schema1.Attribute{
 			"organization": schema1.StringAttribute{
-				MarkdownDescription: "The organization whose federated credentials to list.",
-				Required:            true,
+				MarkdownDescription: "The id of the organization the service account is in. Set exactly one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},
+			},
+			"project": schema1.StringAttribute{
+				MarkdownDescription: "The id of the project the service account is in. Set exactly one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID()},
 			},
 			"service_account": schema1.StringAttribute{
-				MarkdownDescription: "The service account whose federated credentials to list. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. `organization` must be the one it is in.",
+				MarkdownDescription: "The service account whose federated credentials to list. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`. `organization` and `project`: the one set must be the one it is in.",
 				Required:            true,
-				Validators:          []validator.String{framework.ParentReference("iam", "organizations/{organization}/serviceAccounts/{service_account}", "service account")},
+				Validators:          []validator.String{framework.ParentReference("iam", "organizations/{organization}/serviceAccounts/{service_account}", "service account", "projects/{project}/serviceAccounts/{service_account}")},
 			},
 			"federated_credentials": schema1.ListNestedAttribute{
 				MarkdownDescription: "The federated credentials listed, from every page.",
@@ -317,7 +333,7 @@ func federatedCredentialListSchema() schema1.Schema {
 				NestedObject: schema1.NestedAttributeObject{
 					Attributes: map[string]schema1.Attribute{
 						"id": schema1.StringAttribute{
-							MarkdownDescription: "The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.",
+							MarkdownDescription: "The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
 						"name": schema1.StringAttribute{

@@ -534,6 +534,50 @@ func bind(file *descriptorpb.FileDescriptorProto, collections ...string) {
 	}
 }
 
+// A child of a resource with several parents has its parent's places, and
+// takes a parent of any of its patterns.
+func TestAChildOfAResourceWithSeveralParents(t *testing.T) {
+	saved := multiParents
+	t.Cleanup(func() { multiParents = saved })
+	multiParents = []multiParent{{resource: "test.widgets.v1.Widget", relation: "in"}}
+
+	parts := func(collections ...string) func(*descriptorpb.FileDescriptorProto) {
+		return func(file *descriptorpb.FileDescriptorProto) {
+			withParts(file)
+			severalParents("organizations", "projects")(file)
+			r := proto.GetExtension(message(file, "Part").GetOptions(), annotations.E_Resource).(*annotations.ResourceDescriptor)
+			r.Pattern = nil
+			for _, c := range collections {
+				r.Pattern = append(r.Pattern, c+"/{"+strings.TrimSuffix(c, "s")+"}/widgets/{widget}/parts/{part}")
+			}
+			for _, m := range file.GetService()[0].GetMethod() {
+				if m.GetName() == "CreatePart" {
+					m.Options = &descriptorpb.MethodOptions{}
+					proto.SetExtension(m.Options, annotations.E_Http, &annotations.HttpRule{Pattern: &annotations.HttpRule_Post{Post: "/v1/{parent=projects/*/widgets/*}/parts"}, Body: "part"})
+				}
+			}
+		}
+	}
+
+	files, failure := run(t, parts("projects", "organizations"))
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	const organization, project = "organizations/{organization}/widgets/{widget}", "projects/{project}/widgets/{widget}"
+	contains(t, "part.gen.go", files["internal/services/widgetsv1/part.gen.go"],
+		`framework.ParentReference("widgets", "`+organization+`", "widget", "`+project+`")`,
+		`Patterns: []string{"`+organization+`/parts/{part}", "`+project+`/parts/{part}"},`,
+		`Validators: []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},`,
+		"m.Organization = places[0] m.Project = places[1] m.Widget = framework.ParentOf(\"widgets\", p.GetName())",
+		"Parent: framework.ParentPath(plan.Widget),",
+		"Parent: framework.ParentPath(m.Widget)",
+	)
+
+	if _, failure := run(t, parts("projects")); !strings.Contains(failure, "have none under the parent's "+organization) {
+		t.Errorf("a child without a pattern under each of its parent's: %q", failure)
+	}
+}
+
 // A list request's required field, such as the organization projects are
 // listed in, is a required attribute of the list data source, sent in the
 // request.

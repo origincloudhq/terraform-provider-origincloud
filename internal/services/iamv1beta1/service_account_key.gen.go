@@ -30,7 +30,7 @@ func serviceAccountKeySchema() schema.Schema {
 		MarkdownDescription: "A key pair an `EXTERNAL` service account authenticates with. The platform keeps only its public key.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				MarkdownDescription: "The service account key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/keys/{key}`: what an argument that refers to the service account key takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The service account key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/keys/{key}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/keys/{key}`: what an argument that refers to the service account key takes. `name` is the relative name, without the host.",
 				Computed:            true,
 			},
 			"name": schema.StringAttribute{
@@ -96,6 +96,7 @@ func serviceAccountKeyDataSource() framework.DataSourceSpec[serviceAccountKeyMod
 // serviceAccountKeyListModel is origincloud_iam_service_account_keys's state.
 type serviceAccountKeyListModel struct {
 	Organization       types.String             `tfsdk:"organization"`
+	Project            types.String             `tfsdk:"project"`
 	ServiceAccount     types.String             `tfsdk:"service_account"`
 	ServiceAccountKeys []serviceAccountKeyModel `tfsdk:"service_account_keys"`
 }
@@ -105,13 +106,19 @@ func serviceAccountKeyListSchema() schema.Schema {
 		MarkdownDescription: "Lists a service account's keys, oldest first, by their public metadata; never a private key. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account_key.list` on the service account.",
 		Attributes: map[string]schema.Attribute{
 			"organization": schema.StringAttribute{
-				MarkdownDescription: "The organization whose service account keys to list.",
-				Required:            true,
+				MarkdownDescription: "The id of the organization the service account is in. Set exactly one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},
+			},
+			"project": schema.StringAttribute{
+				MarkdownDescription: "The id of the project the service account is in. Set exactly one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID()},
 			},
 			"service_account": schema.StringAttribute{
-				MarkdownDescription: "The service account whose service account keys to list. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. `organization` must be the one it is in.",
+				MarkdownDescription: "The service account whose service account keys to list. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`. `organization` and `project`: the one set must be the one it is in.",
 				Required:            true,
-				Validators:          []validator.String{framework.ParentReference("iam", "organizations/{organization}/serviceAccounts/{service_account}", "service account")},
+				Validators:          []validator.String{framework.ParentReference("iam", "organizations/{organization}/serviceAccounts/{service_account}", "service account", "projects/{project}/serviceAccounts/{service_account}")},
 			},
 			"service_account_keys": schema.ListNestedAttribute{
 				MarkdownDescription: "The service account keys listed, from every page.",
@@ -119,7 +126,7 @@ func serviceAccountKeyListSchema() schema.Schema {
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"id": schema.StringAttribute{
-							MarkdownDescription: "The service account key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/keys/{key}`: what an argument that refers to the service account key takes. `name` is the relative name, without the host.",
+							MarkdownDescription: "The service account key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/keys/{key}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/keys/{key}`: what an argument that refers to the service account key takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
 						"name": schema.StringAttribute{

@@ -20,6 +20,7 @@ import (
 type serviceAccountModel struct {
 	ID           types.String `tfsdk:"id"`
 	Organization types.String `tfsdk:"organization"`
+	Project      types.String `tfsdk:"project"`
 	Name         types.String `tfsdk:"name"`
 	DisplayName  types.String `tfsdk:"display_name"`
 	Member       types.String `tfsdk:"member"`
@@ -35,13 +36,20 @@ func serviceAccountSchema() schema.Schema {
 		MarkdownDescription: "An identity of an organization or a project for software.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				MarkdownDescription: "The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.",
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"organization": schema.StringAttribute{
-				MarkdownDescription: "The organization the service account is in. Changing it replaces the service account.",
-				Required:            true,
+				MarkdownDescription: "The id of the organization the service account is in. Set exactly one of `organization` and `project`. Changing it replaces the service account.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"project": schema.StringAttribute{
+				MarkdownDescription: "The id of the project the service account is in. Set exactly one of `organization` and `project`. Changing it replaces the service account.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
@@ -94,7 +102,7 @@ func serviceAccountToProto(m *serviceAccountModel) *v1beta1.ServiceAccount {
 }
 
 func serviceAccountFromProto(p *v1beta1.ServiceAccount, m *serviceAccountModel) error {
-	values, err := framework.NameValues("organizations/{organization}/serviceAccounts/{service_account}", p.GetName())
+	places, err := framework.PlaceValues(p.GetName(), "organizations/{organization}/serviceAccounts/{service_account}", "projects/{project}/serviceAccounts/{service_account}")
 	if err != nil {
 		return err
 	}
@@ -103,7 +111,8 @@ func serviceAccountFromProto(p *v1beta1.ServiceAccount, m *serviceAccountModel) 
 		return err
 	}
 	m.ID = id
-	m.Organization = types.StringValue(values[0])
+	m.Organization = places[0]
+	m.Project = places[1]
 	m.Name = types.StringValue(p.GetName())
 	m.DisplayName = types.StringValue(p.GetDisplayName())
 	m.Member = types.StringValue(p.GetMember())
@@ -118,7 +127,7 @@ func serviceAccountFromProto(p *v1beta1.ServiceAccount, m *serviceAccountModel) 
 func serviceAccountResource() framework.ResourceSpec[serviceAccountModel, *v1beta1.ServiceAccount] {
 	return framework.ResourceSpec[serviceAccountModel, *v1beta1.ServiceAccount]{
 		TypeName:   "_iam_service_account",
-		Pattern:    "organizations/{organization}/serviceAccounts/{service_account}",
+		Patterns:   []string{"organizations/{organization}/serviceAccounts/{service_account}", "projects/{project}/serviceAccounts/{service_account}"},
 		Service:    "iam",
 		References: map[string]string{"member": "iam"},
 		Schema:     serviceAccountSchema(),
@@ -132,7 +141,7 @@ func serviceAccountResource() framework.ResourceSpec[serviceAccountModel, *v1bet
 		Gone: func(p *v1beta1.ServiceAccount) bool { return p.GetState() == v1beta1.ServiceAccount_DELETED },
 		CreateSync: func(ctx context.Context, client *core.Client, plan *serviceAccountModel) (*v1beta1.ServiceAccount, error) {
 			return v1beta1.NewServiceAccountClient(client).CreateServiceAccount(ctx, &v1beta1.CreateServiceAccountRequest{
-				Parent:         "organizations/" + plan.Organization.ValueString(),
+				Parent:         framework.PlaceName(framework.Place{Collection: "organizations", ID: plan.Organization}, framework.Place{Collection: "projects", ID: plan.Project}),
 				ServiceAccount: serviceAccountToProto(plan),
 			})
 		},
@@ -164,7 +173,7 @@ func serviceAccountByNameSchema() schema1.Schema {
 		MarkdownDescription: "An identity of an organization or a project for software.",
 		Attributes: map[string]schema1.Attribute{
 			"id": schema1.StringAttribute{
-				MarkdownDescription: "The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.",
 				Computed:            true,
 			},
 			"name": schema1.StringAttribute{
@@ -265,6 +274,7 @@ func serviceAccountItemFromProto(p *v1beta1.ServiceAccount, m *serviceAccountIte
 // serviceAccountListModel is origincloud_iam_service_accounts's state.
 type serviceAccountListModel struct {
 	Organization    types.String              `tfsdk:"organization"`
+	Project         types.String              `tfsdk:"project"`
 	ServiceAccounts []serviceAccountItemModel `tfsdk:"service_accounts"`
 }
 
@@ -273,8 +283,14 @@ func serviceAccountListSchema() schema1.Schema {
 		MarkdownDescription: "Lists the service accounts of an organization or a project, oldest first: an organization's list holds its own service accounts, not its projects'. Deleted ones are listed only when `show_deleted` is set. Needs `iam.service_account.list` on the organization or the project.",
 		Attributes: map[string]schema1.Attribute{
 			"organization": schema1.StringAttribute{
-				MarkdownDescription: "The organization whose service accounts to list.",
-				Required:            true,
+				MarkdownDescription: "The id of the organization whose service accounts to list. Set exactly one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},
+			},
+			"project": schema1.StringAttribute{
+				MarkdownDescription: "The id of the project whose service accounts to list. Set exactly one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID()},
 			},
 			"service_accounts": schema1.ListNestedAttribute{
 				MarkdownDescription: "The service accounts listed, from every page.",
@@ -282,7 +298,7 @@ func serviceAccountListSchema() schema1.Schema {
 				NestedObject: schema1.NestedAttributeObject{
 					Attributes: map[string]schema1.Attribute{
 						"id": schema1.StringAttribute{
-							MarkdownDescription: "The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.",
+							MarkdownDescription: "The service account's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: what an argument that refers to the service account takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
 						"name": schema1.StringAttribute{
@@ -330,7 +346,7 @@ func serviceAccountListDataSource() framework.ListDataSourceSpec[serviceAccountL
 		Schema:   serviceAccountListSchema(),
 		List: func(ctx context.Context, client *core.Client, m *serviceAccountListModel) error {
 			m.ServiceAccounts = []serviceAccountItemModel{}
-			for p, err := range v1beta1.NewServiceAccountClient(client).AllServiceAccounts(ctx, &v1beta1.ListServiceAccountsRequest{Parent: "organizations/" + m.Organization.ValueString()}) {
+			for p, err := range v1beta1.NewServiceAccountClient(client).AllServiceAccounts(ctx, &v1beta1.ListServiceAccountsRequest{Parent: framework.PlaceName(framework.Place{Collection: "organizations", ID: m.Organization}, framework.Place{Collection: "projects", ID: m.Project})}) {
 				if err != nil {
 					return err
 				}

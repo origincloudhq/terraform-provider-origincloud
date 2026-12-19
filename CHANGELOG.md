@@ -4,6 +4,16 @@ Changes that need action when upgrading the provider.
 
 ## Unreleased
 
+### Service accounts of a project
+
+- `origincloud_iam_service_account` and `origincloud_iam_service_accounts` take
+  `organization` or `project`, exactly one.
+- `origincloud_iam_federated_credential` and its list, and the lists of a
+  service account's keys and HMAC keys, take `project` in place of
+  `organization` for a project's service account.
+
+A configuration that sets `organization` needs no change.
+
 ### Breaking: role bindings are an organization's or a project's
 
 See [Upgrading role bindings](docs/guides/role-binding-parents.md).

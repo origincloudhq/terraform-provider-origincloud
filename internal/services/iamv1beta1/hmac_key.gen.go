@@ -30,7 +30,7 @@ func hmacKeySchema() schema.Schema {
 		MarkdownDescription: "An HMAC key: an access key id and a secret that S3 clients sign requests with (SigV4), acting as the `EXTERNAL` service account the key belongs to.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				MarkdownDescription: "The hmac key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/hmacKeys/{hmac_key}`: what an argument that refers to the hmac key takes. `name` is the relative name, without the host.",
+				MarkdownDescription: "The hmac key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/hmacKeys/{hmac_key}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/hmacKeys/{hmac_key}`: what an argument that refers to the hmac key takes. `name` is the relative name, without the host.",
 				Computed:            true,
 			},
 			"name": schema.StringAttribute{
@@ -96,6 +96,7 @@ func hmacKeyDataSource() framework.DataSourceSpec[hmacKeyModel, *v1beta1.HmacKey
 // hmacKeyListModel is origincloud_iam_hmac_keys's state.
 type hmacKeyListModel struct {
 	Organization   types.String   `tfsdk:"organization"`
+	Project        types.String   `tfsdk:"project"`
 	ServiceAccount types.String   `tfsdk:"service_account"`
 	HmacKeys       []hmacKeyModel `tfsdk:"hmac_keys"`
 }
@@ -105,13 +106,19 @@ func hmacKeyListSchema() schema.Schema {
 		MarkdownDescription: "Lists a service account's HMAC keys, oldest first; never a secret. Deleted ones are listed only when `show_deleted` is set. Needs `iam.hmac_key.list` on the service account.",
 		Attributes: map[string]schema.Attribute{
 			"organization": schema.StringAttribute{
-				MarkdownDescription: "The organization whose hmac keys to list.",
-				Required:            true,
+				MarkdownDescription: "The id of the organization the service account is in. Set exactly one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID(), framework.ExactlyOne("organization", "project")},
+			},
+			"project": schema.StringAttribute{
+				MarkdownDescription: "The id of the project the service account is in. Set exactly one of `organization` and `project`.",
+				Optional:            true,
+				Validators:          []validator.String{framework.BareID()},
 			},
 			"service_account": schema.StringAttribute{
-				MarkdownDescription: "The service account whose hmac keys to list. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. `organization` must be the one it is in.",
+				MarkdownDescription: "The service account whose hmac keys to list. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`. `organization` and `project`: the one set must be the one it is in.",
 				Required:            true,
-				Validators:          []validator.String{framework.ParentReference("iam", "organizations/{organization}/serviceAccounts/{service_account}", "service account")},
+				Validators:          []validator.String{framework.ParentReference("iam", "organizations/{organization}/serviceAccounts/{service_account}", "service account", "projects/{project}/serviceAccounts/{service_account}")},
 			},
 			"hmac_keys": schema.ListNestedAttribute{
 				MarkdownDescription: "The hmac keys listed, from every page.",
@@ -119,7 +126,7 @@ func hmacKeyListSchema() schema.Schema {
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"id": schema.StringAttribute{
-							MarkdownDescription: "The hmac key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/hmacKeys/{hmac_key}`: what an argument that refers to the hmac key takes. `name` is the relative name, without the host.",
+							MarkdownDescription: "The hmac key's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/hmacKeys/{hmac_key}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/hmacKeys/{hmac_key}`: what an argument that refers to the hmac key takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
 						"name": schema.StringAttribute{

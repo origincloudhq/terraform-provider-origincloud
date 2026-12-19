@@ -93,7 +93,7 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_network_listeners` | A network load balancer's listeners |
 | Data source | `origincloud_network_network_load_balancer_security_group_associations` | A network load balancer's security groups |
 | Data source | `origincloud_network_vpc_endpoints` | The VPC endpoints in a region |
-| Resource | `origincloud_iam_service_account` | An identity of an organization for software |
+| Resource | `origincloud_iam_service_account` | An identity of an organization or a project for software |
 | Resource | `origincloud_iam_role_binding` | One role granted to one member on an organization or a project, optionally only on a list of its resources |
 | Resource | `origincloud_iam_federated_credential` | A `WORKLOAD` service account's trust in a CI provider's OIDC tokens |
 | Resource | `origincloud_iam_role` | A custom role of an organization |
@@ -104,7 +104,7 @@ data sources are generated from the API definitions in
 | Data source | `origincloud_iam_permissions` | Every permission |
 | Data source | `origincloud_iam_role_bindings` | An organization's role bindings, its projects' included, a project's, or your own in every organization |
 | Data source | `origincloud_iam_service_account` | One service account, of an organization or a project |
-| Data source | `origincloud_iam_service_accounts` | An organization's service accounts |
+| Data source | `origincloud_iam_service_accounts` | An organization's or a project's service accounts |
 | Data source | `origincloud_iam_service_account_key` | A key an `EXTERNAL` service account authenticates with, by its public metadata |
 | Data source | `origincloud_iam_service_account_keys` | A service account's keys, by their public metadata |
 | Data source | `origincloud_iam_hmac_key` | A key S3 clients sign requests with, without its secret |
