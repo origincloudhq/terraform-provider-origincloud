@@ -27,6 +27,8 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(billingAccountListDataSource()),
 		framework.NewDataSource(billingCountryDataSource()),
 		framework.NewListDataSource(billingCountryListDataSource()),
+		framework.NewDataSource(creditDataSource()),
+		framework.NewListDataSource(creditListDataSource()),
 		framework.NewDataSource(legalAcceptanceDataSource()),
 		framework.NewListDataSource(legalAcceptanceListDataSource()),
 	}
