@@ -20,6 +20,9 @@ import (
 // field behaviours as a resource's, except that it has no identifier and
 // is sent, and named in an update mask, as a whole with the top-level
 // field that holds it.
+//
+// A Terraform schema can't describe a message that holds itself, so an
+// output-only field closing such a cycle is a string of its JSON.
 
 const (
 	attrPackage  = protogen.GoImportPath("github.com/hashicorp/terraform-plugin-framework/attr")
@@ -48,6 +51,9 @@ type attribute struct {
 	enum *protogen.Enum
 	// wellKnown is a string's well-known type, one of wellKnownTypes'.
 	wellKnown string
+	// json is set for a string of the JSON of a field closing a cycle of
+	// messages: the framework's conversion of it.
+	json string
 	// presence: the field has explicit presence (proto3 optional), so
 	// unset is null. chosenObject: a message field marked optional.
 	presence, chosenObject bool
@@ -611,7 +617,11 @@ func nestedAttributes(s scope, a *attribute, m *protogen.Message) error {
 		return fmt.Errorf("%s is another package's message, which isn't supported yet", m.Desc.FullName())
 	}
 	if slices.Contains(s.seen, m.Desc.FullName()) {
-		return fmt.Errorf("%s holds itself, which isn't supported", m.Desc.FullName())
+		if !s.computed && !a.computedOnly() {
+			return fmt.Errorf("%s holds itself, which a Terraform schema can't describe: such a field is supported only as output only, as a JSON string", m.Desc.FullName())
+		}
+		cutCycle(a)
+		return nil
 	}
 	child := s
 	child.nested = true
@@ -636,6 +646,24 @@ func nestedAttributes(s scope, a *attribute, m *protogen.Message) error {
 		}
 	}
 	return nil
+}
+
+// cutCycle makes a, a computed field closing a cycle of messages, a string
+// of its JSON: a repeated field's is one array, a map's one object.
+func cutCycle(a *attribute) {
+	var form string
+	switch a.kind {
+	case "Object":
+		a.json, form = "MessageJSON", "The message's JSON"
+	case "List":
+		a.json, form = "MessageListJSON", "The list's JSON, an array of its messages"
+	case "Set":
+		a.json, form = "MessageSetJSON", "The set's JSON, an array of its messages"
+	default:
+		a.json, form = "MessageMapJSON", "The map's JSON, an object of its messages"
+	}
+	a.kind = "String"
+	a.doc = strings.TrimSpace(a.doc + " " + form + ", as `jsondecode` reads it.")
 }
 
 // The google.protobuf and google.type messages that are string attributes,
@@ -1185,6 +1213,8 @@ func (c conv) fromProto(a attribute, p, prior string) string {
 		value = c.framework("Kept") + "(" + prior + ", " + get + ")"
 	case a.wellKnown != "":
 		value = c.framework(a.wellKnown) + "(" + get + ", " + prior + ")"
+	case a.json != "":
+		value = c.framework(a.json) + "(" + get + ")"
 	case a.presence:
 		value = c.framework("Present"+c.presenceType(a)) + "(" + p + "." + a.field.GoName + ")"
 	case a.message != nil && a.kind == "Object":

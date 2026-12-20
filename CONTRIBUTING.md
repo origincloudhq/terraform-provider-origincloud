@@ -198,8 +198,9 @@ to the plugin or `internal/framework`.
     message other than those below (`google.protobuf.FieldMask fields aren't
     supported yet, of google.protobuf only Timestamp, Duration, Struct, Value
     and ListValue`), a repeated or mapped one of those (`repeated
-    google.protobuf.Timestamp fields aren't supported yet`), and a message
-    holding itself (`… holds itself, which isn't supported`);
+    google.protobuf.Timestamp fields aren't supported yet`), and a settable
+    field of a message holding itself (`… holds itself, which a Terraform
+    schema can't describe: …`);
   - in the elements of a settable `UNORDERED_LIST` field, an `OUTPUT_ONLY`
     field (`a field of an UNORDERED_LIST element can't be OUTPUT_ONLY`): the
     element the API answered with would differ from the one set, and a set
@@ -232,6 +233,15 @@ to the plugin or `internal/framework`.
   is validated, and an update names it, and an immutable one replaces the
   resource, only when the value changes. Numbers are doubles, so an integer
   beyond 2^53 is rounded.
+- A Terraform schema can't describe a message that holds itself, such as a
+  type whose list type holds its element's type. An output-only field closing
+  such a cycle (its message is already among those holding it) is a string of
+  its JSON, which `jsondecode` reads; everything above it stays typed. A
+  repeated field's is one array, and a map's one object. It is protojson's
+  form with the proto field names, as the attributes are named, compact and
+  with sorted keys: enums are names, and unset fields and default values are
+  left out. The elements of an `UNORDERED_LIST` field are sorted by their
+  JSON. An unset message is null.
 - A field with explicit presence (proto3 `optional`) that is `OPTIONAL` is
   optional and computed: left out, the API chooses it, and it can still be
   changed; removing it from the configuration keeps the current value

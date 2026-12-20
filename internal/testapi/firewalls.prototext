@@ -134,6 +134,8 @@ message_type {
   field { name: "ports" number: 2 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".test.firewalls.v1.PortRange" json_name: "ports" options { [google.api.field_behavior]: OPTIONAL } }
   field { name: "sources" number: 3 label: LABEL_REPEATED type: TYPE_STRING json_name: "sources" options { [google.api.field_behavior]: OPTIONAL } }
   field { name: "id" number: 4 label: LABEL_OPTIONAL type: TYPE_STRING json_name: "id" options { [google.api.field_behavior]: OUTPUT_ONLY } }
+  # An output-only message that holds itself.
+  field { name: "condition" number: 5 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".test.firewalls.v1.Condition" json_name: "condition" options { [google.api.field_behavior]: OUTPUT_ONLY } }
 }
 message_type {
   name: "PortRange"
@@ -379,6 +381,12 @@ message_type {
 message_type {
   name: "ConfigField"
   field { name: "default_value" number: 1 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.Value" json_name: "defaultValue" options { [google.api.field_behavior]: OUTPUT_ONLY } }
+}
+message_type {
+  name: "Condition"
+  field { name: "source_range" number: 1 label: LABEL_OPTIONAL type: TYPE_STRING json_name: "sourceRange" options { [google.api.field_behavior]: OUTPUT_ONLY } }
+  field { name: "all_of" number: 2 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.firewalls.v1.Condition" json_name: "allOf" options { [google.api.field_behavior]: OUTPUT_ONLY } }
+  field { name: "any_of" number: 3 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.firewalls.v1.Condition" json_name: "anyOf" options { [google.api.field_behavior]: OUTPUT_ONLY } }
 }
 # The comments the plugin reads: the size limit of Options.payload.
 source_code_info {

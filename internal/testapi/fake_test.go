@@ -185,7 +185,7 @@ func (f *fakeFirewalls) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 // settle sets what the API sets: the sets sorted, the rules' ids, the
-// peers' latencies, the status, a placement when there is none and its
+// peers' latencies, the first rule's condition, the status, a placement when there is none and its
 // host, and an options' tier and slots when they are left out.
 func (f *fakeFirewalls) settle(firewall *firewallsv1.Firewall) {
 	slices.Sort(firewall.Tags)
@@ -195,6 +195,13 @@ func (f *fakeFirewalls) settle(firewall *firewallsv1.Firewall) {
 	}
 	for i, rule := range firewall.GetRules() {
 		rule.Id = fmt.Sprintf("rule-%d", i+1)
+		rule.Condition = nil
+	}
+	if rules := firewall.GetRules(); len(rules) > 0 {
+		rules[0].Condition = &firewallsv1.Condition{AnyOf: []*firewallsv1.Condition{
+			{SourceRange: "10.0.0.0/8"},
+			{AllOf: []*firewallsv1.Condition{{SourceRange: "192.168.0.0/16"}}},
+		}}
 	}
 	if firewall.Placement == nil {
 		firewall.Placement = &firewallsv1.Placement{Group: "auto"}
