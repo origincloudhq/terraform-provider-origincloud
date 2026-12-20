@@ -299,7 +299,7 @@ func instanceSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"image_config": schema.StringAttribute{
-				MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object, as `LaunchTemplateData.image_config` describes it: checked at launch against `image_config_schema_version` of the family's schema and stored as given. Fixed at launch: a different block is a new instance. A JSON object, as `jsonencode` writes it and `jsondecode` reads it. Changing it replaces the instance.",
+				MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object, as `LaunchTemplateData.image_config` describes it; `GetImageFamily` returns the schema, in `config_schemas`. Checked at launch against `image_config_schema_version` of the family's schema and stored as given. Fixed at launch: a different block is a new instance. A JSON object, as `jsonencode` writes it and `jsondecode` reads it. Changing it replaces the instance.",
 				Optional:            true,
 				Computed:            true,
 				Validators:          []validator.String{framework.StructFormat()},
@@ -1027,7 +1027,7 @@ func instanceListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"image_config": schema1.StringAttribute{
-							MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object, as `LaunchTemplateData.image_config` describes it: checked at launch against `image_config_schema_version` of the family's schema and stored as given. Fixed at launch: a different block is a new instance. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+							MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object, as `LaunchTemplateData.image_config` describes it; `GetImageFamily` returns the schema, in `config_schemas`. Checked at launch against `image_config_schema_version` of the family's schema and stored as given. Fixed at launch: a different block is a new instance. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
 							Computed:            true,
 						},
 						"image_config_schema_version": schema1.Int64Attribute{
