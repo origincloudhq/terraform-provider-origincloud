@@ -5,6 +5,7 @@ package computev1beta1
 
 import (
 	context "context"
+	attr "github.com/hashicorp/terraform-plugin-framework/attr"
 	schema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	framework "github.com/origincloudhq/terraform-provider-origincloud/internal/framework"
@@ -24,6 +25,7 @@ type imageFamilyModel struct {
 	SupportEndTime types.String `tfsdk:"support_end_time"`
 	Available      types.Bool   `tfsdk:"available"`
 	Listed         types.Bool   `tfsdk:"listed"`
+	ConfigSchemas  types.List   `tfsdk:"config_schemas"`
 }
 
 func imageFamilySchema() schema.Schema {
@@ -70,8 +72,540 @@ func imageFamilySchema() schema.Schema {
 				MarkdownDescription: "Whether the family is offered for picking. A family that isn't listed is made for one purpose, such as the nodes of a Kubernetes cluster, and still launches by name.",
 				Computed:            true,
 			},
+			"config_schemas": schema.ListNestedAttribute{
+				MarkdownDescription: "The family's published configuration schema versions, oldest first: what the `image_config` block of an instance launched from the family's images may hold, and its launch rules. Each version accepts every block the one before it accepted; a published version never changes. Empty for a family without a schema. Returned by `GetImageFamily`, and left out by `ListImageFamilies`.",
+				Computed:            true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"version": schema.Int64Attribute{
+							MarkdownDescription: "The version: 1 for the family's first, then each one the version before it plus one.",
+							Computed:            true,
+						},
+						"fields": schema.ListNestedAttribute{
+							MarkdownDescription: "The block's top-level fields. The block itself is a JSON object, and a key no field names is refused.",
+							Computed:            true,
+							NestedObject: schema.NestedAttributeObject{
+								Attributes: map[string]schema.Attribute{
+									"name": schema.StringAttribute{
+										MarkdownDescription: "The field's key in its object: lowerCamelCase, unique among its siblings.",
+										Computed:            true,
+									},
+									"description": schema.StringAttribute{
+										MarkdownDescription: "What the field is for, for people.",
+										Computed:            true,
+									},
+									"required": schema.BoolAttribute{
+										MarkdownDescription: "Whether the field must be present.",
+										Computed:            true,
+									},
+									"default_value": schema.StringAttribute{
+										MarkdownDescription: "The value the image uses when the field is absent; unset when it has none. The platform never fills it into the block. A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it.",
+										Computed:            true,
+									},
+									"type": schema.SingleNestedAttribute{
+										MarkdownDescription: "What the field's value is.",
+										Computed:            true,
+										Attributes: map[string]schema.Attribute{
+											"string_type": schema.SingleNestedAttribute{
+												MarkdownDescription: "A JSON string.",
+												Computed:            true,
+												Attributes: map[string]schema.Attribute{
+													"max_length": schema.Int64Attribute{
+														MarkdownDescription: "The most characters the string may have; unset when there is no limit.",
+														Computed:            true,
+													},
+													"format": schema.StringAttribute{
+														MarkdownDescription: "The format the string must have. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.",
+														Computed:            true,
+													},
+													"refused_prefixes": schema.ListAttribute{
+														MarkdownDescription: "With `ABSOLUTE_PATH` only: paths refused, each with every path under it. `/` refuses only the root itself.",
+														Computed:            true,
+														ElementType:         types.StringType,
+													},
+													"enum_values": schema.ListAttribute{
+														MarkdownDescription: "The values the string may have; empty when it may have any.",
+														Computed:            true,
+														ElementType:         types.StringType,
+													},
+												},
+											},
+											"integer_type": schema.SingleNestedAttribute{
+												MarkdownDescription: "A JSON number with no fraction, from -(2^53 - 1) to 2^53 - 1.",
+												Computed:            true,
+												Attributes: map[string]schema.Attribute{
+													"minimum": schema.Int64Attribute{
+														MarkdownDescription: "The least value; unset when there is none but the type's.",
+														Computed:            true,
+													},
+													"maximum": schema.Int64Attribute{
+														MarkdownDescription: "The greatest value; unset when there is none but the type's.",
+														Computed:            true,
+													},
+												},
+											},
+											"boolean_type": schema.SingleNestedAttribute{
+												MarkdownDescription: "`true` or `false`.",
+												Computed:            true,
+												Attributes:          map[string]schema.Attribute{},
+											},
+											"list_type": schema.SingleNestedAttribute{
+												MarkdownDescription: "A JSON array.",
+												Computed:            true,
+												Attributes: map[string]schema.Attribute{
+													"element": schema.StringAttribute{
+														MarkdownDescription: "The type of each element. The message's JSON, as `jsondecode` reads it.",
+														Computed:            true,
+													},
+													"max_items": schema.Int64Attribute{
+														MarkdownDescription: "The most elements the list may have; unset when there is no limit.",
+														Computed:            true,
+													},
+													"unique_field": schema.StringAttribute{
+														MarkdownDescription: "The name of a field of the element objects whose values must differ between elements, such as `mountPath`; empty when there is none.",
+														Computed:            true,
+													},
+												},
+											},
+											"map_type": schema.SingleNestedAttribute{
+												MarkdownDescription: "A JSON object whose keys are free.",
+												Computed:            true,
+												Attributes: map[string]schema.Attribute{
+													"key_format": schema.StringAttribute{
+														MarkdownDescription: "The format every key must have; `FORMAT_UNSPECIFIED` for any key. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.",
+														Computed:            true,
+													},
+													"value": schema.StringAttribute{
+														MarkdownDescription: "The type of each value. The message's JSON, as `jsondecode` reads it.",
+														Computed:            true,
+													},
+													"max_entries": schema.Int64Attribute{
+														MarkdownDescription: "The most entries the map may have; unset when there is no limit.",
+														Computed:            true,
+													},
+												},
+											},
+											"object_type": schema.SingleNestedAttribute{
+												MarkdownDescription: "A JSON object with the keys its fields name.",
+												Computed:            true,
+												Attributes: map[string]schema.Attribute{
+													"fields": schema.StringAttribute{
+														MarkdownDescription: "The object's fields. A key no field names is refused. The list's JSON, an array of its messages, as `jsondecode` reads it.",
+														Computed:            true,
+													},
+													"exclusive_groups": schema.ListNestedAttribute{
+														MarkdownDescription: "The object's groups of fields of which exactly one is present.",
+														Computed:            true,
+														NestedObject: schema.NestedAttributeObject{
+															Attributes: map[string]schema.Attribute{
+																"name": schema.StringAttribute{
+																	MarkdownDescription: "The group's name: lowerCamelCase, unique in the object.",
+																	Computed:            true,
+																},
+																"fields": schema.ListAttribute{
+																	MarkdownDescription: "The names of the group's fields.",
+																	Computed:            true,
+																	ElementType:         types.StringType,
+																},
+															},
+														},
+													},
+												},
+											},
+											"reference_type": schema.SingleNestedAttribute{
+												MarkdownDescription: "The full name of another resource, or for a storage object a bucket's full name and a key.",
+												Computed:            true,
+												Attributes: map[string]schema.Attribute{
+													"kind": schema.StringAttribute{
+														MarkdownDescription: "What the reference names. One of `SECRET_VERSION`, `VOLUME`, `STORAGE_OBJECT`.",
+														Computed:            true,
+													},
+												},
+											},
+											"secret_or_string_type": schema.SingleNestedAttribute{
+												MarkdownDescription: "A JSON string, or `{\"secret\": \"<a secret version's full name>\"}` for a value kept in Secret Manager. The constraints apply to the string.",
+												Computed:            true,
+												Attributes: map[string]schema.Attribute{
+													"max_length": schema.Int64Attribute{
+														MarkdownDescription: "The most characters the string may have; unset when there is no limit.",
+														Computed:            true,
+													},
+													"format": schema.StringAttribute{
+														MarkdownDescription: "The format the string must have. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.",
+														Computed:            true,
+													},
+													"refused_prefixes": schema.ListAttribute{
+														MarkdownDescription: "With `ABSOLUTE_PATH` only: paths refused, each with every path under it. `/` refuses only the root itself.",
+														Computed:            true,
+														ElementType:         types.StringType,
+													},
+													"enum_values": schema.ListAttribute{
+														MarkdownDescription: "The values the string may have; empty when it may have any.",
+														Computed:            true,
+														ElementType:         types.StringType,
+													},
+												},
+											},
+										},
+									},
+								},
+							},
+						},
+						"launch_rules": schema.SingleNestedAttribute{
+							MarkdownDescription: "What a launch from an image of the version does with the block and the launch's other fields.",
+							Computed:            true,
+							Attributes: map[string]schema.Attribute{
+								"image_config": schema.StringAttribute{
+									MarkdownDescription: "The `image_config` block. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+									Computed:            true,
+								},
+								"key_pair": schema.StringAttribute{
+									MarkdownDescription: "The key pair. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+									Computed:            true,
+								},
+								"login_user": schema.StringAttribute{
+									MarkdownDescription: "The login user. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+									Computed:            true,
+								},
+								"user_data": schema.StringAttribute{
+									MarkdownDescription: "The user data. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+									Computed:            true,
+								},
+								"service_account": schema.StringAttribute{
+									MarkdownDescription: "The service account. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+									Computed:            true,
+								},
+							},
+						},
+						"json_schema": schema.StringAttribute{
+							MarkdownDescription: "The version's JSON Schema (draft 2020-12), derived from it, for editors and code generators. It checks less than the platform does: not that the elements of a list differ in their `unique_by` field, not the block's size, and not whether a referenced resource exists and may be read. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+							Computed:            true,
+						},
+					},
+				},
+			},
 		},
 	}
+}
+
+func imageFamily_ConfigSchemasAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"version":      types.Int64Type,
+		"fields":       types.ListType{ElemType: types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_FieldsAttrTypes()}},
+		"launch_rules": types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_LaunchRulesAttrTypes()},
+		"json_schema":  types.StringType,
+	}
+}
+
+func imageFamily_ConfigSchemasFromProto(p *v1beta1.ConfigSchema, prior types.Object) types.Object {
+	return types.ObjectValueMust(imageFamily_ConfigSchemasAttrTypes(), map[string]attr.Value{
+		"version":      types.Int64Value(int64(p.GetVersion())),
+		"fields":       framework.MessageList(imageFamily_ConfigSchemas_FieldsAttrTypes(), p.GetFields(), types.ListNull(types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_FieldsAttrTypes()}), imageFamily_ConfigSchemas_FieldsFromProto),
+		"launch_rules": framework.Object(p.GetLaunchRules(), types.ObjectNull(imageFamily_ConfigSchemas_LaunchRulesAttrTypes()), imageFamily_ConfigSchemas_LaunchRulesAttrTypes(), imageFamily_ConfigSchemas_LaunchRulesFromProto),
+		"json_schema":  framework.Struct(p.GetJsonSchema(), types.StringNull()),
+	})
+}
+
+func imageFamily_ConfigSchemasToProto(o types.Object) *v1beta1.ConfigSchema {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.ConfigSchema{}
+}
+
+func imageFamily_ConfigSchemas_FieldsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"name":          types.StringType,
+		"description":   types.StringType,
+		"required":      types.BoolType,
+		"default_value": types.StringType,
+		"type":          types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_TypeAttrTypes()},
+	}
+}
+
+func imageFamily_ConfigSchemas_FieldsFromProto(p *v1beta1.ConfigField, prior types.Object) types.Object {
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_FieldsAttrTypes(), map[string]attr.Value{
+		"name":          types.StringValue(p.GetName()),
+		"description":   types.StringValue(p.GetDescription()),
+		"required":      types.BoolValue(p.GetRequired()),
+		"default_value": framework.Value(p.GetDefaultValue(), types.StringNull()),
+		"type":          framework.Object(p.GetType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_TypeAttrTypes()), imageFamily_ConfigSchemas_Fields_TypeAttrTypes(), imageFamily_ConfigSchemas_Fields_TypeFromProto),
+	})
+}
+
+func imageFamily_ConfigSchemas_FieldsToProto(o types.Object) *v1beta1.ConfigField {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.ConfigField{}
+}
+
+func imageFamily_ConfigSchemas_Fields_TypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"string_type":           types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_StringTypeAttrTypes()},
+		"integer_type":          types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_IntegerTypeAttrTypes()},
+		"boolean_type":          types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_BooleanTypeAttrTypes()},
+		"list_type":             types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_ListTypeAttrTypes()},
+		"map_type":              types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_MapTypeAttrTypes()},
+		"object_type":           types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_ObjectTypeAttrTypes()},
+		"reference_type":        types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeAttrTypes()},
+		"secret_or_string_type": types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeAttrTypes()},
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_TypeFromProto(p *v1beta1.ConfigType, prior types.Object) types.Object {
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_TypeAttrTypes(), map[string]attr.Value{
+		"string_type":           framework.When(framework.Is[*v1beta1.ConfigType_StringType](p.GetKind()), framework.Object(p.GetStringType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_StringTypeAttrTypes()), imageFamily_ConfigSchemas_Fields_Type_StringTypeAttrTypes(), imageFamily_ConfigSchemas_Fields_Type_StringTypeFromProto), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_StringTypeAttrTypes())),
+		"integer_type":          framework.When(framework.Is[*v1beta1.ConfigType_IntegerType](p.GetKind()), framework.Object(p.GetIntegerType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_IntegerTypeAttrTypes()), imageFamily_ConfigSchemas_Fields_Type_IntegerTypeAttrTypes(), imageFamily_ConfigSchemas_Fields_Type_IntegerTypeFromProto), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_IntegerTypeAttrTypes())),
+		"boolean_type":          framework.When(framework.Is[*v1beta1.ConfigType_BooleanType](p.GetKind()), framework.Object(p.GetBooleanType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_BooleanTypeAttrTypes()), imageFamily_ConfigSchemas_Fields_Type_BooleanTypeAttrTypes(), imageFamily_ConfigSchemas_Fields_Type_BooleanTypeFromProto), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_BooleanTypeAttrTypes())),
+		"list_type":             framework.When(framework.Is[*v1beta1.ConfigType_ListType](p.GetKind()), framework.Object(p.GetListType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_ListTypeAttrTypes()), imageFamily_ConfigSchemas_Fields_Type_ListTypeAttrTypes(), imageFamily_ConfigSchemas_Fields_Type_ListTypeFromProto), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_ListTypeAttrTypes())),
+		"map_type":              framework.When(framework.Is[*v1beta1.ConfigType_MapType](p.GetKind()), framework.Object(p.GetMapType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_MapTypeAttrTypes()), imageFamily_ConfigSchemas_Fields_Type_MapTypeAttrTypes(), imageFamily_ConfigSchemas_Fields_Type_MapTypeFromProto), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_MapTypeAttrTypes())),
+		"object_type":           framework.When(framework.Is[*v1beta1.ConfigType_ObjectType](p.GetKind()), framework.Object(p.GetObjectType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_ObjectTypeAttrTypes()), imageFamily_ConfigSchemas_Fields_Type_ObjectTypeAttrTypes(), imageFamily_ConfigSchemas_Fields_Type_ObjectTypeFromProto), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_ObjectTypeAttrTypes())),
+		"reference_type":        framework.When(framework.Is[*v1beta1.ConfigType_ReferenceType](p.GetKind()), framework.Object(p.GetReferenceType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeAttrTypes()), imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeAttrTypes(), imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeFromProto), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeAttrTypes())),
+		"secret_or_string_type": framework.When(framework.Is[*v1beta1.ConfigType_SecretOrStringType](p.GetKind()), framework.Object(p.GetSecretOrStringType(), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeAttrTypes()), imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeAttrTypes(), imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeFromProto), types.ObjectNull(imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeAttrTypes())),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_TypeToProto(o types.Object) *v1beta1.ConfigType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.ConfigType{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_StringTypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"max_length":       types.Int64Type,
+		"format":           types.StringType,
+		"refused_prefixes": types.ListType{ElemType: types.StringType},
+		"enum_values":      types.ListType{ElemType: types.StringType},
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_StringTypeFromProto(p *v1beta1.StringType, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.StringType{}
+	}
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_StringTypeAttrTypes(), map[string]attr.Value{
+		"max_length":       framework.PresentInt32(p.MaxLength),
+		"format":           types.StringValue(p.GetFormat().String()),
+		"refused_prefixes": framework.StringList(p.GetRefusedPrefixes()),
+		"enum_values":      framework.StringList(p.GetEnumValues()),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_StringTypeToProto(o types.Object) *v1beta1.StringType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.StringType{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_IntegerTypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"minimum": types.Int64Type,
+		"maximum": types.Int64Type,
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_IntegerTypeFromProto(p *v1beta1.IntegerType, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.IntegerType{}
+	}
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_IntegerTypeAttrTypes(), map[string]attr.Value{
+		"minimum": framework.PresentInt64(p.Minimum),
+		"maximum": framework.PresentInt64(p.Maximum),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_IntegerTypeToProto(o types.Object) *v1beta1.IntegerType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.IntegerType{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_BooleanTypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_BooleanTypeFromProto(p *v1beta1.BooleanType, prior types.Object) types.Object {
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_BooleanTypeAttrTypes(), map[string]attr.Value{})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_BooleanTypeToProto(o types.Object) *v1beta1.BooleanType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.BooleanType{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ListTypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"element":      types.StringType,
+		"max_items":    types.Int64Type,
+		"unique_field": types.StringType,
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ListTypeFromProto(p *v1beta1.ListType, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.ListType{}
+	}
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_ListTypeAttrTypes(), map[string]attr.Value{
+		"element":      framework.MessageJSON(p.GetElement()),
+		"max_items":    framework.PresentInt32(p.MaxItems),
+		"unique_field": types.StringValue(p.GetUniqueField()),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ListTypeToProto(o types.Object) *v1beta1.ListType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.ListType{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_MapTypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"key_format":  types.StringType,
+		"value":       types.StringType,
+		"max_entries": types.Int64Type,
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_MapTypeFromProto(p *v1beta1.MapType, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.MapType{}
+	}
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_MapTypeAttrTypes(), map[string]attr.Value{
+		"key_format":  types.StringValue(p.GetKeyFormat().String()),
+		"value":       framework.MessageJSON(p.GetValue()),
+		"max_entries": framework.PresentInt32(p.MaxEntries),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_MapTypeToProto(o types.Object) *v1beta1.MapType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.MapType{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ObjectTypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"fields":           types.StringType,
+		"exclusive_groups": types.ListType{ElemType: types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_ObjectType_ExclusiveGroupsAttrTypes()}},
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ObjectTypeFromProto(p *v1beta1.ObjectType, prior types.Object) types.Object {
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_ObjectTypeAttrTypes(), map[string]attr.Value{
+		"fields":           framework.MessageListJSON(p.GetFields()),
+		"exclusive_groups": framework.MessageList(imageFamily_ConfigSchemas_Fields_Type_ObjectType_ExclusiveGroupsAttrTypes(), p.GetExclusiveGroups(), types.ListNull(types.ObjectType{AttrTypes: imageFamily_ConfigSchemas_Fields_Type_ObjectType_ExclusiveGroupsAttrTypes()}), imageFamily_ConfigSchemas_Fields_Type_ObjectType_ExclusiveGroupsFromProto),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ObjectTypeToProto(o types.Object) *v1beta1.ObjectType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.ObjectType{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ObjectType_ExclusiveGroupsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"name":   types.StringType,
+		"fields": types.ListType{ElemType: types.StringType},
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ObjectType_ExclusiveGroupsFromProto(p *v1beta1.ObjectType_ExclusiveGroup, prior types.Object) types.Object {
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_ObjectType_ExclusiveGroupsAttrTypes(), map[string]attr.Value{
+		"name":   types.StringValue(p.GetName()),
+		"fields": framework.StringList(p.GetFields()),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ObjectType_ExclusiveGroupsToProto(o types.Object) *v1beta1.ObjectType_ExclusiveGroup {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.ObjectType_ExclusiveGroup{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"kind": types.StringType,
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeFromProto(p *v1beta1.ReferenceType, prior types.Object) types.Object {
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeAttrTypes(), map[string]attr.Value{
+		"kind": types.StringValue(p.GetKind().String()),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_ReferenceTypeToProto(o types.Object) *v1beta1.ReferenceType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.ReferenceType{}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"max_length":       types.Int64Type,
+		"format":           types.StringType,
+		"refused_prefixes": types.ListType{ElemType: types.StringType},
+		"enum_values":      types.ListType{ElemType: types.StringType},
+	}
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeFromProto(p *v1beta1.StringType, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.StringType{}
+	}
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeAttrTypes(), map[string]attr.Value{
+		"max_length":       framework.PresentInt32(p.MaxLength),
+		"format":           types.StringValue(p.GetFormat().String()),
+		"refused_prefixes": framework.StringList(p.GetRefusedPrefixes()),
+		"enum_values":      framework.StringList(p.GetEnumValues()),
+	})
+}
+
+func imageFamily_ConfigSchemas_Fields_Type_SecretOrStringTypeToProto(o types.Object) *v1beta1.StringType {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.StringType{}
+}
+
+func imageFamily_ConfigSchemas_LaunchRulesAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"image_config":    types.StringType,
+		"key_pair":        types.StringType,
+		"login_user":      types.StringType,
+		"user_data":       types.StringType,
+		"service_account": types.StringType,
+	}
+}
+
+func imageFamily_ConfigSchemas_LaunchRulesFromProto(p *v1beta1.LaunchRules, prior types.Object) types.Object {
+	return types.ObjectValueMust(imageFamily_ConfigSchemas_LaunchRulesAttrTypes(), map[string]attr.Value{
+		"image_config":    types.StringValue(p.GetImageConfig().String()),
+		"key_pair":        types.StringValue(p.GetKeyPair().String()),
+		"login_user":      types.StringValue(p.GetLoginUser().String()),
+		"user_data":       types.StringValue(p.GetUserData().String()),
+		"service_account": types.StringValue(p.GetServiceAccount().String()),
+	})
+}
+
+func imageFamily_ConfigSchemas_LaunchRulesToProto(o types.Object) *v1beta1.LaunchRules {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.LaunchRules{}
 }
 
 func imageFamilyFromProto(p *v1beta1.ImageFamily, m *imageFamilyModel) error {
@@ -89,6 +623,7 @@ func imageFamilyFromProto(p *v1beta1.ImageFamily, m *imageFamilyModel) error {
 	m.SupportEndTime = framework.Timestamp(p.GetSupportEndTime(), types.StringNull())
 	m.Available = types.BoolValue(p.GetAvailable())
 	m.Listed = types.BoolValue(p.GetListed())
+	m.ConfigSchemas = framework.MessageList(imageFamily_ConfigSchemasAttrTypes(), p.GetConfigSchemas(), types.ListNull(types.ObjectType{AttrTypes: imageFamily_ConfigSchemasAttrTypes()}), imageFamily_ConfigSchemasFromProto)
 	return nil
 }
 
@@ -111,10 +646,10 @@ type imageFamilyListModel struct {
 
 func imageFamilyListSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "Lists every image family, including those no longer offered: check `available` before launching from one.",
+		MarkdownDescription: "Lists every image family, including those no longer offered: check `available` before launching from one. Leaves out each family's `config_schemas`, for size: `GetImageFamily` returns them.",
 		Attributes: map[string]schema.Attribute{
 			"image_families": schema.ListNestedAttribute{
-				MarkdownDescription: "Every image family, those not listed included, in the order the platform offers them.",
+				MarkdownDescription: "Every image family, those not listed included, in the order the platform offers them, each without its `config_schemas`.",
 				Computed:            true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -157,6 +692,218 @@ func imageFamilyListSchema() schema.Schema {
 						"listed": schema.BoolAttribute{
 							MarkdownDescription: "Whether the family is offered for picking. A family that isn't listed is made for one purpose, such as the nodes of a Kubernetes cluster, and still launches by name.",
 							Computed:            true,
+						},
+						"config_schemas": schema.ListNestedAttribute{
+							MarkdownDescription: "The family's published configuration schema versions, oldest first: what the `image_config` block of an instance launched from the family's images may hold, and its launch rules. Each version accepts every block the one before it accepted; a published version never changes. Empty for a family without a schema. Returned by `GetImageFamily`, and left out by `ListImageFamilies`.",
+							Computed:            true,
+							NestedObject: schema.NestedAttributeObject{
+								Attributes: map[string]schema.Attribute{
+									"version": schema.Int64Attribute{
+										MarkdownDescription: "The version: 1 for the family's first, then each one the version before it plus one.",
+										Computed:            true,
+									},
+									"fields": schema.ListNestedAttribute{
+										MarkdownDescription: "The block's top-level fields. The block itself is a JSON object, and a key no field names is refused.",
+										Computed:            true,
+										NestedObject: schema.NestedAttributeObject{
+											Attributes: map[string]schema.Attribute{
+												"name": schema.StringAttribute{
+													MarkdownDescription: "The field's key in its object: lowerCamelCase, unique among its siblings.",
+													Computed:            true,
+												},
+												"description": schema.StringAttribute{
+													MarkdownDescription: "What the field is for, for people.",
+													Computed:            true,
+												},
+												"required": schema.BoolAttribute{
+													MarkdownDescription: "Whether the field must be present.",
+													Computed:            true,
+												},
+												"default_value": schema.StringAttribute{
+													MarkdownDescription: "The value the image uses when the field is absent; unset when it has none. The platform never fills it into the block. A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it.",
+													Computed:            true,
+												},
+												"type": schema.SingleNestedAttribute{
+													MarkdownDescription: "What the field's value is.",
+													Computed:            true,
+													Attributes: map[string]schema.Attribute{
+														"string_type": schema.SingleNestedAttribute{
+															MarkdownDescription: "A JSON string.",
+															Computed:            true,
+															Attributes: map[string]schema.Attribute{
+																"max_length": schema.Int64Attribute{
+																	MarkdownDescription: "The most characters the string may have; unset when there is no limit.",
+																	Computed:            true,
+																},
+																"format": schema.StringAttribute{
+																	MarkdownDescription: "The format the string must have. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.",
+																	Computed:            true,
+																},
+																"refused_prefixes": schema.ListAttribute{
+																	MarkdownDescription: "With `ABSOLUTE_PATH` only: paths refused, each with every path under it. `/` refuses only the root itself.",
+																	Computed:            true,
+																	ElementType:         types.StringType,
+																},
+																"enum_values": schema.ListAttribute{
+																	MarkdownDescription: "The values the string may have; empty when it may have any.",
+																	Computed:            true,
+																	ElementType:         types.StringType,
+																},
+															},
+														},
+														"integer_type": schema.SingleNestedAttribute{
+															MarkdownDescription: "A JSON number with no fraction, from -(2^53 - 1) to 2^53 - 1.",
+															Computed:            true,
+															Attributes: map[string]schema.Attribute{
+																"minimum": schema.Int64Attribute{
+																	MarkdownDescription: "The least value; unset when there is none but the type's.",
+																	Computed:            true,
+																},
+																"maximum": schema.Int64Attribute{
+																	MarkdownDescription: "The greatest value; unset when there is none but the type's.",
+																	Computed:            true,
+																},
+															},
+														},
+														"boolean_type": schema.SingleNestedAttribute{
+															MarkdownDescription: "`true` or `false`.",
+															Computed:            true,
+															Attributes:          map[string]schema.Attribute{},
+														},
+														"list_type": schema.SingleNestedAttribute{
+															MarkdownDescription: "A JSON array.",
+															Computed:            true,
+															Attributes: map[string]schema.Attribute{
+																"element": schema.StringAttribute{
+																	MarkdownDescription: "The type of each element. The message's JSON, as `jsondecode` reads it.",
+																	Computed:            true,
+																},
+																"max_items": schema.Int64Attribute{
+																	MarkdownDescription: "The most elements the list may have; unset when there is no limit.",
+																	Computed:            true,
+																},
+																"unique_field": schema.StringAttribute{
+																	MarkdownDescription: "The name of a field of the element objects whose values must differ between elements, such as `mountPath`; empty when there is none.",
+																	Computed:            true,
+																},
+															},
+														},
+														"map_type": schema.SingleNestedAttribute{
+															MarkdownDescription: "A JSON object whose keys are free.",
+															Computed:            true,
+															Attributes: map[string]schema.Attribute{
+																"key_format": schema.StringAttribute{
+																	MarkdownDescription: "The format every key must have; `FORMAT_UNSPECIFIED` for any key. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.",
+																	Computed:            true,
+																},
+																"value": schema.StringAttribute{
+																	MarkdownDescription: "The type of each value. The message's JSON, as `jsondecode` reads it.",
+																	Computed:            true,
+																},
+																"max_entries": schema.Int64Attribute{
+																	MarkdownDescription: "The most entries the map may have; unset when there is no limit.",
+																	Computed:            true,
+																},
+															},
+														},
+														"object_type": schema.SingleNestedAttribute{
+															MarkdownDescription: "A JSON object with the keys its fields name.",
+															Computed:            true,
+															Attributes: map[string]schema.Attribute{
+																"fields": schema.StringAttribute{
+																	MarkdownDescription: "The object's fields. A key no field names is refused. The list's JSON, an array of its messages, as `jsondecode` reads it.",
+																	Computed:            true,
+																},
+																"exclusive_groups": schema.ListNestedAttribute{
+																	MarkdownDescription: "The object's groups of fields of which exactly one is present.",
+																	Computed:            true,
+																	NestedObject: schema.NestedAttributeObject{
+																		Attributes: map[string]schema.Attribute{
+																			"name": schema.StringAttribute{
+																				MarkdownDescription: "The group's name: lowerCamelCase, unique in the object.",
+																				Computed:            true,
+																			},
+																			"fields": schema.ListAttribute{
+																				MarkdownDescription: "The names of the group's fields.",
+																				Computed:            true,
+																				ElementType:         types.StringType,
+																			},
+																		},
+																	},
+																},
+															},
+														},
+														"reference_type": schema.SingleNestedAttribute{
+															MarkdownDescription: "The full name of another resource, or for a storage object a bucket's full name and a key.",
+															Computed:            true,
+															Attributes: map[string]schema.Attribute{
+																"kind": schema.StringAttribute{
+																	MarkdownDescription: "What the reference names. One of `SECRET_VERSION`, `VOLUME`, `STORAGE_OBJECT`.",
+																	Computed:            true,
+																},
+															},
+														},
+														"secret_or_string_type": schema.SingleNestedAttribute{
+															MarkdownDescription: "A JSON string, or `{\"secret\": \"<a secret version's full name>\"}` for a value kept in Secret Manager. The constraints apply to the string.",
+															Computed:            true,
+															Attributes: map[string]schema.Attribute{
+																"max_length": schema.Int64Attribute{
+																	MarkdownDescription: "The most characters the string may have; unset when there is no limit.",
+																	Computed:            true,
+																},
+																"format": schema.StringAttribute{
+																	MarkdownDescription: "The format the string must have. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.",
+																	Computed:            true,
+																},
+																"refused_prefixes": schema.ListAttribute{
+																	MarkdownDescription: "With `ABSOLUTE_PATH` only: paths refused, each with every path under it. `/` refuses only the root itself.",
+																	Computed:            true,
+																	ElementType:         types.StringType,
+																},
+																"enum_values": schema.ListAttribute{
+																	MarkdownDescription: "The values the string may have; empty when it may have any.",
+																	Computed:            true,
+																	ElementType:         types.StringType,
+																},
+															},
+														},
+													},
+												},
+											},
+										},
+									},
+									"launch_rules": schema.SingleNestedAttribute{
+										MarkdownDescription: "What a launch from an image of the version does with the block and the launch's other fields.",
+										Computed:            true,
+										Attributes: map[string]schema.Attribute{
+											"image_config": schema.StringAttribute{
+												MarkdownDescription: "The `image_config` block. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+												Computed:            true,
+											},
+											"key_pair": schema.StringAttribute{
+												MarkdownDescription: "The key pair. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+												Computed:            true,
+											},
+											"login_user": schema.StringAttribute{
+												MarkdownDescription: "The login user. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+												Computed:            true,
+											},
+											"user_data": schema.StringAttribute{
+												MarkdownDescription: "The user data. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+												Computed:            true,
+											},
+											"service_account": schema.StringAttribute{
+												MarkdownDescription: "The service account. One of `ALLOWED`, `REFUSED`, `REQUIRED`.",
+												Computed:            true,
+											},
+										},
+									},
+									"json_schema": schema.StringAttribute{
+										MarkdownDescription: "The version's JSON Schema (draft 2020-12), derived from it, for editors and code generators. It checks less than the platform does: not that the elements of a list differ in their `unique_by` field, not the block's size, and not whether a referenced resource exists and may be read. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+										Computed:            true,
+									},
+								},
+							},
 						},
 					},
 				},

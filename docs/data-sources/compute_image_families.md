@@ -3,12 +3,12 @@
 page_title: "origincloud_compute_image_families Data Source - origincloud"
 subcategory: ""
 description: |-
-  Lists every image family, including those no longer offered: check available before launching from one.
+  Lists every image family, including those no longer offered: check available before launching from one. Leaves out each family's config_schemas, for size: GetImageFamily returns them.
 ---
 
 # origincloud_compute_image_families (Data Source)
 
-Lists every image family, including those no longer offered: check `available` before launching from one.
+Lists every image family, including those no longer offered: check `available` before launching from one. Leaves out each family's `config_schemas`, for size: `GetImageFamily` returns them.
 
 
 
@@ -17,7 +17,7 @@ Lists every image family, including those no longer offered: check `available` b
 
 ### Read-Only
 
-- `image_families` (Attributes List) Every image family, those not listed included, in the order the platform offers them. (see [below for nested schema](#nestedatt--image_families))
+- `image_families` (Attributes List) Every image family, those not listed included, in the order the platform offers them, each without its `config_schemas`. (see [below for nested schema](#nestedatt--image_families))
 
 <a id="nestedatt--image_families"></a>
 ### Nested Schema for `image_families`
@@ -25,6 +25,7 @@ Lists every image family, including those no longer offered: check `available` b
 Read-Only:
 
 - `available` (Boolean) Whether an instance can be launched from the family now. Instances launched from a family no longer offered are unaffected.
+- `config_schemas` (Attributes List) The family's published configuration schema versions, oldest first: what the `image_config` block of an instance launched from the family's images may hold, and its launch rules. Each version accepts every block the one before it accepted; a published version never changes. Empty for a family without a schema. Returned by `GetImageFamily`, and left out by `ListImageFamilies`. (see [below for nested schema](#nestedatt--image_families--config_schemas))
 - `description` (String) What the family's images hold.
 - `display_name` (String) The name the console shows.
 - `id` (String) The image family's full resource name, `//compute.origincloudapis.eu/imageFamilies/{image_family}`: what an argument that refers to the image family takes. `name` is the relative name, without the host.
@@ -34,3 +35,132 @@ Read-Only:
 - `os_version` (String) The release, such as `24.04`.
 - `support_end_time` (String) When the vendor stops supporting the release; empty when no date is known. Advisory: launches aren't refused after it. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `vendor` (String) Who publishes the release, such as `Canonical`.
+
+<a id="nestedatt--image_families--config_schemas"></a>
+### Nested Schema for `image_families.config_schemas`
+
+Read-Only:
+
+- `fields` (Attributes List) The block's top-level fields. The block itself is a JSON object, and a key no field names is refused. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields))
+- `json_schema` (String) The version's JSON Schema (draft 2020-12), derived from it, for editors and code generators. It checks less than the platform does: not that the elements of a list differ in their `unique_by` field, not the block's size, and not whether a referenced resource exists and may be read. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.
+- `launch_rules` (Attributes) What a launch from an image of the version does with the block and the launch's other fields. (see [below for nested schema](#nestedatt--image_families--config_schemas--launch_rules))
+- `version` (Number) The version: 1 for the family's first, then each one the version before it plus one.
+
+<a id="nestedatt--image_families--config_schemas--fields"></a>
+### Nested Schema for `image_families.config_schemas.fields`
+
+Read-Only:
+
+- `default_value` (String) The value the image uses when the field is absent; unset when it has none. The platform never fills it into the block. A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it.
+- `description` (String) What the field is for, for people.
+- `name` (String) The field's key in its object: lowerCamelCase, unique among its siblings.
+- `required` (Boolean) Whether the field must be present.
+- `type` (Attributes) What the field's value is. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type))
+
+<a id="nestedatt--image_families--config_schemas--fields--type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type`
+
+Read-Only:
+
+- `boolean_type` (Attributes) `true` or `false`. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--boolean_type))
+- `integer_type` (Attributes) A JSON number with no fraction, from -(2^53 - 1) to 2^53 - 1. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--integer_type))
+- `list_type` (Attributes) A JSON array. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--list_type))
+- `map_type` (Attributes) A JSON object whose keys are free. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--map_type))
+- `object_type` (Attributes) A JSON object with the keys its fields name. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--object_type))
+- `reference_type` (Attributes) The full name of another resource, or for a storage object a bucket's full name and a key. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--reference_type))
+- `secret_or_string_type` (Attributes) A JSON string, or `{"secret": "<a secret version's full name>"}` for a value kept in Secret Manager. The constraints apply to the string. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--secret_or_string_type))
+- `string_type` (Attributes) A JSON string. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--string_type))
+
+<a id="nestedatt--image_families--config_schemas--fields--type--boolean_type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.boolean_type`
+
+
+<a id="nestedatt--image_families--config_schemas--fields--type--integer_type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.integer_type`
+
+Read-Only:
+
+- `maximum` (Number) The greatest value; unset when there is none but the type's.
+- `minimum` (Number) The least value; unset when there is none but the type's.
+
+
+<a id="nestedatt--image_families--config_schemas--fields--type--list_type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.list_type`
+
+Read-Only:
+
+- `element` (String) The type of each element. The message's JSON, as `jsondecode` reads it.
+- `max_items` (Number) The most elements the list may have; unset when there is no limit.
+- `unique_field` (String) The name of a field of the element objects whose values must differ between elements, such as `mountPath`; empty when there is none.
+
+
+<a id="nestedatt--image_families--config_schemas--fields--type--map_type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.map_type`
+
+Read-Only:
+
+- `key_format` (String) The format every key must have; `FORMAT_UNSPECIFIED` for any key. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.
+- `max_entries` (Number) The most entries the map may have; unset when there is no limit.
+- `value` (String) The type of each value. The message's JSON, as `jsondecode` reads it.
+
+
+<a id="nestedatt--image_families--config_schemas--fields--type--object_type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.object_type`
+
+Read-Only:
+
+- `exclusive_groups` (Attributes List) The object's groups of fields of which exactly one is present. (see [below for nested schema](#nestedatt--image_families--config_schemas--fields--type--object_type--exclusive_groups))
+- `fields` (String) The object's fields. A key no field names is refused. The list's JSON, an array of its messages, as `jsondecode` reads it.
+
+<a id="nestedatt--image_families--config_schemas--fields--type--object_type--exclusive_groups"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.object_type.exclusive_groups`
+
+Read-Only:
+
+- `fields` (List of String) The names of the group's fields.
+- `name` (String) The group's name: lowerCamelCase, unique in the object.
+
+
+
+<a id="nestedatt--image_families--config_schemas--fields--type--reference_type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.reference_type`
+
+Read-Only:
+
+- `kind` (String) What the reference names. One of `SECRET_VERSION`, `VOLUME`, `STORAGE_OBJECT`.
+
+
+<a id="nestedatt--image_families--config_schemas--fields--type--secret_or_string_type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.secret_or_string_type`
+
+Read-Only:
+
+- `enum_values` (List of String) The values the string may have; empty when it may have any.
+- `format` (String) The format the string must have. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.
+- `max_length` (Number) The most characters the string may have; unset when there is no limit.
+- `refused_prefixes` (List of String) With `ABSOLUTE_PATH` only: paths refused, each with every path under it. `/` refuses only the root itself.
+
+
+<a id="nestedatt--image_families--config_schemas--fields--type--string_type"></a>
+### Nested Schema for `image_families.config_schemas.fields.type.string_type`
+
+Read-Only:
+
+- `enum_values` (List of String) The values the string may have; empty when it may have any.
+- `format` (String) The format the string must have. One of `ENV_NAME`, `ABSOLUTE_PATH`, `FILE_NAME`, `OCI_REFERENCE`, `UID_GID`, `DURATION`.
+- `max_length` (Number) The most characters the string may have; unset when there is no limit.
+- `refused_prefixes` (List of String) With `ABSOLUTE_PATH` only: paths refused, each with every path under it. `/` refuses only the root itself.
+
+
+
+
+<a id="nestedatt--image_families--config_schemas--launch_rules"></a>
+### Nested Schema for `image_families.config_schemas.launch_rules`
+
+Read-Only:
+
+- `image_config` (String) The `image_config` block. One of `ALLOWED`, `REFUSED`, `REQUIRED`.
+- `key_pair` (String) The key pair. One of `ALLOWED`, `REFUSED`, `REQUIRED`.
+- `login_user` (String) The login user. One of `ALLOWED`, `REFUSED`, `REQUIRED`.
+- `service_account` (String) The service account. One of `ALLOWED`, `REFUSED`, `REQUIRED`.
+- `user_data` (String) The user data. One of `ALLOWED`, `REFUSED`, `REQUIRED`.
