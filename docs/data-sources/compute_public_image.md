@@ -34,7 +34,7 @@ One of the platform's images, in one zone.
 - `root_device` (String) The device name of the disk the image boots from.
 - `source_sha256` (String) The SHA-256 of the file at `source_uri` as it was downloaded, before any conversion: 64 lowercase hex digits, comparable with the vendor's `SHA256SUMS`. Set with `source_uri`, and empty without it.
 - `source_uri` (String) The URL the image's disk file was downloaded from when the image was made. Empty for an image that doesn't record one.
-- `state` (String) Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.
+- `state` (String) Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`, `PENDING`, `FAILED`.
 
 <a id="nestedatt--block_devices"></a>
 ### Nested Schema for `block_devices`
