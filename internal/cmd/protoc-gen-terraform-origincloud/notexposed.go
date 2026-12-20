@@ -22,17 +22,26 @@ import (
 // Each declaration is
 // checked against the API when generating: one whose type is missing fails
 // generation. A declaration of a package the API doesn't have yet is left
-// until it does, as a secret is.
+// until it does, as a secret is, and so is one marked ahead of the API, of
+// a type it doesn't have yet.
 type notExposed struct {
 	// resource is the message, such as
 	// origincloud.compute.v1beta1.InstanceUserData.
 	resource protoreflect.FullName
 	// reason says why Terraform has no resource or data source for it.
 	reason string
+	// ahead marks a declaration made before the API has the type, so that
+	// the API change can pass this check, as for a method not managed
+	// (methods.go): while no service has the type it is skipped, once it
+	// has, it is checked like any other. An unmarked declaration of a
+	// missing type fails. Remove the mark when the provider is regenerated
+	// against an API that has it.
+	ahead bool
 }
 
 var typesNotExposed = []notExposed{
-	{"origincloud.compute.v1beta1.InstanceUserData", "only a permission of its own reads it, which origincloud_compute_instance uses where it needs the value, rather than a data source that puts it in the state of every configuration that reads it"},
+	{"origincloud.compute.v1beta1.InstanceUserData", "only a permission of its own reads it, which origincloud_compute_instance uses where it needs the value, rather than a data source that puts it in the state of every configuration that reads it", false},
+	{"origincloud.objectstorage.v1beta1.BucketVersioning", "a bucket's versioning, which no resource manages yet; read it with the CLI or the API", true},
 }
 
 // notExposedFound are the types not exposed that the API has.
@@ -56,7 +65,7 @@ func checkNotExposedFound(files []*protogen.File) error {
 		published := slices.ContainsFunc(files, func(f *protogen.File) bool {
 			return strings.HasPrefix(string(n.resource), string(f.Desc.Package())+".")
 		})
-		if published && !notExposedFound[n.resource] {
+		if published && !notExposedFound[n.resource] && !n.ahead {
 			return fmt.Errorf("not exposed: no resource type %s", n.resource)
 		}
 	}

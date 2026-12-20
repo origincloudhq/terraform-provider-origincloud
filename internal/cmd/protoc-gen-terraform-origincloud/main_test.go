@@ -1753,19 +1753,48 @@ func TestATypeNotExposedGetsNothing(t *testing.T) {
 		name     string
 		resource protoreflect.FullName
 		want     string // empty: generation succeeds
+		ahead    bool
 	}{
-		{"no such type", "test.widgets.v1.Gizmo", "not exposed: no resource type test.widgets.v1.Gizmo"},
-		{"a package the API hasn't yet", "test.gizmos.v1.Gizmo", ""},
-		{"declared", "test.widgets.v1.Widget", "test.widgets.v1.WidgetService.GetWidget: no resource or data source calls it, and it isn't declared not managed by Terraform"},
+		{"no such type", "test.widgets.v1.Gizmo", "not exposed: no resource type test.widgets.v1.Gizmo", false},
+		{"ahead of the API", "test.widgets.v1.Gizmo", "", true},
+		{"a package the API hasn't yet", "test.gizmos.v1.Gizmo", "", false},
+		{"declared", "test.widgets.v1.Widget", "test.widgets.v1.WidgetService.GetWidget: no resource or data source calls it, and it isn't declared not managed by Terraform", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			saved := typesNotExposed
-			typesNotExposed = []notExposed{{tc.resource, "a test"}}
+			typesNotExposed = []notExposed{{tc.resource, "a test", tc.ahead}}
 			t.Cleanup(func() { typesNotExposed = saved })
 			_, failure := run(t, nil)
 			if tc.want == "" && failure != "" || !strings.Contains(failure, tc.want) {
 				t.Errorf("generation failed with %q, want %q", failure, tc.want)
 			}
 		})
+	}
+}
+
+// A read-only singleton and the methods that read and set it, declared not
+// exposed and not managed ahead of the API, pass generation both before the
+// API has them and once it does, and get no resource or data source.
+func TestASingletonDeclaredAheadPassesBeforeAndAfterTheAPIHasIt(t *testing.T) {
+	field := `field { name: "limit" number: 2 label: LABEL_OPTIONAL type: TYPE_INT64 options { [google.api.field_behavior]: OUTPUT_ONLY } }`
+	setSettings := `name: "SetSettings" input_type: ".test.widgets.v1.NameRequest" output_type: ".test.widgets.v1.Settings"`
+	savedExposed, savedMethods := typesNotExposed, methodsNotManaged
+	t.Cleanup(func() { typesNotExposed, methodsNotManaged = savedExposed, savedMethods })
+	typesNotExposed = []notExposed{{"test.widgets.v1.Settings", "a test", true}}
+	methodsNotManaged = []notManaged{
+		{"test.widgets.v1.WidgetService.GetSettings", "a test", true},
+		{"test.widgets.v1.WidgetService.SetSettings", "a test", true},
+	}
+	notExposedFound = map[protoreflect.FullName]bool{}
+	if _, failure := run(t, nil); failure != "" {
+		t.Errorf("before the API has them: %s", failure)
+	}
+	notExposedFound = map[protoreflect.FullName]bool{}
+	files, failure := run(t, withSingleton(field, getSettings, setSettings))
+	if failure != "" {
+		t.Fatalf("once the API has them: %s", failure)
+	}
+	if strings.Contains(files["internal/services/widgetsv1/services.gen.go"], "settings") {
+		t.Error("a type declared not exposed got a resource or data source")
 	}
 }
