@@ -214,3 +214,55 @@ func TestAnImportedKeyHasNoSecret(t *testing.T) {
 		},
 	})
 }
+
+// The settable JSON values are written as the configuration likes, and only
+// another value changes them.
+func TestKeyJSONValues(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeFirewalls(t)
+	step := func(body string, action plancheck.ResourceActionType, check ...resource.TestCheckFunc) resource.TestStep {
+		return resource.TestStep{
+			Config: keyConfig(fake, body),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectResourceAction(key, action),
+			}},
+			Check: resource.ComposeAggregateTestCheckFunc(check...),
+		}
+	}
+	const attributes = `attributes = "{ \"b\": 1.0, \"a\": [] }"`
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{
+				Config:      keyConfig(fake, `attributes = jsonencode([1])`),
+				ExpectError: regexp.MustCompile(`value must be a JSON object`),
+			},
+			// Kept as written, with no change planned after the apply.
+			step(attributes+`
+  steps = jsonencode([1, "two"])
+  limit = jsonencode({ max = 3 })`, plancheck.ResourceActionCreate,
+				resource.TestCheckResourceAttr(key, "attributes", `{ "b": 1.0, "a": [] }`),
+				resource.TestCheckResourceAttr(key, "steps", `[1,"two"]`),
+				resource.TestCheckResourceAttr(key, "limit", `{"max":3}`),
+			),
+			// Another value updates, naming only its field.
+			step(attributes+`
+  steps = jsonencode([2])
+  limit = jsonencode({ max = 3 })`, plancheck.ResourceActionUpdate,
+				keyMask(fake, "steps"),
+				resource.TestCheckResourceAttr(key, "steps", `[2]`),
+			),
+			// The immutable one, left out, keeps its value.
+			step(attributes+`
+  steps = jsonencode([2])`, plancheck.ResourceActionNoop,
+				resource.TestCheckResourceAttr(key, "limit", `{"max":3}`),
+			),
+			// Another value of it replaces the key.
+			step(attributes+`
+  steps = jsonencode([2])
+  limit = jsonencode(4)`, plancheck.ResourceActionReplace,
+				resource.TestCheckResourceAttr(key, "limit", "4"),
+			),
+		},
+	})
+}

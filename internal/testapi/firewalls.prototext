@@ -15,7 +15,7 @@ package: "test.firewalls.v1"
 dependency: [
   "google/api/client.proto", "google/api/field_behavior.proto", "google/api/resource.proto",
   "google/longrunning/operations.proto", "google/protobuf/empty.proto", "google/protobuf/field_mask.proto",
-  "google/protobuf/timestamp.proto", "google/protobuf/duration.proto", "google/api/annotations.proto"
+  "google/protobuf/timestamp.proto", "google/protobuf/duration.proto", "google/protobuf/struct.proto", "google/api/annotations.proto"
 ]
 syntax: "proto3"
 options { go_package: "github.com/origincloudhq/terraform-provider-origincloud/internal/testapi/firewallsv1;firewallsv1" }
@@ -113,6 +113,8 @@ message_type {
   field { name: "peers" number: 12 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.firewalls.v1.Peer" json_name: "peers" options { [google.api.field_behavior]: IMMUTABLE } }
   # A map of strings.
   field { name: "annotations" number: 13 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.firewalls.v1.Firewall.AnnotationsEntry" json_name: "annotations" options { [google.api.field_behavior]: OPTIONAL } }
+  # Output-only JSON values, nested in repeated messages.
+  field { name: "config_schemas" number: 14 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.firewalls.v1.ConfigSchema" json_name: "configSchemas" options { [google.api.field_behavior]: OUTPUT_ONLY } }
   nested_type {
     name: "AnnotationsEntry"
     options { map_entry: true }
@@ -214,6 +216,10 @@ message_type {
   field { name: "region" number: 17 label: LABEL_OPTIONAL type: TYPE_STRING json_name: "region" oneof_index: 2 options { [google.api.field_behavior]: OPTIONAL } }
   # A message field marked optional: an object the API may choose.
   field { name: "primary" number: 18 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".test.firewalls.v1.Window" json_name: "primary" oneof_index: 5 proto3_optional: true options { [google.api.field_behavior]: OPTIONAL } }
+  # JSON values, settable.
+  field { name: "attributes" number: 20 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.Struct" json_name: "attributes" options { [google.api.field_behavior]: OPTIONAL } }
+  field { name: "steps" number: 21 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.ListValue" json_name: "steps" options { [google.api.field_behavior]: OPTIONAL } }
+  field { name: "limit" number: 22 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.Value" json_name: "limit" options { [google.api.field_behavior]: IMMUTABLE } }
   oneof_decl { name: "source" }
   oneof_decl { name: "usage" }
   oneof_decl { name: "target" }
@@ -365,6 +371,15 @@ message_type {
   field { name: "update_mask" number: 2 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.FieldMask" json_name: "updateMask" }
 }
 
+message_type {
+  name: "ConfigSchema"
+  field { name: "json_schema" number: 1 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.Struct" json_name: "jsonSchema" options { [google.api.field_behavior]: OUTPUT_ONLY } }
+  field { name: "fields" number: 2 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.firewalls.v1.ConfigField" json_name: "fields" options { [google.api.field_behavior]: OUTPUT_ONLY } }
+}
+message_type {
+  name: "ConfigField"
+  field { name: "default_value" number: 1 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.Value" json_name: "defaultValue" options { [google.api.field_behavior]: OUTPUT_ONLY } }
+}
 # The comments the plugin reads: the size limit of Options.payload.
 source_code_info {
   location {

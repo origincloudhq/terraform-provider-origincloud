@@ -2,6 +2,7 @@ package main
 
 import (
 	"go/format"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -16,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/descriptorpb"
 	_ "google.golang.org/protobuf/types/known/emptypb"
 	_ "google.golang.org/protobuf/types/known/fieldmaskpb"
+	_ "google.golang.org/protobuf/types/known/structpb"
 	_ "google.golang.org/protobuf/types/known/timestamppb"
 	"google.golang.org/protobuf/types/pluginpb"
 )
@@ -1034,9 +1036,9 @@ func TestUnsupportedFieldsFailGeneration(t *testing.T) {
 			want: "Widget: field spec: Spec: field name: a nested message's field can't be an IDENTIFIER",
 		},
 		{
-			name:   "a google.protobuf message other than Timestamp and Duration",
+			name:   "a google.protobuf message that has no string form",
 			change: withField("Widget", `name: "mask" number: 9 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.FieldMask" `+optional),
-			want:   "Widget: field mask: google.protobuf.FieldMask fields aren't supported yet, of google.protobuf only Timestamp and Duration",
+			want:   "Widget: field mask: google.protobuf.FieldMask fields aren't supported yet, of google.protobuf only Timestamp, Duration, Struct, Value and ListValue",
 		},
 		{
 			name:   "another package's message",
@@ -1075,6 +1077,32 @@ func TestUnsupportedFieldsFailGeneration(t *testing.T) {
 			if !strings.Contains(failure, tc.want) {
 				t.Errorf("generation failed with %q, want %q", failure, tc.want)
 			}
+		})
+	}
+}
+
+// Struct, Value and ListValue fields are JSON strings, here output only and
+// nested in repeated messages.
+func TestJSONFieldsAreStrings(t *testing.T) {
+	for _, tc := range []struct{ kind, description string }{
+		{"Struct", "A JSON object, as `jsonencode` writes it and `jsondecode` reads it."},
+		{"Value", "A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it."},
+		{"ListValue", "A JSON array, as `jsonencode` writes it and `jsondecode` reads it."},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			files, failure := run(t, func(file *descriptorpb.FileDescriptorProto) {
+				file.Dependency = append(file.Dependency, "google/protobuf/struct.proto")
+				withField("Widget", `name: "schemas" number: 9 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.widgets.v1.Schema" options { [google.api.field_behavior]: OUTPUT_ONLY }`,
+					`name: "Schema" field { name: "fields" number: 1 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.widgets.v1.Field" options { [google.api.field_behavior]: OUTPUT_ONLY } }`,
+					`name: "Field" field { name: "default_value" number: 1 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".google.protobuf.`+tc.kind+`" options { [google.api.field_behavior]: OUTPUT_ONLY } }`)(file)
+			})
+			if failure != "" {
+				t.Fatal(failure)
+			}
+			contains(t, "widget.gen.go", files["internal/services/widgetsv1/widget.gen.go"],
+				`"default_value": schema.StringAttribute{ MarkdownDescription: `+strconv.Quote(tc.description)+`, Computed: true, },`,
+				`"default_value": framework.`+tc.kind+`(p.GetDefaultValue(), types.StringNull()),`,
+			)
 		})
 	}
 }

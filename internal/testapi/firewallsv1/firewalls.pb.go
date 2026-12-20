@@ -14,6 +14,7 @@ import (
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
+	structpb "google.golang.org/protobuf/types/known/structpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -143,6 +144,7 @@ type Firewall struct {
 	Options       *Options               `protobuf:"bytes,11,opt,name=options,proto3" json:"options,omitempty"`
 	Peers         []*Peer                `protobuf:"bytes,12,rep,name=peers,proto3" json:"peers,omitempty"`
 	Annotations   map[string]string      `protobuf:"bytes,13,rep,name=annotations,proto3" json:"annotations,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	ConfigSchemas []*ConfigSchema        `protobuf:"bytes,14,rep,name=config_schemas,json=configSchemas,proto3" json:"config_schemas,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -264,6 +266,13 @@ func (x *Firewall) GetPeers() []*Peer {
 func (x *Firewall) GetAnnotations() map[string]string {
 	if x != nil {
 		return x.Annotations
+	}
+	return nil
+}
+
+func (x *Firewall) GetConfigSchemas() []*ConfigSchema {
+	if x != nil {
+		return x.ConfigSchemas
 	}
 	return nil
 }
@@ -872,8 +881,11 @@ type Key struct {
 	//
 	//	*Key_Zone
 	//	*Key_Region
-	Target        isKey_Target `protobuf_oneof:"target"`
-	Primary       *Window      `protobuf:"bytes,18,opt,name=primary,proto3,oneof" json:"primary,omitempty"`
+	Target        isKey_Target        `protobuf_oneof:"target"`
+	Primary       *Window             `protobuf:"bytes,18,opt,name=primary,proto3,oneof" json:"primary,omitempty"`
+	Attributes    *structpb.Struct    `protobuf:"bytes,20,opt,name=attributes,proto3" json:"attributes,omitempty"`
+	Steps         *structpb.ListValue `protobuf:"bytes,21,opt,name=steps,proto3" json:"steps,omitempty"`
+	Limit         *structpb.Value     `protobuf:"bytes,22,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1063,6 +1075,27 @@ func (x *Key) GetRegion() string {
 func (x *Key) GetPrimary() *Window {
 	if x != nil {
 		return x.Primary
+	}
+	return nil
+}
+
+func (x *Key) GetAttributes() *structpb.Struct {
+	if x != nil {
+		return x.Attributes
+	}
+	return nil
+}
+
+func (x *Key) GetSteps() *structpb.ListValue {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+func (x *Key) GetLimit() *structpb.Value {
+	if x != nil {
+		return x.Limit
 	}
 	return nil
 }
@@ -2375,11 +2408,107 @@ func (x *UpdateFirewallRequest) GetUpdateMask() *fieldmaskpb.FieldMask {
 	return nil
 }
 
+type ConfigSchema struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	JsonSchema    *structpb.Struct       `protobuf:"bytes,1,opt,name=json_schema,json=jsonSchema,proto3" json:"json_schema,omitempty"`
+	Fields        []*ConfigField         `protobuf:"bytes,2,rep,name=fields,proto3" json:"fields,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigSchema) Reset() {
+	*x = ConfigSchema{}
+	mi := &file_test_firewalls_v1_firewalls_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigSchema) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigSchema) ProtoMessage() {}
+
+func (x *ConfigSchema) ProtoReflect() protoreflect.Message {
+	mi := &file_test_firewalls_v1_firewalls_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigSchema.ProtoReflect.Descriptor instead.
+func (*ConfigSchema) Descriptor() ([]byte, []int) {
+	return file_test_firewalls_v1_firewalls_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ConfigSchema) GetJsonSchema() *structpb.Struct {
+	if x != nil {
+		return x.JsonSchema
+	}
+	return nil
+}
+
+func (x *ConfigSchema) GetFields() []*ConfigField {
+	if x != nil {
+		return x.Fields
+	}
+	return nil
+}
+
+type ConfigField struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	DefaultValue  *structpb.Value        `protobuf:"bytes,1,opt,name=default_value,json=defaultValue,proto3" json:"default_value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfigField) Reset() {
+	*x = ConfigField{}
+	mi := &file_test_firewalls_v1_firewalls_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfigField) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfigField) ProtoMessage() {}
+
+func (x *ConfigField) ProtoReflect() protoreflect.Message {
+	mi := &file_test_firewalls_v1_firewalls_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfigField.ProtoReflect.Descriptor instead.
+func (*ConfigField) Descriptor() ([]byte, []int) {
+	return file_test_firewalls_v1_firewalls_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ConfigField) GetDefaultValue() *structpb.Value {
+	if x != nil {
+		return x.DefaultValue
+	}
+	return nil
+}
+
 var File_test_firewalls_v1_firewalls_proto protoreflect.FileDescriptor
 
 const file_test_firewalls_v1_firewalls_proto_rawDesc = "" +
 	"\n" +
-	"!test/firewalls/v1/firewalls.proto\x12\x11test.firewalls.v1\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a#google/longrunning/operations.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/api/annotations.proto\"\xc4\a\n" +
+	"!test/firewalls/v1/firewalls.proto\x12\x11test.firewalls.v1\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a#google/longrunning/operations.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1cgoogle/api/annotations.proto\"\x91\b\n" +
 	"\bFirewall\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x122\n" +
 	"\x05rules\x18\x02 \x03(\v2\x17.test.firewalls.v1.RuleB\x03\xe0A\x01R\x05rules\x12\x1a\n" +
@@ -2396,7 +2525,8 @@ const file_test_firewalls_v1_firewalls_proto_rawDesc = "" +
 	" \x01(\v2\x1c.test.firewalls.v1.PlacementB\x03\xe0A\x05R\tplacement\x129\n" +
 	"\aoptions\x18\v \x01(\v2\x1a.test.firewalls.v1.OptionsB\x03\xe0A\x01R\aoptions\x122\n" +
 	"\x05peers\x18\f \x03(\v2\x17.test.firewalls.v1.PeerB\x03\xe0A\x05R\x05peers\x12S\n" +
-	"\vannotations\x18\r \x03(\v2,.test.firewalls.v1.Firewall.AnnotationsEntryB\x03\xe0A\x01R\vannotations\x1a>\n" +
+	"\vannotations\x18\r \x03(\v2,.test.firewalls.v1.Firewall.AnnotationsEntryB\x03\xe0A\x01R\vannotations\x12K\n" +
+	"\x0econfig_schemas\x18\x0e \x03(\v2\x1f.test.firewalls.v1.ConfigSchemaB\x03\xe0A\x03R\rconfigSchemas\x1a>\n" +
 	"\x10AnnotationsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aS\n" +
@@ -2443,7 +2573,7 @@ const file_test_firewalls_v1_firewalls_proto_rawDesc = "" +
 	"\x04Peer\x12\x1d\n" +
 	"\aaddress\x18\x01 \x01(\tB\x03\xe0A\x02R\aaddress\x12\x1d\n" +
 	"\alatency\x18\x02 \x01(\x05B\x03\xe0A\x03R\alatency\x12\x17\n" +
-	"\x04port\x18\x03 \x01(\x05B\x03\xe0A\x05R\x04port\"\xac\b\n" +
+	"\x04port\x18\x03 \x01(\x05B\x03\xe0A\x05R\x04port\"\xd4\t\n" +
 	"\x03Key\x12\x17\n" +
 	"\x04name\x18\x01 \x01(\tB\x03\xe0A\bR\x04name\x12@\n" +
 	"\vcreate_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x03\xe0A\x03R\n" +
@@ -2466,7 +2596,12 @@ const file_test_firewalls_v1_firewalls_proto_rawDesc = "" +
 	"\x06frozen\x18\x13 \x03(\v2\x19.test.firewalls.v1.WindowB\x06\xe0A\x05\xe0A\x06R\x06frozen\x12\x19\n" +
 	"\x04zone\x18\x10 \x01(\tB\x03\xe0A\x05H\x02R\x04zone\x12\x1d\n" +
 	"\x06region\x18\x11 \x01(\tB\x03\xe0A\x01H\x02R\x06region\x12=\n" +
-	"\aprimary\x18\x12 \x01(\v2\x19.test.firewalls.v1.WindowB\x03\xe0A\x01H\x05R\aprimary\x88\x01\x01\"I\n" +
+	"\aprimary\x18\x12 \x01(\v2\x19.test.firewalls.v1.WindowB\x03\xe0A\x01H\x05R\aprimary\x88\x01\x01\x12<\n" +
+	"\n" +
+	"attributes\x18\x14 \x01(\v2\x17.google.protobuf.StructB\x03\xe0A\x01R\n" +
+	"attributes\x125\n" +
+	"\x05steps\x18\x15 \x01(\v2\x1a.google.protobuf.ListValueB\x03\xe0A\x01R\x05steps\x121\n" +
+	"\x05limit\x18\x16 \x01(\v2\x16.google.protobuf.ValueB\x03\xe0A\x05R\x05limit\"I\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\v\n" +
 	"\aENABLED\x10\x01\x12\f\n" +
@@ -2573,7 +2708,13 @@ const file_test_firewalls_v1_firewalls_proto_rawDesc = "" +
 	"\x15UpdateFirewallRequest\x127\n" +
 	"\bfirewall\x18\x01 \x01(\v2\x1b.test.firewalls.v1.FirewallR\bfirewall\x12;\n" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskR\n" +
-	"updateMask*2\n" +
+	"updateMask\"\x8a\x01\n" +
+	"\fConfigSchema\x12=\n" +
+	"\vjson_schema\x18\x01 \x01(\v2\x17.google.protobuf.StructB\x03\xe0A\x03R\n" +
+	"jsonSchema\x12;\n" +
+	"\x06fields\x18\x02 \x03(\v2\x1e.test.firewalls.v1.ConfigFieldB\x03\xe0A\x03R\x06fields\"O\n" +
+	"\vConfigField\x12@\n" +
+	"\rdefault_value\x18\x01 \x01(\v2\x16.google.protobuf.ValueB\x03\xe0A\x03R\fdefaultValue*2\n" +
 	"\x04Mode\x12\x14\n" +
 	"\x10MODE_UNSPECIFIED\x10\x00\x12\b\n" +
 	"\x04OPEN\x10\x01\x12\n" +
@@ -2628,7 +2769,7 @@ func file_test_firewalls_v1_firewalls_proto_rawDescGZIP() []byte {
 }
 
 var file_test_firewalls_v1_firewalls_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_test_firewalls_v1_firewalls_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_test_firewalls_v1_firewalls_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_test_firewalls_v1_firewalls_proto_goTypes = []any{
 	(Mode)(0),                       // 0: test.firewalls.v1.Mode
 	(Key_State)(0),                  // 1: test.firewalls.v1.Key.State
@@ -2669,108 +2810,120 @@ var file_test_firewalls_v1_firewalls_proto_goTypes = []any{
 	(*ListFirewallsResponse)(nil),   // 36: test.firewalls.v1.ListFirewallsResponse
 	(*CreateFirewallRequest)(nil),   // 37: test.firewalls.v1.CreateFirewallRequest
 	(*UpdateFirewallRequest)(nil),   // 38: test.firewalls.v1.UpdateFirewallRequest
-	nil,                             // 39: test.firewalls.v1.Firewall.AnnotationsEntry
-	nil,                             // 40: test.firewalls.v1.Firewall.LabelsEntry
-	nil,                             // 41: test.firewalls.v1.VaultQuota.LabelsEntry
-	(*timestamppb.Timestamp)(nil),   // 42: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),     // 43: google.protobuf.Duration
-	(*fieldmaskpb.FieldMask)(nil),   // 44: google.protobuf.FieldMask
-	(*longrunningpb.Operation)(nil), // 45: google.longrunning.Operation
-	(*emptypb.Empty)(nil),           // 46: google.protobuf.Empty
+	(*ConfigSchema)(nil),            // 39: test.firewalls.v1.ConfigSchema
+	(*ConfigField)(nil),             // 40: test.firewalls.v1.ConfigField
+	nil,                             // 41: test.firewalls.v1.Firewall.AnnotationsEntry
+	nil,                             // 42: test.firewalls.v1.Firewall.LabelsEntry
+	nil,                             // 43: test.firewalls.v1.VaultQuota.LabelsEntry
+	(*timestamppb.Timestamp)(nil),   // 44: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),     // 45: google.protobuf.Duration
+	(*structpb.Struct)(nil),         // 46: google.protobuf.Struct
+	(*structpb.ListValue)(nil),      // 47: google.protobuf.ListValue
+	(*structpb.Value)(nil),          // 48: google.protobuf.Value
+	(*fieldmaskpb.FieldMask)(nil),   // 49: google.protobuf.FieldMask
+	(*longrunningpb.Operation)(nil), // 50: google.longrunning.Operation
+	(*emptypb.Empty)(nil),           // 51: google.protobuf.Empty
 }
 var file_test_firewalls_v1_firewalls_proto_depIdxs = []int32{
 	3,  // 0: test.firewalls.v1.Firewall.rules:type_name -> test.firewalls.v1.Rule
 	5,  // 1: test.firewalls.v1.Firewall.spec:type_name -> test.firewalls.v1.Spec
 	0,  // 2: test.firewalls.v1.Firewall.modes:type_name -> test.firewalls.v1.Mode
 	8,  // 3: test.firewalls.v1.Firewall.status:type_name -> test.firewalls.v1.Status
-	40, // 4: test.firewalls.v1.Firewall.labels:type_name -> test.firewalls.v1.Firewall.LabelsEntry
+	42, // 4: test.firewalls.v1.Firewall.labels:type_name -> test.firewalls.v1.Firewall.LabelsEntry
 	0,  // 5: test.firewalls.v1.Firewall.default_mode:type_name -> test.firewalls.v1.Mode
 	10, // 6: test.firewalls.v1.Firewall.placement:type_name -> test.firewalls.v1.Placement
 	11, // 7: test.firewalls.v1.Firewall.options:type_name -> test.firewalls.v1.Options
 	12, // 8: test.firewalls.v1.Firewall.peers:type_name -> test.firewalls.v1.Peer
-	39, // 9: test.firewalls.v1.Firewall.annotations:type_name -> test.firewalls.v1.Firewall.AnnotationsEntry
-	4,  // 10: test.firewalls.v1.Rule.ports:type_name -> test.firewalls.v1.PortRange
-	6,  // 11: test.firewalls.v1.Spec.interfaces:type_name -> test.firewalls.v1.Interface
-	7,  // 12: test.firewalls.v1.Interface.addresses:type_name -> test.firewalls.v1.Address
-	0,  // 13: test.firewalls.v1.Status.state:type_name -> test.firewalls.v1.Mode
-	42, // 14: test.firewalls.v1.Key.create_time:type_name -> google.protobuf.Timestamp
-	42, // 15: test.firewalls.v1.Key.expire_time:type_name -> google.protobuf.Timestamp
-	43, // 16: test.firewalls.v1.Key.rotation_period:type_name -> google.protobuf.Duration
-	1,  // 17: test.firewalls.v1.Key.state:type_name -> test.firewalls.v1.Key.State
-	17, // 18: test.firewalls.v1.Key.imported:type_name -> test.firewalls.v1.Origin
-	42, // 19: test.firewalls.v1.Key.not_before:type_name -> google.protobuf.Timestamp
-	14, // 20: test.firewalls.v1.Key.pools:type_name -> test.firewalls.v1.Window
-	14, // 21: test.firewalls.v1.Key.frozen:type_name -> test.firewalls.v1.Window
-	14, // 22: test.firewalls.v1.Key.primary:type_name -> test.firewalls.v1.Window
-	13, // 23: test.firewalls.v1.ListKeysResponse.keys:type_name -> test.firewalls.v1.Key
-	42, // 24: test.firewalls.v1.Origin.import_time:type_name -> google.protobuf.Timestamp
-	13, // 25: test.firewalls.v1.CreateKeyRequest.key:type_name -> test.firewalls.v1.Key
-	13, // 26: test.firewalls.v1.UpdateKeyRequest.key:type_name -> test.firewalls.v1.Key
-	44, // 27: test.firewalls.v1.UpdateKeyRequest.update_mask:type_name -> google.protobuf.FieldMask
-	42, // 28: test.firewalls.v1.Vault.create_time:type_name -> google.protobuf.Timestamp
-	41, // 29: test.firewalls.v1.VaultQuota.labels:type_name -> test.firewalls.v1.VaultQuota.LabelsEntry
-	23, // 30: test.firewalls.v1.ListTicketsResponse.tickets:type_name -> test.firewalls.v1.Ticket
-	23, // 31: test.firewalls.v1.CreateTicketRequest.ticket:type_name -> test.firewalls.v1.Ticket
-	21, // 32: test.firewalls.v1.ListVaultsResponse.vaults:type_name -> test.firewalls.v1.Vault
-	21, // 33: test.firewalls.v1.CreateVaultRequest.vault:type_name -> test.firewalls.v1.Vault
-	21, // 34: test.firewalls.v1.UpdateVaultRequest.vault:type_name -> test.firewalls.v1.Vault
-	44, // 35: test.firewalls.v1.UpdateVaultRequest.update_mask:type_name -> google.protobuf.FieldMask
-	22, // 36: test.firewalls.v1.UpdateVaultQuotaRequest.vault_quota:type_name -> test.firewalls.v1.VaultQuota
-	44, // 37: test.firewalls.v1.UpdateVaultQuotaRequest.update_mask:type_name -> google.protobuf.FieldMask
-	2,  // 38: test.firewalls.v1.ListFirewallsResponse.firewalls:type_name -> test.firewalls.v1.Firewall
-	2,  // 39: test.firewalls.v1.CreateFirewallRequest.firewall:type_name -> test.firewalls.v1.Firewall
-	2,  // 40: test.firewalls.v1.UpdateFirewallRequest.firewall:type_name -> test.firewalls.v1.Firewall
-	44, // 41: test.firewalls.v1.UpdateFirewallRequest.update_mask:type_name -> google.protobuf.FieldMask
-	9,  // 42: test.firewalls.v1.Firewall.LabelsEntry.value:type_name -> test.firewalls.v1.Label
-	33, // 43: test.firewalls.v1.FirewallService.GetFirewall:input_type -> test.firewalls.v1.GetFirewallRequest
-	35, // 44: test.firewalls.v1.FirewallService.ListFirewalls:input_type -> test.firewalls.v1.ListFirewallsRequest
-	37, // 45: test.firewalls.v1.FirewallService.CreateFirewall:input_type -> test.firewalls.v1.CreateFirewallRequest
-	38, // 46: test.firewalls.v1.FirewallService.UpdateFirewall:input_type -> test.firewalls.v1.UpdateFirewallRequest
-	34, // 47: test.firewalls.v1.FirewallService.DeleteFirewall:input_type -> test.firewalls.v1.DeleteFirewallRequest
-	18, // 48: test.firewalls.v1.KeyService.GetKey:input_type -> test.firewalls.v1.KeyNameRequest
-	15, // 49: test.firewalls.v1.KeyService.ListKeys:input_type -> test.firewalls.v1.ListKeysRequest
-	19, // 50: test.firewalls.v1.KeyService.CreateKey:input_type -> test.firewalls.v1.CreateKeyRequest
-	20, // 51: test.firewalls.v1.KeyService.UpdateKey:input_type -> test.firewalls.v1.UpdateKeyRequest
-	18, // 52: test.firewalls.v1.KeyService.DeleteKey:input_type -> test.firewalls.v1.KeyNameRequest
-	18, // 53: test.firewalls.v1.KeyService.EnableKey:input_type -> test.firewalls.v1.KeyNameRequest
-	18, // 54: test.firewalls.v1.KeyService.DisableKey:input_type -> test.firewalls.v1.KeyNameRequest
-	27, // 55: test.firewalls.v1.VaultService.GetVault:input_type -> test.firewalls.v1.VaultNameRequest
-	28, // 56: test.firewalls.v1.VaultService.ListVaults:input_type -> test.firewalls.v1.ListVaultsRequest
-	30, // 57: test.firewalls.v1.VaultService.CreateVault:input_type -> test.firewalls.v1.CreateVaultRequest
-	31, // 58: test.firewalls.v1.VaultService.UpdateVault:input_type -> test.firewalls.v1.UpdateVaultRequest
-	27, // 59: test.firewalls.v1.VaultService.DeleteVault:input_type -> test.firewalls.v1.VaultNameRequest
-	27, // 60: test.firewalls.v1.VaultService.GetVaultQuota:input_type -> test.firewalls.v1.VaultNameRequest
-	32, // 61: test.firewalls.v1.VaultService.UpdateVaultQuota:input_type -> test.firewalls.v1.UpdateVaultQuotaRequest
-	27, // 62: test.firewalls.v1.VaultService.GetTicket:input_type -> test.firewalls.v1.VaultNameRequest
-	24, // 63: test.firewalls.v1.VaultService.ListTickets:input_type -> test.firewalls.v1.ListTicketsRequest
-	26, // 64: test.firewalls.v1.VaultService.CreateTicket:input_type -> test.firewalls.v1.CreateTicketRequest
-	2,  // 65: test.firewalls.v1.FirewallService.GetFirewall:output_type -> test.firewalls.v1.Firewall
-	36, // 66: test.firewalls.v1.FirewallService.ListFirewalls:output_type -> test.firewalls.v1.ListFirewallsResponse
-	45, // 67: test.firewalls.v1.FirewallService.CreateFirewall:output_type -> google.longrunning.Operation
-	2,  // 68: test.firewalls.v1.FirewallService.UpdateFirewall:output_type -> test.firewalls.v1.Firewall
-	46, // 69: test.firewalls.v1.FirewallService.DeleteFirewall:output_type -> google.protobuf.Empty
-	13, // 70: test.firewalls.v1.KeyService.GetKey:output_type -> test.firewalls.v1.Key
-	16, // 71: test.firewalls.v1.KeyService.ListKeys:output_type -> test.firewalls.v1.ListKeysResponse
-	13, // 72: test.firewalls.v1.KeyService.CreateKey:output_type -> test.firewalls.v1.Key
-	13, // 73: test.firewalls.v1.KeyService.UpdateKey:output_type -> test.firewalls.v1.Key
-	45, // 74: test.firewalls.v1.KeyService.DeleteKey:output_type -> google.longrunning.Operation
-	45, // 75: test.firewalls.v1.KeyService.EnableKey:output_type -> google.longrunning.Operation
-	45, // 76: test.firewalls.v1.KeyService.DisableKey:output_type -> google.longrunning.Operation
-	21, // 77: test.firewalls.v1.VaultService.GetVault:output_type -> test.firewalls.v1.Vault
-	29, // 78: test.firewalls.v1.VaultService.ListVaults:output_type -> test.firewalls.v1.ListVaultsResponse
-	21, // 79: test.firewalls.v1.VaultService.CreateVault:output_type -> test.firewalls.v1.Vault
-	21, // 80: test.firewalls.v1.VaultService.UpdateVault:output_type -> test.firewalls.v1.Vault
-	46, // 81: test.firewalls.v1.VaultService.DeleteVault:output_type -> google.protobuf.Empty
-	22, // 82: test.firewalls.v1.VaultService.GetVaultQuota:output_type -> test.firewalls.v1.VaultQuota
-	22, // 83: test.firewalls.v1.VaultService.UpdateVaultQuota:output_type -> test.firewalls.v1.VaultQuota
-	23, // 84: test.firewalls.v1.VaultService.GetTicket:output_type -> test.firewalls.v1.Ticket
-	25, // 85: test.firewalls.v1.VaultService.ListTickets:output_type -> test.firewalls.v1.ListTicketsResponse
-	23, // 86: test.firewalls.v1.VaultService.CreateTicket:output_type -> test.firewalls.v1.Ticket
-	65, // [65:87] is the sub-list for method output_type
-	43, // [43:65] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	41, // 9: test.firewalls.v1.Firewall.annotations:type_name -> test.firewalls.v1.Firewall.AnnotationsEntry
+	39, // 10: test.firewalls.v1.Firewall.config_schemas:type_name -> test.firewalls.v1.ConfigSchema
+	4,  // 11: test.firewalls.v1.Rule.ports:type_name -> test.firewalls.v1.PortRange
+	6,  // 12: test.firewalls.v1.Spec.interfaces:type_name -> test.firewalls.v1.Interface
+	7,  // 13: test.firewalls.v1.Interface.addresses:type_name -> test.firewalls.v1.Address
+	0,  // 14: test.firewalls.v1.Status.state:type_name -> test.firewalls.v1.Mode
+	44, // 15: test.firewalls.v1.Key.create_time:type_name -> google.protobuf.Timestamp
+	44, // 16: test.firewalls.v1.Key.expire_time:type_name -> google.protobuf.Timestamp
+	45, // 17: test.firewalls.v1.Key.rotation_period:type_name -> google.protobuf.Duration
+	1,  // 18: test.firewalls.v1.Key.state:type_name -> test.firewalls.v1.Key.State
+	17, // 19: test.firewalls.v1.Key.imported:type_name -> test.firewalls.v1.Origin
+	44, // 20: test.firewalls.v1.Key.not_before:type_name -> google.protobuf.Timestamp
+	14, // 21: test.firewalls.v1.Key.pools:type_name -> test.firewalls.v1.Window
+	14, // 22: test.firewalls.v1.Key.frozen:type_name -> test.firewalls.v1.Window
+	14, // 23: test.firewalls.v1.Key.primary:type_name -> test.firewalls.v1.Window
+	46, // 24: test.firewalls.v1.Key.attributes:type_name -> google.protobuf.Struct
+	47, // 25: test.firewalls.v1.Key.steps:type_name -> google.protobuf.ListValue
+	48, // 26: test.firewalls.v1.Key.limit:type_name -> google.protobuf.Value
+	13, // 27: test.firewalls.v1.ListKeysResponse.keys:type_name -> test.firewalls.v1.Key
+	44, // 28: test.firewalls.v1.Origin.import_time:type_name -> google.protobuf.Timestamp
+	13, // 29: test.firewalls.v1.CreateKeyRequest.key:type_name -> test.firewalls.v1.Key
+	13, // 30: test.firewalls.v1.UpdateKeyRequest.key:type_name -> test.firewalls.v1.Key
+	49, // 31: test.firewalls.v1.UpdateKeyRequest.update_mask:type_name -> google.protobuf.FieldMask
+	44, // 32: test.firewalls.v1.Vault.create_time:type_name -> google.protobuf.Timestamp
+	43, // 33: test.firewalls.v1.VaultQuota.labels:type_name -> test.firewalls.v1.VaultQuota.LabelsEntry
+	23, // 34: test.firewalls.v1.ListTicketsResponse.tickets:type_name -> test.firewalls.v1.Ticket
+	23, // 35: test.firewalls.v1.CreateTicketRequest.ticket:type_name -> test.firewalls.v1.Ticket
+	21, // 36: test.firewalls.v1.ListVaultsResponse.vaults:type_name -> test.firewalls.v1.Vault
+	21, // 37: test.firewalls.v1.CreateVaultRequest.vault:type_name -> test.firewalls.v1.Vault
+	21, // 38: test.firewalls.v1.UpdateVaultRequest.vault:type_name -> test.firewalls.v1.Vault
+	49, // 39: test.firewalls.v1.UpdateVaultRequest.update_mask:type_name -> google.protobuf.FieldMask
+	22, // 40: test.firewalls.v1.UpdateVaultQuotaRequest.vault_quota:type_name -> test.firewalls.v1.VaultQuota
+	49, // 41: test.firewalls.v1.UpdateVaultQuotaRequest.update_mask:type_name -> google.protobuf.FieldMask
+	2,  // 42: test.firewalls.v1.ListFirewallsResponse.firewalls:type_name -> test.firewalls.v1.Firewall
+	2,  // 43: test.firewalls.v1.CreateFirewallRequest.firewall:type_name -> test.firewalls.v1.Firewall
+	2,  // 44: test.firewalls.v1.UpdateFirewallRequest.firewall:type_name -> test.firewalls.v1.Firewall
+	49, // 45: test.firewalls.v1.UpdateFirewallRequest.update_mask:type_name -> google.protobuf.FieldMask
+	46, // 46: test.firewalls.v1.ConfigSchema.json_schema:type_name -> google.protobuf.Struct
+	40, // 47: test.firewalls.v1.ConfigSchema.fields:type_name -> test.firewalls.v1.ConfigField
+	48, // 48: test.firewalls.v1.ConfigField.default_value:type_name -> google.protobuf.Value
+	9,  // 49: test.firewalls.v1.Firewall.LabelsEntry.value:type_name -> test.firewalls.v1.Label
+	33, // 50: test.firewalls.v1.FirewallService.GetFirewall:input_type -> test.firewalls.v1.GetFirewallRequest
+	35, // 51: test.firewalls.v1.FirewallService.ListFirewalls:input_type -> test.firewalls.v1.ListFirewallsRequest
+	37, // 52: test.firewalls.v1.FirewallService.CreateFirewall:input_type -> test.firewalls.v1.CreateFirewallRequest
+	38, // 53: test.firewalls.v1.FirewallService.UpdateFirewall:input_type -> test.firewalls.v1.UpdateFirewallRequest
+	34, // 54: test.firewalls.v1.FirewallService.DeleteFirewall:input_type -> test.firewalls.v1.DeleteFirewallRequest
+	18, // 55: test.firewalls.v1.KeyService.GetKey:input_type -> test.firewalls.v1.KeyNameRequest
+	15, // 56: test.firewalls.v1.KeyService.ListKeys:input_type -> test.firewalls.v1.ListKeysRequest
+	19, // 57: test.firewalls.v1.KeyService.CreateKey:input_type -> test.firewalls.v1.CreateKeyRequest
+	20, // 58: test.firewalls.v1.KeyService.UpdateKey:input_type -> test.firewalls.v1.UpdateKeyRequest
+	18, // 59: test.firewalls.v1.KeyService.DeleteKey:input_type -> test.firewalls.v1.KeyNameRequest
+	18, // 60: test.firewalls.v1.KeyService.EnableKey:input_type -> test.firewalls.v1.KeyNameRequest
+	18, // 61: test.firewalls.v1.KeyService.DisableKey:input_type -> test.firewalls.v1.KeyNameRequest
+	27, // 62: test.firewalls.v1.VaultService.GetVault:input_type -> test.firewalls.v1.VaultNameRequest
+	28, // 63: test.firewalls.v1.VaultService.ListVaults:input_type -> test.firewalls.v1.ListVaultsRequest
+	30, // 64: test.firewalls.v1.VaultService.CreateVault:input_type -> test.firewalls.v1.CreateVaultRequest
+	31, // 65: test.firewalls.v1.VaultService.UpdateVault:input_type -> test.firewalls.v1.UpdateVaultRequest
+	27, // 66: test.firewalls.v1.VaultService.DeleteVault:input_type -> test.firewalls.v1.VaultNameRequest
+	27, // 67: test.firewalls.v1.VaultService.GetVaultQuota:input_type -> test.firewalls.v1.VaultNameRequest
+	32, // 68: test.firewalls.v1.VaultService.UpdateVaultQuota:input_type -> test.firewalls.v1.UpdateVaultQuotaRequest
+	27, // 69: test.firewalls.v1.VaultService.GetTicket:input_type -> test.firewalls.v1.VaultNameRequest
+	24, // 70: test.firewalls.v1.VaultService.ListTickets:input_type -> test.firewalls.v1.ListTicketsRequest
+	26, // 71: test.firewalls.v1.VaultService.CreateTicket:input_type -> test.firewalls.v1.CreateTicketRequest
+	2,  // 72: test.firewalls.v1.FirewallService.GetFirewall:output_type -> test.firewalls.v1.Firewall
+	36, // 73: test.firewalls.v1.FirewallService.ListFirewalls:output_type -> test.firewalls.v1.ListFirewallsResponse
+	50, // 74: test.firewalls.v1.FirewallService.CreateFirewall:output_type -> google.longrunning.Operation
+	2,  // 75: test.firewalls.v1.FirewallService.UpdateFirewall:output_type -> test.firewalls.v1.Firewall
+	51, // 76: test.firewalls.v1.FirewallService.DeleteFirewall:output_type -> google.protobuf.Empty
+	13, // 77: test.firewalls.v1.KeyService.GetKey:output_type -> test.firewalls.v1.Key
+	16, // 78: test.firewalls.v1.KeyService.ListKeys:output_type -> test.firewalls.v1.ListKeysResponse
+	13, // 79: test.firewalls.v1.KeyService.CreateKey:output_type -> test.firewalls.v1.Key
+	13, // 80: test.firewalls.v1.KeyService.UpdateKey:output_type -> test.firewalls.v1.Key
+	50, // 81: test.firewalls.v1.KeyService.DeleteKey:output_type -> google.longrunning.Operation
+	50, // 82: test.firewalls.v1.KeyService.EnableKey:output_type -> google.longrunning.Operation
+	50, // 83: test.firewalls.v1.KeyService.DisableKey:output_type -> google.longrunning.Operation
+	21, // 84: test.firewalls.v1.VaultService.GetVault:output_type -> test.firewalls.v1.Vault
+	29, // 85: test.firewalls.v1.VaultService.ListVaults:output_type -> test.firewalls.v1.ListVaultsResponse
+	21, // 86: test.firewalls.v1.VaultService.CreateVault:output_type -> test.firewalls.v1.Vault
+	21, // 87: test.firewalls.v1.VaultService.UpdateVault:output_type -> test.firewalls.v1.Vault
+	51, // 88: test.firewalls.v1.VaultService.DeleteVault:output_type -> google.protobuf.Empty
+	22, // 89: test.firewalls.v1.VaultService.GetVaultQuota:output_type -> test.firewalls.v1.VaultQuota
+	22, // 90: test.firewalls.v1.VaultService.UpdateVaultQuota:output_type -> test.firewalls.v1.VaultQuota
+	23, // 91: test.firewalls.v1.VaultService.GetTicket:output_type -> test.firewalls.v1.Ticket
+	25, // 92: test.firewalls.v1.VaultService.ListTickets:output_type -> test.firewalls.v1.ListTicketsResponse
+	23, // 93: test.firewalls.v1.VaultService.CreateTicket:output_type -> test.firewalls.v1.Ticket
+	72, // [72:94] is the sub-list for method output_type
+	50, // [50:72] is the sub-list for method input_type
+	50, // [50:50] is the sub-list for extension type_name
+	50, // [50:50] is the sub-list for extension extendee
+	0,  // [0:50] is the sub-list for field type_name
 }
 
 func init() { file_test_firewalls_v1_firewalls_proto_init() }
@@ -2794,7 +2947,7 @@ func file_test_firewalls_v1_firewalls_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_test_firewalls_v1_firewalls_proto_rawDesc), len(file_test_firewalls_v1_firewalls_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   40,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   3,
 		},

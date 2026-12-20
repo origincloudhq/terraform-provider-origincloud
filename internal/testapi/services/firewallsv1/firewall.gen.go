@@ -24,21 +24,22 @@ import (
 
 // firewallModel is origincloud_firewalls_firewall's state.
 type firewallModel struct {
-	ID          types.String `tfsdk:"id"`
-	Project     types.String `tfsdk:"project"`
-	Name        types.String `tfsdk:"name"`
-	Rules       types.List   `tfsdk:"rules"`
-	Tags        types.Set    `tfsdk:"tags"`
-	Spec        types.Object `tfsdk:"spec"`
-	Priorities  types.List   `tfsdk:"priorities"`
-	Modes       types.Set    `tfsdk:"modes"`
-	Status      types.Object `tfsdk:"status"`
-	Labels      types.Map    `tfsdk:"labels"`
-	DefaultMode types.String `tfsdk:"default_mode"`
-	Placement   types.Object `tfsdk:"placement"`
-	Options     types.Object `tfsdk:"options"`
-	Peers       types.List   `tfsdk:"peers"`
-	Annotations types.Map    `tfsdk:"annotations"`
+	ID            types.String `tfsdk:"id"`
+	Project       types.String `tfsdk:"project"`
+	Name          types.String `tfsdk:"name"`
+	Rules         types.List   `tfsdk:"rules"`
+	Tags          types.Set    `tfsdk:"tags"`
+	Spec          types.Object `tfsdk:"spec"`
+	Priorities    types.List   `tfsdk:"priorities"`
+	Modes         types.Set    `tfsdk:"modes"`
+	Status        types.Object `tfsdk:"status"`
+	Labels        types.Map    `tfsdk:"labels"`
+	DefaultMode   types.String `tfsdk:"default_mode"`
+	Placement     types.Object `tfsdk:"placement"`
+	Options       types.Object `tfsdk:"options"`
+	Peers         types.List   `tfsdk:"peers"`
+	Annotations   types.Map    `tfsdk:"annotations"`
+	ConfigSchemas types.List   `tfsdk:"config_schemas"`
 }
 
 func firewallSchema() schema.Schema {
@@ -292,6 +293,30 @@ func firewallSchema() schema.Schema {
 				Optional:            true,
 				ElementType:         types.StringType,
 				Validators:          []validator.Map{framework.ElementCheck{}},
+			},
+			"config_schemas": schema.ListNestedAttribute{
+				MarkdownDescription: "",
+				Computed:            true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"json_schema": schema.StringAttribute{
+							MarkdownDescription: "A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+							Computed:            true,
+						},
+						"fields": schema.ListNestedAttribute{
+							MarkdownDescription: "",
+							Computed:            true,
+							NestedObject: schema.NestedAttributeObject{
+								Attributes: map[string]schema.Attribute{
+									"default_value": schema.StringAttribute{
+										MarkdownDescription: "A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it.",
+										Computed:            true,
+									},
+								},
+							},
+						},
+					},
+				},
 			},
 		},
 	}
@@ -555,6 +580,46 @@ func firewall_PeersToProto(o types.Object) *firewallsv1.Peer {
 	}
 }
 
+func firewall_ConfigSchemasAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"json_schema": types.StringType,
+		"fields":      types.ListType{ElemType: types.ObjectType{AttrTypes: firewall_ConfigSchemas_FieldsAttrTypes()}},
+	}
+}
+
+func firewall_ConfigSchemasFromProto(p *firewallsv1.ConfigSchema, prior types.Object) types.Object {
+	return types.ObjectValueMust(firewall_ConfigSchemasAttrTypes(), map[string]attr.Value{
+		"json_schema": framework.Struct(p.GetJsonSchema(), types.StringNull()),
+		"fields":      framework.MessageList(firewall_ConfigSchemas_FieldsAttrTypes(), p.GetFields(), types.ListNull(types.ObjectType{AttrTypes: firewall_ConfigSchemas_FieldsAttrTypes()}), firewall_ConfigSchemas_FieldsFromProto),
+	})
+}
+
+func firewall_ConfigSchemasToProto(o types.Object) *firewallsv1.ConfigSchema {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &firewallsv1.ConfigSchema{}
+}
+
+func firewall_ConfigSchemas_FieldsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"default_value": types.StringType,
+	}
+}
+
+func firewall_ConfigSchemas_FieldsFromProto(p *firewallsv1.ConfigField, prior types.Object) types.Object {
+	return types.ObjectValueMust(firewall_ConfigSchemas_FieldsAttrTypes(), map[string]attr.Value{
+		"default_value": framework.Value(p.GetDefaultValue(), types.StringNull()),
+	})
+}
+
+func firewall_ConfigSchemas_FieldsToProto(o types.Object) *firewallsv1.ConfigField {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &firewallsv1.ConfigField{}
+}
+
 func firewallToProto(m *firewallModel) *firewallsv1.Firewall {
 	return &firewallsv1.Firewall{
 		Name:       m.Name.ValueString(),
@@ -598,6 +663,7 @@ func firewallFromProto(p *firewallsv1.Firewall, m *firewallModel) error {
 	m.Options = framework.Object(p.GetOptions(), m.Options, firewall_OptionsAttrTypes(), firewall_OptionsFromProto)
 	m.Peers = framework.MessageList(firewall_PeersAttrTypes(), p.GetPeers(), m.Peers, firewall_PeersFromProto)
 	m.Annotations = framework.Optional(m.Annotations, framework.StringMap(p.GetAnnotations()), len(p.GetAnnotations()) == 0)
+	m.ConfigSchemas = framework.MessageList(firewall_ConfigSchemasAttrTypes(), p.GetConfigSchemas(), types.ListNull(types.ObjectType{AttrTypes: firewall_ConfigSchemasAttrTypes()}), firewall_ConfigSchemasFromProto)
 	return nil
 }
 
@@ -662,20 +728,21 @@ func firewallResource() framework.ResourceSpec[firewallModel, *firewallsv1.Firew
 
 // firewallItemModel is an item of origincloud_firewalls_firewalls.
 type firewallItemModel struct {
-	ID          types.String `tfsdk:"id"`
-	Name        types.String `tfsdk:"name"`
-	Rules       types.List   `tfsdk:"rules"`
-	Tags        types.Set    `tfsdk:"tags"`
-	Spec        types.Object `tfsdk:"spec"`
-	Priorities  types.List   `tfsdk:"priorities"`
-	Modes       types.Set    `tfsdk:"modes"`
-	Status      types.Object `tfsdk:"status"`
-	Labels      types.Map    `tfsdk:"labels"`
-	DefaultMode types.String `tfsdk:"default_mode"`
-	Placement   types.Object `tfsdk:"placement"`
-	Options     types.Object `tfsdk:"options"`
-	Peers       types.List   `tfsdk:"peers"`
-	Annotations types.Map    `tfsdk:"annotations"`
+	ID            types.String `tfsdk:"id"`
+	Name          types.String `tfsdk:"name"`
+	Rules         types.List   `tfsdk:"rules"`
+	Tags          types.Set    `tfsdk:"tags"`
+	Spec          types.Object `tfsdk:"spec"`
+	Priorities    types.List   `tfsdk:"priorities"`
+	Modes         types.Set    `tfsdk:"modes"`
+	Status        types.Object `tfsdk:"status"`
+	Labels        types.Map    `tfsdk:"labels"`
+	DefaultMode   types.String `tfsdk:"default_mode"`
+	Placement     types.Object `tfsdk:"placement"`
+	Options       types.Object `tfsdk:"options"`
+	Peers         types.List   `tfsdk:"peers"`
+	Annotations   types.Map    `tfsdk:"annotations"`
+	ConfigSchemas types.List   `tfsdk:"config_schemas"`
 }
 
 func firewallItem_RulesAttrTypes() map[string]attr.Type {
@@ -900,6 +967,46 @@ func firewallItem_PeersToProto(o types.Object) *firewallsv1.Peer {
 	return &firewallsv1.Peer{}
 }
 
+func firewallItem_ConfigSchemasAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"json_schema": types.StringType,
+		"fields":      types.ListType{ElemType: types.ObjectType{AttrTypes: firewallItem_ConfigSchemas_FieldsAttrTypes()}},
+	}
+}
+
+func firewallItem_ConfigSchemasFromProto(p *firewallsv1.ConfigSchema, prior types.Object) types.Object {
+	return types.ObjectValueMust(firewallItem_ConfigSchemasAttrTypes(), map[string]attr.Value{
+		"json_schema": framework.Struct(p.GetJsonSchema(), types.StringNull()),
+		"fields":      framework.MessageList(firewallItem_ConfigSchemas_FieldsAttrTypes(), p.GetFields(), types.ListNull(types.ObjectType{AttrTypes: firewallItem_ConfigSchemas_FieldsAttrTypes()}), firewallItem_ConfigSchemas_FieldsFromProto),
+	})
+}
+
+func firewallItem_ConfigSchemasToProto(o types.Object) *firewallsv1.ConfigSchema {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &firewallsv1.ConfigSchema{}
+}
+
+func firewallItem_ConfigSchemas_FieldsAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"default_value": types.StringType,
+	}
+}
+
+func firewallItem_ConfigSchemas_FieldsFromProto(p *firewallsv1.ConfigField, prior types.Object) types.Object {
+	return types.ObjectValueMust(firewallItem_ConfigSchemas_FieldsAttrTypes(), map[string]attr.Value{
+		"default_value": framework.Value(p.GetDefaultValue(), types.StringNull()),
+	})
+}
+
+func firewallItem_ConfigSchemas_FieldsToProto(o types.Object) *firewallsv1.ConfigField {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &firewallsv1.ConfigField{}
+}
+
 func firewallItemFromProto(p *firewallsv1.Firewall, m *firewallItemModel) error {
 	id, err := framework.FullName("firewalls", p.GetName())
 	if err != nil {
@@ -919,6 +1026,7 @@ func firewallItemFromProto(p *firewallsv1.Firewall, m *firewallItemModel) error 
 	m.Options = framework.Object(p.GetOptions(), types.ObjectNull(firewallItem_OptionsAttrTypes()), firewallItem_OptionsAttrTypes(), firewallItem_OptionsFromProto)
 	m.Peers = framework.MessageList(firewallItem_PeersAttrTypes(), p.GetPeers(), types.ListNull(types.ObjectType{AttrTypes: firewallItem_PeersAttrTypes()}), firewallItem_PeersFromProto)
 	m.Annotations = framework.StringMap(p.GetAnnotations())
+	m.ConfigSchemas = framework.MessageList(firewallItem_ConfigSchemasAttrTypes(), p.GetConfigSchemas(), types.ListNull(types.ObjectType{AttrTypes: firewallItem_ConfigSchemasAttrTypes()}), firewallItem_ConfigSchemasFromProto)
 	return nil
 }
 
@@ -1136,6 +1244,30 @@ func firewallListSchema() schema1.Schema {
 							MarkdownDescription: "",
 							Computed:            true,
 							ElementType:         types.StringType,
+						},
+						"config_schemas": schema1.ListNestedAttribute{
+							MarkdownDescription: "",
+							Computed:            true,
+							NestedObject: schema1.NestedAttributeObject{
+								Attributes: map[string]schema1.Attribute{
+									"json_schema": schema1.StringAttribute{
+										MarkdownDescription: "A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+										Computed:            true,
+									},
+									"fields": schema1.ListNestedAttribute{
+										MarkdownDescription: "",
+										Computed:            true,
+										NestedObject: schema1.NestedAttributeObject{
+											Attributes: map[string]schema1.Attribute{
+												"default_value": schema1.StringAttribute{
+													MarkdownDescription: "A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it.",
+													Computed:            true,
+												},
+											},
+										},
+									},
+								},
+							},
 						},
 					},
 				},
