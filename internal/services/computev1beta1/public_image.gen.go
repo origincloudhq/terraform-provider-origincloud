@@ -15,21 +15,22 @@ import (
 
 // publicImageModel is origincloud_compute_public_image's state.
 type publicImageModel struct {
-	ID            types.String `tfsdk:"id"`
-	Name          types.String `tfsdk:"name"`
-	Description   types.String `tfsdk:"description"`
-	DefaultUser   types.String `tfsdk:"default_user"`
-	RootDevice    types.String `tfsdk:"root_device"`
-	BlockDevices  types.List   `tfsdk:"block_devices"`
-	Architecture  types.String `tfsdk:"architecture"`
-	Platform      types.String `tfsdk:"platform"`
-	State         types.String `tfsdk:"state"`
-	ImageFamily   types.String `tfsdk:"image_family"`
-	FamilyCurrent types.Bool   `tfsdk:"family_current"`
-	DeprecateTime types.String `tfsdk:"deprecate_time"`
-	ObsoleteTime  types.String `tfsdk:"obsolete_time"`
-	SourceUri     types.String `tfsdk:"source_uri"`
-	SourceSha256  types.String `tfsdk:"source_sha256"`
+	ID                  types.String `tfsdk:"id"`
+	Name                types.String `tfsdk:"name"`
+	Description         types.String `tfsdk:"description"`
+	DefaultUser         types.String `tfsdk:"default_user"`
+	RootDevice          types.String `tfsdk:"root_device"`
+	BlockDevices        types.List   `tfsdk:"block_devices"`
+	Architecture        types.String `tfsdk:"architecture"`
+	Platform            types.String `tfsdk:"platform"`
+	State               types.String `tfsdk:"state"`
+	ImageFamily         types.String `tfsdk:"image_family"`
+	FamilyCurrent       types.Bool   `tfsdk:"family_current"`
+	DeprecateTime       types.String `tfsdk:"deprecate_time"`
+	ObsoleteTime        types.String `tfsdk:"obsolete_time"`
+	SourceUri           types.String `tfsdk:"source_uri"`
+	SourceSha256        types.String `tfsdk:"source_sha256"`
+	ConfigSchemaVersion types.Int64  `tfsdk:"config_schema_version"`
 }
 
 func publicImageSchema() schema.Schema {
@@ -108,6 +109,10 @@ func publicImageSchema() schema.Schema {
 				MarkdownDescription: "The SHA-256 of the file at `source_uri` as it was downloaded, before any conversion: 64 lowercase hex digits, comparable with the vendor's `SHA256SUMS`. Set with `source_uri`, and empty without it.",
 				Computed:            true,
 			},
+			"config_schema_version": schema.Int64Attribute{
+				MarkdownDescription: "The version of its image family's configuration schema the image implements: the `image_config` block a launch from it may carry is checked against this version, not against the family's newest. 0 for an image without one: an image of no family, or of a family without a configuration schema.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -153,6 +158,7 @@ func publicImageFromProto(p *v1beta1.PublicImage, m *publicImageModel) error {
 	m.ObsoleteTime = framework.Timestamp(p.GetObsoleteTime(), types.StringNull())
 	m.SourceUri = types.StringValue(p.GetSourceUri())
 	m.SourceSha256 = types.StringValue(p.GetSourceSha256())
+	m.ConfigSchemaVersion = types.Int64Value(int64(p.GetConfigSchemaVersion()))
 	return nil
 }
 
@@ -257,6 +263,10 @@ func publicImageListSchema() schema.Schema {
 						},
 						"source_sha256": schema.StringAttribute{
 							MarkdownDescription: "The SHA-256 of the file at `source_uri` as it was downloaded, before any conversion: 64 lowercase hex digits, comparable with the vendor's `SHA256SUMS`. Set with `source_uri`, and empty without it.",
+							Computed:            true,
+						},
+						"config_schema_version": schema.Int64Attribute{
+							MarkdownDescription: "The version of its image family's configuration schema the image implements: the `image_config` block a launch from it may carry is checked against this version, not against the family's newest. 0 for an image without one: an image of no family, or of a family without a configuration schema.",
 							Computed:            true,
 						},
 					},
