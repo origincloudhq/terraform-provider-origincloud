@@ -30,6 +30,7 @@ Read-Only:
 
 - `architecture` (String) The CPU architecture it boots on. One of `X86_64`.
 - `block_devices` (Attributes List) The image's disks, each created for an instance launched from it. (see [below for nested schema](#nestedatt--public_images--block_devices))
+- `config_schema_version` (Number) The version of its image family's configuration schema the image implements: the `image_config` block a launch from it may carry is checked against this version, not against the family's newest. 0 for an image without one: an image of no family, or of a family without a configuration schema.
 - `default_user` (String) The account an instance launched from the image logs in as, unless the launch names another.
 - `deprecate_time` (String) When a newer build of its family replaced it, and `state` became `DEPRECATED`; unset while it hasn't been replaced. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `description` (String) What the image holds.
