@@ -107,6 +107,10 @@ func TestNestedAndRepeatedFields(t *testing.T) {
 					resource.TestCheckResourceAttr(firewall, "labels.team.value", "net"),
 					resource.TestCheckResourceAttr(firewall, "status.state", "OPEN"),
 					resource.TestCheckResourceAttr(firewall, "status.rule_count", "3"),
+					resource.TestCheckResourceAttr(firewall, "config_schemas.0.json_schema", `{"additionalProperties":false,"type":"object"}`),
+					resource.TestCheckResourceAttr(firewall, "config_schemas.0.fields.0.default_value", "443"),
+					resource.TestCheckResourceAttr(firewall, "config_schemas.0.fields.1.default_value", "null"),
+					resource.TestCheckNoResourceAttr(firewall, "config_schemas.0.fields.2.default_value"),
 					resource.TestCheckTypeSetElemNestedAttrs(firewall, "spec.interfaces.*", map[string]string{
 						"subnet": "sub-b", "addresses.#": "2", "addresses.0.ip": "10.0.1.5", "addresses.0.primary": "true", "addresses.1.ip": "10.0.1.6",
 					}),

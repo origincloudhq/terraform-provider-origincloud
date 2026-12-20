@@ -26,6 +26,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/origincloudhq/terraform-provider-origincloud/internal/testapi/firewallsv1"
@@ -214,6 +215,15 @@ func (f *fakeFirewalls) settle(firewall *firewallsv1.Firewall) {
 			peer.Port = 443
 		}
 	}
+	schema, _ := structpb.NewStruct(map[string]any{"type": "object", "additionalProperties": false})
+	firewall.ConfigSchemas = []*firewallsv1.ConfigSchema{{
+		JsonSchema: schema,
+		Fields: []*firewallsv1.ConfigField{
+			{DefaultValue: structpb.NewNumberValue(443)},
+			{DefaultValue: structpb.NewNullValue()},
+			{},
+		},
+	}}
 	firewall.Status = &firewallsv1.Status{State: firewallsv1.Mode_OPEN, RuleCount: int32(len(firewall.GetRules()))}
 }
 

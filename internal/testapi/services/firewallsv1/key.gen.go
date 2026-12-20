@@ -45,6 +45,9 @@ type keyModel struct {
 	Zone           types.String `tfsdk:"zone"`
 	Region         types.String `tfsdk:"region"`
 	Primary        types.Object `tfsdk:"primary"`
+	Attributes     types.String `tfsdk:"attributes"`
+	Steps          types.String `tfsdk:"steps"`
+	Limit          types.String `tfsdk:"limit"`
 	Enabled        types.Bool   `tfsdk:"enabled"`
 }
 
@@ -218,6 +221,25 @@ func keySchema() schema.Schema {
 					},
 				},
 			},
+			"attributes": schema.StringAttribute{
+				MarkdownDescription: "A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+				Optional:            true,
+				Validators:          []validator.String{framework.StructFormat()},
+			},
+			"steps": schema.StringAttribute{
+				MarkdownDescription: "A JSON array, as `jsonencode` writes it and `jsondecode` reads it.",
+				Optional:            true,
+				Validators:          []validator.String{framework.ListValueFormat()},
+			},
+			"limit": schema.StringAttribute{
+				MarkdownDescription: "A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it. Changing it replaces the key.",
+				Optional:            true,
+				Computed:            true,
+				Validators:          []validator.String{framework.ValueFormat()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), framework.StringReplaceIfSent(func(plan, state types.String) bool {
+					return proto.Equal(framework.ValueToProto(plan), framework.ValueToProto(state))
+				}, true)},
+			},
 			"enabled": schema.BoolAttribute{
 				MarkdownDescription: "Whether the key is enabled. Left out, it is left as it is.",
 				Optional:            true,
@@ -343,6 +365,9 @@ func keyToProto(m *keyModel) *firewallsv1.Key {
 		Pools:          framework.Elements(m.Pools, func(e attr.Value) *firewallsv1.Window { return key_PoolsToProto(e.(types.Object)) }),
 		Frozen:         framework.Elements(m.Frozen, func(e attr.Value) *firewallsv1.Window { return key_FrozenToProto(e.(types.Object)) }),
 		Primary:        key_PrimaryToProto(m.Primary),
+		Attributes:     framework.StructToProto(m.Attributes),
+		Steps:          framework.ListValueToProto(m.Steps),
+		Limit:          framework.ValueToProto(m.Limit),
 	}
 	switch {
 	case framework.IsSet(m.Seed):
@@ -394,6 +419,9 @@ func keyFromProto(p *firewallsv1.Key, m *keyModel) error {
 	m.Zone = framework.When(framework.Is[*firewallsv1.Key_Zone](p.GetTarget()), types.StringValue(p.GetZone()), types.StringNull())
 	m.Region = framework.When(framework.Is[*firewallsv1.Key_Region](p.GetTarget()), types.StringValue(p.GetRegion()), types.StringNull())
 	m.Primary = framework.Object(p.GetPrimary(), m.Primary, key_PrimaryAttrTypes(), key_PrimaryFromProto)
+	m.Attributes = framework.Struct(p.GetAttributes(), m.Attributes)
+	m.Steps = framework.ListValue(p.GetSteps(), m.Steps)
+	m.Limit = framework.Value(p.GetLimit(), m.Limit)
 	m.Enabled = types.BoolValue(p.GetState() == firewallsv1.Key_ENABLED)
 	return nil
 }
@@ -442,6 +470,12 @@ func keyResource() framework.ResourceSpec[keyModel, *firewallsv1.Key] {
 			}
 			if !proto.Equal(key_PrimaryToProto(plan.Primary), key_PrimaryToProto(state.Primary)) {
 				mask = append(mask, "primary")
+			}
+			if !proto.Equal(framework.StructToProto(plan.Attributes), framework.StructToProto(state.Attributes)) {
+				mask = append(mask, "attributes")
+			}
+			if !proto.Equal(framework.ListValueToProto(plan.Steps), framework.ListValueToProto(state.Steps)) {
+				mask = append(mask, "steps")
 			}
 			return mask
 		},
@@ -503,6 +537,9 @@ type keyByNameModel struct {
 	Zone           types.String `tfsdk:"zone"`
 	Region         types.String `tfsdk:"region"`
 	Primary        types.Object `tfsdk:"primary"`
+	Attributes     types.String `tfsdk:"attributes"`
+	Steps          types.String `tfsdk:"steps"`
+	Limit          types.String `tfsdk:"limit"`
 }
 
 func keyByNameSchema() schema1.Schema {
@@ -625,6 +662,18 @@ func keyByNameSchema() schema1.Schema {
 					},
 				},
 			},
+			"attributes": schema1.StringAttribute{
+				MarkdownDescription: "A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+				Computed:            true,
+			},
+			"steps": schema1.StringAttribute{
+				MarkdownDescription: "A JSON array, as `jsonencode` writes it and `jsondecode` reads it.",
+				Computed:            true,
+			},
+			"limit": schema1.StringAttribute{
+				MarkdownDescription: "A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -745,6 +794,9 @@ func keyByNameFromProto(p *firewallsv1.Key, m *keyByNameModel) error {
 	m.Zone = framework.When(framework.Is[*firewallsv1.Key_Zone](p.GetTarget()), types.StringValue(p.GetZone()), types.StringNull())
 	m.Region = framework.When(framework.Is[*firewallsv1.Key_Region](p.GetTarget()), types.StringValue(p.GetRegion()), types.StringNull())
 	m.Primary = framework.Object(p.GetPrimary(), types.ObjectNull(keyByName_PrimaryAttrTypes()), keyByName_PrimaryAttrTypes(), keyByName_PrimaryFromProto)
+	m.Attributes = framework.Struct(p.GetAttributes(), types.StringNull())
+	m.Steps = framework.ListValue(p.GetSteps(), types.StringNull())
+	m.Limit = framework.Value(p.GetLimit(), types.StringNull())
 	return nil
 }
 
@@ -780,6 +832,9 @@ type keyItemModel struct {
 	Zone           types.String `tfsdk:"zone"`
 	Region         types.String `tfsdk:"region"`
 	Primary        types.Object `tfsdk:"primary"`
+	Attributes     types.String `tfsdk:"attributes"`
+	Steps          types.String `tfsdk:"steps"`
+	Limit          types.String `tfsdk:"limit"`
 }
 
 func keyItem_ImportedAttrTypes() map[string]attr.Type {
@@ -898,6 +953,9 @@ func keyItemFromProto(p *firewallsv1.Key, m *keyItemModel) error {
 	m.Zone = framework.When(framework.Is[*firewallsv1.Key_Zone](p.GetTarget()), types.StringValue(p.GetZone()), types.StringNull())
 	m.Region = framework.When(framework.Is[*firewallsv1.Key_Region](p.GetTarget()), types.StringValue(p.GetRegion()), types.StringNull())
 	m.Primary = framework.Object(p.GetPrimary(), types.ObjectNull(keyItem_PrimaryAttrTypes()), keyItem_PrimaryAttrTypes(), keyItem_PrimaryFromProto)
+	m.Attributes = framework.Struct(p.GetAttributes(), types.StringNull())
+	m.Steps = framework.ListValue(p.GetSteps(), types.StringNull())
+	m.Limit = framework.Value(p.GetLimit(), types.StringNull())
 	return nil
 }
 
@@ -1035,6 +1093,18 @@ func keyListSchema() schema1.Schema {
 									Computed:            true,
 								},
 							},
+						},
+						"attributes": schema1.StringAttribute{
+							MarkdownDescription: "A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+							Computed:            true,
+						},
+						"steps": schema1.StringAttribute{
+							MarkdownDescription: "A JSON array, as `jsonencode` writes it and `jsondecode` reads it.",
+							Computed:            true,
+						},
+						"limit": schema1.StringAttribute{
+							MarkdownDescription: "A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it.",
+							Computed:            true,
 						},
 					},
 				},

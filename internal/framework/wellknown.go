@@ -2,6 +2,7 @@ package framework
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -22,6 +24,12 @@ import (
 // 90s or 1.5s. An unset field is null. A value the configuration wrote
 // differently, such as with another time zone, is kept while it is the
 // same instant or length.
+//
+// A google.protobuf.Struct, Value or ListValue has no fixed type, so it is a
+// string of its JSON, compact and with sorted keys. An unset field is null; a
+// Value set to null is the string null. A configured string is kept while it
+// is the same JSON value, however it is spaced or ordered. JSON numbers are
+// doubles in these messages, so an integer beyond 2^53 is rounded.
 
 // Timestamp returns a timestamp field as a string attribute.
 func Timestamp(p *timestamppb.Timestamp, prior types.String) types.String {
@@ -52,6 +60,41 @@ func wellKnown[P interface {
 	return types.StringValue(s)
 }
 
+// Struct returns a struct field as a string attribute.
+func Struct(p *structpb.Struct, prior types.String) types.String {
+	return jsonString(p, prior, StructToProto, (*structpb.Struct).AsMap)
+}
+
+// Value returns a value field as a string attribute.
+func Value(p *structpb.Value, prior types.String) types.String {
+	return jsonString(p, prior, ValueToProto, (*structpb.Value).AsInterface)
+}
+
+// ListValue returns a list value field as a string attribute.
+func ListValue(p *structpb.ListValue, prior types.String) types.String {
+	return jsonString(p, prior, ListValueToProto, (*structpb.ListValue).AsSlice)
+}
+
+// jsonString writes p's Go value with encoding/json, as protojson varies its
+// spacing on purpose.
+func jsonString[P interface {
+	proto.Message
+	comparable
+}, V any](p P, prior types.String, toProto func(types.String) P, goValue func(P) V) types.String {
+	var nilP P
+	if p == nilP {
+		return types.StringNull()
+	}
+	if same := toProto(prior); same != nilP && proto.Equal(same, p) {
+		return prior
+	}
+	encoded, err := json.Marshal(goValue(p))
+	if err != nil {
+		return types.StringNull() // an invalid message from the API
+	}
+	return types.StringValue(string(encoded))
+}
+
 // Date returns a google.type.Date field as a string attribute, as
 // 2026-11-01. A date without a year, month or day, a recurring or partial
 // one, is null.
@@ -72,6 +115,35 @@ func TimestampToProto(v types.String) *timestamppb.Timestamp {
 // when it is null, unknown or invalid.
 func DurationToProto(v types.String) *durationpb.Duration {
 	return parseWellKnown(v, &durationpb.Duration{})
+}
+
+// StructToProto returns a string attribute as a struct field; nil when it
+// is null, unknown or not a JSON object.
+func StructToProto(v types.String) *structpb.Struct {
+	return parseJSON(v, &structpb.Struct{})
+}
+
+// ValueToProto returns a string attribute as a value field; nil when it is
+// null, unknown or not JSON.
+func ValueToProto(v types.String) *structpb.Value {
+	return parseJSON(v, &structpb.Value{})
+}
+
+// ListValueToProto returns a string attribute as a list value field; nil
+// when it is null, unknown or not a JSON array.
+func ListValueToProto(v types.String) *structpb.ListValue {
+	return parseJSON(v, &structpb.ListValue{})
+}
+
+func parseJSON[P proto.Message](v types.String, p P) P {
+	var nilP P
+	if v.IsNull() || v.IsUnknown() {
+		return nilP
+	}
+	if err := protojson.Unmarshal([]byte(v.ValueString()), p); err != nil {
+		return nilP
+	}
+	return p
 }
 
 // DateToProto returns a string attribute as a date field; nil when it is
@@ -114,6 +186,24 @@ func DateFormat() validator.String {
 // seconds, as a duration field takes it.
 func DurationFormat() validator.String {
 	return formatValidator{"a duration in seconds, such as 90s or 1.5s", func(v types.String) bool { return DurationToProto(v) != nil }}
+}
+
+// StructFormat validates that a string attribute is a JSON object, as a
+// struct field takes it.
+func StructFormat() validator.String {
+	return formatValidator{"a JSON object", func(v types.String) bool { return StructToProto(v) != nil }}
+}
+
+// ValueFormat validates that a string attribute is JSON, as a value field
+// takes it.
+func ValueFormat() validator.String {
+	return formatValidator{"JSON, such as jsonencode writes", func(v types.String) bool { return ValueToProto(v) != nil }}
+}
+
+// ListValueFormat validates that a string attribute is a JSON array, as a
+// list value field takes it.
+func ListValueFormat() validator.String {
+	return formatValidator{"a JSON array", func(v types.String) bool { return ListValueToProto(v) != nil }}
 }
 
 type formatValidator struct {

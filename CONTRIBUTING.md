@@ -195,9 +195,9 @@ to the plugin or `internal/framework`.
     aren't supported yet, only to strings and messages`);
   - another package's message (`google.longrunning.Operation is another
     package's message, which isn't supported yet`), a google.protobuf
-    message other than `Timestamp` and `Duration` (`google.protobuf.Struct
-    fields aren't supported yet, of google.protobuf only Timestamp and
-    Duration`), repeated or mapped timestamps and durations (`repeated
+    message other than those below (`google.protobuf.FieldMask fields aren't
+    supported yet, of google.protobuf only Timestamp, Duration, Struct, Value
+    and ListValue`), a repeated or mapped one of those (`repeated
     google.protobuf.Timestamp fields aren't supported yet`), and a message
     holding itself (`… holds itself, which isn't supported`);
   - in the elements of a settable `UNORDERED_LIST` field, an `OUTPUT_ONLY`
@@ -223,6 +223,15 @@ to the plugin or `internal/framework`.
   while it is the same instant or length. An update names it, and an
   immutable one replaces the resource, only when the instant or length
   changes.
+- A `google.protobuf.Struct`, `Value` or `ListValue` has no fixed type, so it
+  is a string of its JSON: `jsonencode` writes it and `jsondecode` reads it.
+  A struct is an object, a list value an array, and a value any of them or a
+  scalar. Unset is null, and a value set to JSON's null is the string `null`.
+  The provider writes it compact, with sorted keys; a configured value is kept
+  while it is the same JSON, however it is spaced or ordered. A settable one
+  is validated, and an update names it, and an immutable one replaces the
+  resource, only when the value changes. Numbers are doubles, so an integer
+  beyond 2^53 is rounded.
 - A field with explicit presence (proto3 `optional`) that is `OPTIONAL` is
   optional and computed: left out, the API chooses it, and it can still be
   changed; removing it from the configuration keeps the current value
@@ -414,7 +423,7 @@ to the plugin or `internal/framework`.
 
 The plugin's tests include a test API, `internal/testapi/firewalls.prototext`,
 with a firewall, whose fields are nested messages, lists, sets and maps;
-a key, created synchronously, with timestamps, durations, fields with
+a key, created synchronously, with timestamps, durations, JSON values, fields with
 explicit presence, oneofs, a toggle, a secret and a terminal state; and a
 vault, whose id the client chooses, with a singleton quota, whose fields
 have presence or are repeated, and tickets, created outside Terraform. The

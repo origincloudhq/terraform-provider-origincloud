@@ -46,7 +46,7 @@ type attribute struct {
 	prefix  string
 	// enum is a string's enum, or that of a collection's string elements.
 	enum *protogen.Enum
-	// wellKnown is a string's google.protobuf type: Timestamp or Duration.
+	// wellKnown is a string's well-known type, one of wellKnownTypes'.
 	wellKnown string
 	// presence: the field has explicit presence (proto3 optional), so
 	// unset is null. chosenObject: a message field marked optional.
@@ -605,7 +605,7 @@ func applyBehaviors(s scope, a *attribute, behaviors []annotations.FieldBehavior
 // whose message is m.
 func nestedAttributes(s scope, a *attribute, m *protogen.Message) error {
 	if m.Desc.ParentFile().Package() == "google.protobuf" {
-		return fmt.Errorf("%s fields aren't supported yet, of google.protobuf only Timestamp and Duration", m.Desc.FullName())
+		return fmt.Errorf("%s fields aren't supported yet, of google.protobuf only Timestamp, Duration, Struct, Value and ListValue", m.Desc.FullName())
 	}
 	if m.GoIdent.GoImportPath != s.t.message.GoIdent.GoImportPath {
 		return fmt.Errorf("%s is another package's message, which isn't supported yet", m.Desc.FullName())
@@ -638,18 +638,25 @@ func nestedAttributes(s scope, a *attribute, m *protogen.Message) error {
 	return nil
 }
 
-// The google.protobuf and google.type messages that are strings in their JSON form, and the
-// form, for the attributes' descriptions.
+// The google.protobuf and google.type messages that are string attributes,
+// and the string's form, for the attributes' descriptions. A Struct, Value
+// or ListValue has no fixed type, so it is JSON.
 var (
 	wellKnownTypes = map[protoreflect.FullName]string{
 		"google.protobuf.Timestamp": "Timestamp",
 		"google.protobuf.Duration":  "Duration",
 		"google.type.Date":          "Date",
+		"google.protobuf.Struct":    "Struct",
+		"google.protobuf.Value":     "Value",
+		"google.protobuf.ListValue": "ListValue",
 	}
 	wellKnownFormats = map[string]string{
 		"Timestamp": "An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 		"Duration":  "A duration in seconds, such as `90s` or `1.5s`.",
 		"Date":      "A calendar date, such as `2026-11-01`.",
+		"Struct":    "A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+		"Value":     "A JSON value of any type, as `jsonencode` writes it and `jsondecode` reads it.",
+		"ListValue": "A JSON array, as `jsonencode` writes it and `jsondecode` reads it.",
 	}
 )
 
@@ -733,7 +740,7 @@ func generateAttributes(g *protogen.GeneratedFile, schemaPackage protogen.GoImpo
 			}
 			modifiers = append(modifiers, c.framework(replacer)+"("+c.framework(a.spelling.framework)+")")
 		} else if a.replace && a.wellKnown != "" {
-			// The same instant or length, however written.
+			// The same value, however written.
 			same := g.QualifiedGoIdent(protoPackage.Ident("Equal")) + "(" + c.toProto(a, "plan") + ", " + c.toProto(a, "state") + ")"
 			modifiers = append(modifiers, c.framework("StringReplaceIfSent")+"(func(plan, state "+c.types("String")+") bool { return "+same+" }, "+fmt.Sprint(ifConfigured)+")")
 		} else if a.replace && ifConfigured {
@@ -1042,7 +1049,7 @@ func generateToProtoBody(g *protogen.GeneratedFile, m *protogen.Message, sent []
 func updateChanged(g *protogen.GeneratedFile, a attribute) string {
 	c := conv{g}
 	if a.wellKnown != "" {
-		// The same instant or length, however written.
+		// The same value, however written.
 		return "!" + g.QualifiedGoIdent(protoPackage.Ident("Equal")) + "(" + c.toProto(a, "plan."+a.goName) + ", " + c.toProto(a, "state."+a.goName) + ")"
 	}
 	if a.message == nil {
@@ -1052,8 +1059,8 @@ func updateChanged(g *protogen.GeneratedFile, a attribute) string {
 }
 
 // replaceSame returns the condition under which a's planned and prior
-// values, in plan and state, send the same, for a timestamp or duration
-// by instant or length.
+// values, in plan and state, send the same, for a well-known type's string
+// by the value it stands for.
 func replaceSame(g *protogen.GeneratedFile, a attribute) string {
 	if a.wellKnown != "" {
 		c := conv{g}
