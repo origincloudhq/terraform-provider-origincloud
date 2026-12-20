@@ -24,32 +24,34 @@ import (
 
 // instanceModel is origincloud_compute_instance's state.
 type instanceModel struct {
-	ID                 types.String `tfsdk:"id"`
-	Project            types.String `tfsdk:"project"`
-	Zone               types.String `tfsdk:"zone"`
-	Name               types.String `tfsdk:"name"`
-	InstanceType       types.String `tfsdk:"instance_type"`
-	Image              types.String `tfsdk:"image"`
-	ImageFamily        types.String `tfsdk:"image_family"`
-	KeyPair            types.String `tfsdk:"key_pair"`
-	LoginUser          types.String `tfsdk:"login_user"`
-	BootVolume         types.Object `tfsdk:"boot_volume"`
-	NetworkInterfaces  types.List   `tfsdk:"network_interfaces"`
-	State              types.String `tfsdk:"state"`
-	StateReason        types.String `tfsdk:"state_reason"`
-	Health             types.Object `tfsdk:"health"`
-	CreateTime         types.String `tfsdk:"create_time"`
-	Creator            types.String `tfsdk:"creator"`
-	Tags               types.Map    `tfsdk:"tags"`
-	InterfaceAddresses types.List   `tfsdk:"interface_addresses"`
-	ServiceAccount     types.String `tfsdk:"service_account"`
-	LaunchTemplate     types.String `tfsdk:"launch_template"`
-	LocalDisks         types.List   `tfsdk:"local_disks"`
-	ShutdownBehavior   types.String `tfsdk:"shutdown_behavior"`
-	Etag               types.String `tfsdk:"etag"`
-	PlacementGroup     types.String `tfsdk:"placement_group"`
-	UserData           types.String `tfsdk:"user_data"`
-	UserDataBase64     types.String `tfsdk:"user_data_base64"`
+	ID                       types.String `tfsdk:"id"`
+	Project                  types.String `tfsdk:"project"`
+	Zone                     types.String `tfsdk:"zone"`
+	Name                     types.String `tfsdk:"name"`
+	InstanceType             types.String `tfsdk:"instance_type"`
+	Image                    types.String `tfsdk:"image"`
+	ImageFamily              types.String `tfsdk:"image_family"`
+	KeyPair                  types.String `tfsdk:"key_pair"`
+	LoginUser                types.String `tfsdk:"login_user"`
+	BootVolume               types.Object `tfsdk:"boot_volume"`
+	NetworkInterfaces        types.List   `tfsdk:"network_interfaces"`
+	State                    types.String `tfsdk:"state"`
+	StateReason              types.String `tfsdk:"state_reason"`
+	Health                   types.Object `tfsdk:"health"`
+	CreateTime               types.String `tfsdk:"create_time"`
+	Creator                  types.String `tfsdk:"creator"`
+	Tags                     types.Map    `tfsdk:"tags"`
+	InterfaceAddresses       types.List   `tfsdk:"interface_addresses"`
+	ServiceAccount           types.String `tfsdk:"service_account"`
+	LaunchTemplate           types.String `tfsdk:"launch_template"`
+	LocalDisks               types.List   `tfsdk:"local_disks"`
+	ShutdownBehavior         types.String `tfsdk:"shutdown_behavior"`
+	Etag                     types.String `tfsdk:"etag"`
+	PlacementGroup           types.String `tfsdk:"placement_group"`
+	ImageConfig              types.String `tfsdk:"image_config"`
+	ImageConfigSchemaVersion types.Int64  `tfsdk:"image_config_schema_version"`
+	UserData                 types.String `tfsdk:"user_data"`
+	UserDataBase64           types.String `tfsdk:"user_data_base64"`
 }
 
 func instanceSchema() schema.Schema {
@@ -296,6 +298,19 @@ func instanceSchema() schema.Schema {
 				Validators:          []validator.String{framework.FullNameReference()},
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
+			"image_config": schema.StringAttribute{
+				MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object, as `LaunchTemplateData.image_config` describes it: checked at launch against `image_config_schema_version` of the family's schema and stored as given. Fixed at launch: a different block is a new instance. A JSON object, as `jsonencode` writes it and `jsondecode` reads it. Changing it replaces the instance.",
+				Optional:            true,
+				Computed:            true,
+				Validators:          []validator.String{framework.StructFormat()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), framework.StringReplaceIfSent(func(plan, state types.String) bool {
+					return proto.Equal(framework.StructToProto(plan), framework.StructToProto(state))
+				}, true)},
+			},
+			"image_config_schema_version": schema.Int64Attribute{
+				MarkdownDescription: "The version of the image family's configuration schema `image_config` was checked against: the one the instance's image implements. 0 for an instance launched without a block.",
+				Computed:            true,
+			},
 			"user_data": schema.StringAttribute{
 				MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as text, sent as its UTF-8 bytes; `user_data_base64` sets it as base64 instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported instance has it only if the caller holds the permission to read it, which `GetInstanceUserData` needs. Changing it replaces the instance, unless its `state` is `STOPPED`: then it is changed in place.",
 				Optional:            true,
@@ -474,6 +489,7 @@ func instanceToProto(m *instanceModel) *v1beta1.Instance {
 		LocalDisks:        framework.Elements(m.LocalDisks, func(e attr.Value) *v1beta1.LocalDisk { return instance_LocalDisksToProto(e.(types.Object)) }),
 		ShutdownBehavior:  v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[m.ShutdownBehavior.ValueString()]),
 		PlacementGroup:    m.PlacementGroup.ValueString(),
+		ImageConfig:       framework.StructToProto(m.ImageConfig),
 	}
 }
 
@@ -510,6 +526,8 @@ func instanceFromProto(p *v1beta1.Instance, m *instanceModel) error {
 	m.ShutdownBehavior = framework.ChosenEnum(p.GetShutdownBehavior())
 	m.Etag = types.StringValue(p.GetEtag())
 	m.PlacementGroup = types.StringValue(p.GetPlacementGroup())
+	m.ImageConfig = framework.Struct(p.GetImageConfig(), m.ImageConfig)
+	m.ImageConfigSchemaVersion = types.Int64Value(int64(p.GetImageConfigSchemaVersion()))
 	return nil
 }
 
@@ -606,28 +624,30 @@ func instanceResource() framework.ResourceSpec[instanceModel, *v1beta1.Instance]
 
 // instanceItemModel is an item of origincloud_compute_instances.
 type instanceItemModel struct {
-	ID                 types.String `tfsdk:"id"`
-	Name               types.String `tfsdk:"name"`
-	InstanceType       types.String `tfsdk:"instance_type"`
-	Image              types.String `tfsdk:"image"`
-	ImageFamily        types.String `tfsdk:"image_family"`
-	KeyPair            types.String `tfsdk:"key_pair"`
-	LoginUser          types.String `tfsdk:"login_user"`
-	BootVolume         types.Object `tfsdk:"boot_volume"`
-	NetworkInterfaces  types.List   `tfsdk:"network_interfaces"`
-	State              types.String `tfsdk:"state"`
-	StateReason        types.String `tfsdk:"state_reason"`
-	Health             types.Object `tfsdk:"health"`
-	CreateTime         types.String `tfsdk:"create_time"`
-	Creator            types.String `tfsdk:"creator"`
-	Tags               types.Map    `tfsdk:"tags"`
-	InterfaceAddresses types.List   `tfsdk:"interface_addresses"`
-	ServiceAccount     types.String `tfsdk:"service_account"`
-	LaunchTemplate     types.String `tfsdk:"launch_template"`
-	LocalDisks         types.List   `tfsdk:"local_disks"`
-	ShutdownBehavior   types.String `tfsdk:"shutdown_behavior"`
-	Etag               types.String `tfsdk:"etag"`
-	PlacementGroup     types.String `tfsdk:"placement_group"`
+	ID                       types.String `tfsdk:"id"`
+	Name                     types.String `tfsdk:"name"`
+	InstanceType             types.String `tfsdk:"instance_type"`
+	Image                    types.String `tfsdk:"image"`
+	ImageFamily              types.String `tfsdk:"image_family"`
+	KeyPair                  types.String `tfsdk:"key_pair"`
+	LoginUser                types.String `tfsdk:"login_user"`
+	BootVolume               types.Object `tfsdk:"boot_volume"`
+	NetworkInterfaces        types.List   `tfsdk:"network_interfaces"`
+	State                    types.String `tfsdk:"state"`
+	StateReason              types.String `tfsdk:"state_reason"`
+	Health                   types.Object `tfsdk:"health"`
+	CreateTime               types.String `tfsdk:"create_time"`
+	Creator                  types.String `tfsdk:"creator"`
+	Tags                     types.Map    `tfsdk:"tags"`
+	InterfaceAddresses       types.List   `tfsdk:"interface_addresses"`
+	ServiceAccount           types.String `tfsdk:"service_account"`
+	LaunchTemplate           types.String `tfsdk:"launch_template"`
+	LocalDisks               types.List   `tfsdk:"local_disks"`
+	ShutdownBehavior         types.String `tfsdk:"shutdown_behavior"`
+	Etag                     types.String `tfsdk:"etag"`
+	PlacementGroup           types.String `tfsdk:"placement_group"`
+	ImageConfig              types.String `tfsdk:"image_config"`
+	ImageConfigSchemaVersion types.Int64  `tfsdk:"image_config_schema_version"`
 }
 
 func instanceItem_BootVolumeAttrTypes() map[string]attr.Type {
@@ -795,6 +815,8 @@ func instanceItemFromProto(p *v1beta1.Instance, m *instanceItemModel) error {
 	m.ShutdownBehavior = types.StringValue(p.GetShutdownBehavior().String())
 	m.Etag = types.StringValue(p.GetEtag())
 	m.PlacementGroup = types.StringValue(p.GetPlacementGroup())
+	m.ImageConfig = framework.Struct(p.GetImageConfig(), types.StringNull())
+	m.ImageConfigSchemaVersion = types.Int64Value(int64(p.GetImageConfigSchemaVersion()))
 	return nil
 }
 
@@ -1002,6 +1024,14 @@ func instanceListSchema() schema1.Schema {
 						},
 						"placement_group": schema1.StringAttribute{
 							MarkdownDescription: "The full name of the placement group the instance was launched into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`: one of the instance's project, in the instance's zone. Empty for an instance in none. A `SPREAD_HOSTS` group's instances never share a host while they hold one: a launch that can't be placed on a host without another of the group's instances is refused with `RESOURCE_EXHAUSTED`, never placed anyway. Fixed at launch.",
+							Computed:            true,
+						},
+						"image_config": schema1.StringAttribute{
+							MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object, as `LaunchTemplateData.image_config` describes it: checked at launch against `image_config_schema_version` of the family's schema and stored as given. Fixed at launch: a different block is a new instance. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+							Computed:            true,
+						},
+						"image_config_schema_version": schema1.Int64Attribute{
+							MarkdownDescription: "The version of the image family's configuration schema `image_config` was checked against: the one the instance's image implements. 0 for an instance launched without a block.",
 							Computed:            true,
 						},
 					},
