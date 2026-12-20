@@ -182,6 +182,11 @@ func launchTemplateSchema() schema.Schema {
 						Optional:            true,
 						Validators:          []validator.String{framework.FullNameReference()},
 					},
+					"image_config": schema.StringAttribute{
+						MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object: what an instance launched from one of the family's images is told, such as the container a container OS image runs. Checked against the schema version of the image the launch resolves to (a pinned image's own, else the family's current image's), and refused with `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit. Refused for a family without a schema. A block that holds a secret version or a storage object needs `service_account`, which the instance reads it with. It holds references to secrets, never their values, and is returned on every read. At most 16 KiB serialized. With a launch template, a launch's own block replaces the version's whole. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+						Optional:            true,
+						Validators:          []validator.String{framework.StructFormat()},
+					},
 				},
 			},
 			"default_version": schema.Int64Attribute{
@@ -237,6 +242,7 @@ func launchTemplate_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 		"user_data":          types.StringType,
 		"user_data_base64":   types.StringType,
 		"placement_group":    types.StringType,
+		"image_config":       types.StringType,
 	}
 }
 
@@ -256,6 +262,7 @@ func launchTemplate_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateData, p
 		"user_data":          framework.Attr(prior, "user_data", types.StringNull()),
 		"user_data_base64":   framework.Attr(prior, "user_data_base64", types.StringNull()),
 		"placement_group":    framework.Optional(framework.Attr(prior, "placement_group", types.StringNull()), types.StringValue(p.GetPlacementGroup()), p.GetPlacementGroup() == ""),
+		"image_config":       framework.Struct(p.GetImageConfig(), framework.Attr(prior, "image_config", types.StringNull())),
 	})
 }
 
@@ -281,6 +288,7 @@ func launchTemplate_LaunchTemplateDataToProto(o types.Object) *v1beta1.LaunchTem
 		ShutdownBehavior: v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[framework.Attr(o, "shutdown_behavior", types.StringNull()).ValueString()]),
 		UserData:         framework.Bytes(framework.Attr(o, "user_data", types.StringNull()), framework.Attr(o, "user_data_base64", types.StringNull())),
 		PlacementGroup:   framework.Attr(o, "placement_group", types.StringNull()).ValueString(),
+		ImageConfig:      framework.StructToProto(framework.Attr(o, "image_config", types.StringNull())),
 	}
 }
 
@@ -595,6 +603,10 @@ func launchTemplateByNameSchema() schema1.Schema {
 						MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
 						Computed:            true,
 					},
+					"image_config": schema1.StringAttribute{
+						MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object: what an instance launched from one of the family's images is told, such as the container a container OS image runs. Checked against the schema version of the image the launch resolves to (a pinned image's own, else the family's current image's), and refused with `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit. Refused for a family without a schema. A block that holds a secret version or a storage object needs `service_account`, which the instance reads it with. It holds references to secrets, never their values, and is returned on every read. At most 16 KiB serialized. With a launch template, a launch's own block replaces the version's whole. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+						Computed:            true,
+					},
 				},
 			},
 			"default_version": schema1.Int64Attribute{
@@ -644,6 +656,7 @@ func launchTemplateByName_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 		"local_disks":        types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes()}},
 		"shutdown_behavior":  types.StringType,
 		"placement_group":    types.StringType,
+		"image_config":       types.StringType,
 	}
 }
 
@@ -661,6 +674,7 @@ func launchTemplateByName_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateD
 		"local_disks":        framework.MessageList(launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes()}), launchTemplateByName_LaunchTemplateData_LocalDisksFromProto),
 		"shutdown_behavior":  types.StringValue(p.GetShutdownBehavior().String()),
 		"placement_group":    types.StringValue(p.GetPlacementGroup()),
+		"image_config":       framework.Struct(p.GetImageConfig(), types.StringNull()),
 	})
 }
 
@@ -910,6 +924,10 @@ func launchTemplateRevisionsSchema() schema1.Schema {
 									MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
 									Computed:            true,
 								},
+								"image_config": schema1.StringAttribute{
+									MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object: what an instance launched from one of the family's images is told, such as the container a container OS image runs. Checked against the schema version of the image the launch resolves to (a pinned image's own, else the family's current image's), and refused with `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit. Refused for a family without a schema. A block that holds a secret version or a storage object needs `service_account`, which the instance reads it with. It holds references to secrets, never their values, and is returned on every read. At most 16 KiB serialized. With a launch template, a launch's own block replaces the version's whole. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+									Computed:            true,
+								},
 							},
 						},
 						"default_version": schema1.Int64Attribute{
@@ -1001,6 +1019,7 @@ func launchTemplateItem_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 		"local_disks":        types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes()}},
 		"shutdown_behavior":  types.StringType,
 		"placement_group":    types.StringType,
+		"image_config":       types.StringType,
 	}
 }
 
@@ -1018,6 +1037,7 @@ func launchTemplateItem_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateDat
 		"local_disks":        framework.MessageList(launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes()}), launchTemplateItem_LaunchTemplateData_LocalDisksFromProto),
 		"shutdown_behavior":  types.StringValue(p.GetShutdownBehavior().String()),
 		"placement_group":    types.StringValue(p.GetPlacementGroup()),
+		"image_config":       framework.Struct(p.GetImageConfig(), types.StringNull()),
 	})
 }
 
@@ -1253,6 +1273,10 @@ func launchTemplateListSchema() schema1.Schema {
 								},
 								"placement_group": schema1.StringAttribute{
 									MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
+									Computed:            true,
+								},
+								"image_config": schema1.StringAttribute{
+									MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object: what an instance launched from one of the family's images is told, such as the container a container OS image runs. Checked against the schema version of the image the launch resolves to (a pinned image's own, else the family's current image's), and refused with `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit. Refused for a family without a schema. A block that holds a secret version or a storage object needs `service_account`, which the instance reads it with. It holds references to secrets, never their values, and is returned on every read. At most 16 KiB serialized. With a launch template, a launch's own block replaces the version's whole. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
 									Computed:            true,
 								},
 							},
