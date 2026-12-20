@@ -38,7 +38,8 @@ Read-Only:
 - `name` (String) The image's resource name.
 - `platform` (String) Its operating system family. One of `LINUX_UNIX`.
 - `root_device` (String) The device name of the disk the image boots from: one of the `block_devices`' `device`.
-- `state` (String) Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.
+- `state` (String) Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`, `PENDING`, `FAILED`.
+- `state_reason` (String) Why the image is `FAILED`; empty otherwise.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
 
 <a id="nestedatt--images--block_devices"></a>

@@ -33,6 +33,7 @@ type imageModel struct {
 	State        types.String `tfsdk:"state"`
 	Creator      types.String `tfsdk:"creator"`
 	Tags         types.Map    `tfsdk:"tags"`
+	StateReason  types.String `tfsdk:"state_reason"`
 }
 
 func imageSchema() schema.Schema {
@@ -109,7 +110,7 @@ func imageSchema() schema.Schema {
 				Computed:            true,
 			},
 			"state": schema.StringAttribute{
-				MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.",
+				MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`, `PENDING`, `FAILED`.",
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
@@ -121,6 +122,10 @@ func imageSchema() schema.Schema {
 				Optional:            true,
 				ElementType:         types.StringType,
 				Validators:          []validator.Map{framework.ElementCheck{}},
+			},
+			"state_reason": schema.StringAttribute{
+				MarkdownDescription: "Why the image is `FAILED`; empty otherwise.",
+				Computed:            true,
 			},
 		},
 	}
@@ -186,6 +191,7 @@ func imageFromProto(p *v1beta1.Image, m *imageModel) error {
 	m.State = types.StringValue(p.GetState().String())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
+	m.StateReason = types.StringValue(p.GetStateReason())
 	return nil
 }
 
@@ -240,6 +246,7 @@ type imageItemModel struct {
 	State        types.String `tfsdk:"state"`
 	Creator      types.String `tfsdk:"creator"`
 	Tags         types.Map    `tfsdk:"tags"`
+	StateReason  types.String `tfsdk:"state_reason"`
 }
 
 func imageItem_BlockDevicesAttrTypes() map[string]attr.Type {
@@ -281,6 +288,7 @@ func imageItemFromProto(p *v1beta1.Image, m *imageItemModel) error {
 	m.State = types.StringValue(p.GetState().String())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.StringMap(p.GetTags())
+	m.StateReason = types.StringValue(p.GetStateReason())
 	return nil
 }
 
@@ -357,7 +365,7 @@ func imageListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"state": schema1.StringAttribute{
-							MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`.",
+							MarkdownDescription: "Where it is in its lifecycle. One of `AVAILABLE`, `DEPRECATED`, `OBSOLETE`, `PENDING`, `FAILED`.",
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{
@@ -368,6 +376,10 @@ func imageListSchema() schema1.Schema {
 							MarkdownDescription: "Labels of your own, at most 50. The `origin:name` tag is the name the console shows.",
 							Computed:            true,
 							ElementType:         types.StringType,
+						},
+						"state_reason": schema1.StringAttribute{
+							MarkdownDescription: "Why the image is `FAILED`; empty otherwise.",
+							Computed:            true,
 						},
 					},
 				},
