@@ -52,7 +52,10 @@ to the plugin or `internal/framework`.
   the same attributes, and sends a second one as the filter of the first's
   list where the list request has a field of its name. A parent attribute
   that was a field in an earlier release is declared too, so that the state
-  is upgraded to a name under it.
+  is upgraded to a name under it. A resource whose parent is such a resource,
+  such as a service account's key, takes the same parent attributes, of which
+  the one its parent is in is set, and a full name of either pattern as its
+  parent.
 - A create that takes the id the client chooses (AIP-133), such as
   `CreateProject`'s `project_id`, makes it an attribute that replaces the
   resource: required when the field is `REQUIRED`, optional and computed

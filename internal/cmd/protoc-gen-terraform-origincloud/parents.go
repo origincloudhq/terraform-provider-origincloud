@@ -17,6 +17,11 @@ import (
 // attribute for each parent's id, `organization` and `project`, of which
 // the configuration sets one.
 //
+// A resource that is a child of such a type, such as a service account's
+// key, has its parent's places too: its attributes `organization` and
+// `project`, of which the one its parent is in is set, and a parent
+// attribute that takes a full name of any of the parent's patterns.
+//
 // The API marks it, by the create's HTTP bindings, but the provider offers
 // the parents of the types declared here alone: every other is created
 // under the parent of its create's first binding (choosePattern). A
@@ -24,6 +29,9 @@ import (
 type multiParent struct {
 	// resource is the message, such as origincloud.iam.v1beta1.RoleBinding.
 	resource protoreflect.FullName
+	// relation is the word between the resource and its parent in the
+	// parent attributes' descriptions, such as a binding is "on" a project.
+	relation string
 	// movedToParent are the parent attributes that an earlier release's
 	// state held as a field beside the first parent, such as a binding's
 	// project: its state is upgraded to a name under that parent.
@@ -32,13 +40,44 @@ type multiParent struct {
 
 var multiParents = []multiParent{{
 	resource: "origincloud.iam.v1beta1.RoleBinding",
+	relation: "on",
 	// v0.59.0 and before: a binding was the organization's, and held the
 	// full name of the project it was limited to.
 	movedToParent: []string{"project"},
+}, {
+	resource: "origincloud.iam.v1beta1.ServiceAccount",
+	relation: "in",
 }}
 
 // multiParentsFound are the declared types whose resource was generated.
 var multiParentsFound = map[protoreflect.FullName]bool{}
+
+// severalPatterns are the patterns of the declared types, by short code and
+// by each of their patterns: what tells that a child's parent has several.
+var severalPatterns map[string]map[string][]string
+
+// declaredParents returns the declaration of the resource type message.
+func declaredParents(message protoreflect.FullName) (multiParent, bool) {
+	i := slices.IndexFunc(multiParents, func(m multiParent) bool { return m.resource == message })
+	if i < 0 {
+		return multiParent{}, false
+	}
+	return multiParents[i], true
+}
+
+// collectParents records t's patterns when it is declared to have several
+// parents.
+func collectParents(t resourceType) {
+	if _, ok := declaredParents(t.message.Desc.FullName()); !ok {
+		return
+	}
+	if severalPatterns[t.shortcode] == nil {
+		severalPatterns[t.shortcode] = map[string][]string{}
+	}
+	for _, p := range t.patterns {
+		severalPatterns[t.shortcode][p] = t.patterns
+	}
+}
 
 // A place is one of the parents of a resource type with several.
 type place struct {
@@ -53,11 +92,10 @@ type place struct {
 // several. Each pattern is `{collection}/{variable}/` followed by the
 // same segments, and the create has an HTTP binding of each parent.
 func applyParents(t *resourceType) error {
-	i := slices.IndexFunc(multiParents, func(m multiParent) bool { return m.resource == t.message.Desc.FullName() })
-	if i < 0 {
-		return nil
+	declared, ok := declaredParents(t.message.Desc.FullName())
+	if !ok {
+		return applyParentsOfParent(t)
 	}
-	declared := multiParents[i]
 	multiParentsFound[declared.resource] = true
 	if t.create == nil || t.singleton() || t.idField() != nil || t.addition != nil {
 		return fmt.Errorf("several parents: only a resource created by its Create, under an id the API chooses, is supported")
@@ -97,11 +135,51 @@ func applyParents(t *resourceType) error {
 			return fmt.Errorf("several parents: %s isn't a parent beside the first, which a field moved to", v)
 		}
 	}
-	t.places, t.movedToParent = places, declared.movedToParent
+	t.places, t.movedToParent, t.relation = places, declared.movedToParent, declared.relation
 	// The first parent's is the one the other rules read.
 	t.pattern, t.variables = places[0].pattern, patternVariables(places[0].pattern)
 	return nil
 }
+
+// applyParentsOfParent sets the places of a child of a resource type with
+// several parents: one for each of the parent's patterns, which the child
+// has a pattern under.
+func applyParentsOfParent(t *resourceType) error {
+	pattern, ok := t.parentResource()
+	if !ok {
+		return nil
+	}
+	parents := severalPatterns[t.shortcode][pattern]
+	if parents == nil {
+		return nil
+	}
+	var places []place
+	var patterns []string
+	own := ""
+	for _, parent := range parents {
+		i := slices.IndexFunc(t.patterns, func(p string) bool {
+			rest, ok := strings.CutPrefix(p, parent+"/")
+			return ok && strings.Count(rest, "/") == 1 && (own == "" || rest == own)
+		})
+		if i < 0 {
+			return fmt.Errorf("several parents: the patterns %v have none under the parent's %s", t.patterns, parent)
+		}
+		own = strings.TrimPrefix(t.patterns[i], parent+"/")
+		segments := strings.Split(parent, "/")
+		places = append(places, place{variable: patternVariables(segments[1])[0], collection: segments[0], pattern: t.patterns[i]})
+		patterns = append(patterns, t.patterns[i])
+	}
+	if len(patterns) != len(t.patterns) {
+		return fmt.Errorf("several parents: the patterns %v aren't those of the parent's %v", t.patterns, parents)
+	}
+	t.places, t.patterns, t.parentPatterns = places, patterns, parents
+	t.pattern, t.variables = patterns[0], patternVariables(patterns[0])
+	return nil
+}
+
+// childOfSeveralParents says that the type's places are those of the
+// resource it is a child of.
+func (t resourceType) childOfSeveralParents() bool { return t.parentPatterns != nil }
 
 // patternsText are the patterns of a resource's full name, for its
 // description.
@@ -147,17 +225,27 @@ func resourceParentAttributes(t resourceType) []attribute {
 	singular := words(t.singular)
 	for i := range attrs {
 		attrs[i].replace = true
-		attrs[i].doc = fmt.Sprintf("The id of the %s the %s is on. Set exactly one of %s. Changing it replaces the %s.", words(attrs[i].name), singular, codeList(names), singular)
+		subject, relation := singular, t.relation
+		if t.childOfSeveralParents() {
+			subject, relation = t.parentWords(), "in"
+		}
+		attrs[i].doc = fmt.Sprintf("The id of the %s the %s is %s. Set exactly one of %s. Changing it replaces the %s.", words(attrs[i].name), subject, relation, codeList(names), singular)
 	}
 	attrs[0].validators = append(attrs[0].validators, func(c conv) string { return c.framework("ExactlyOne") + "(" + quoted(names) + ")" })
 	return attrs
+}
+
+// parentWords names the resource a child is a child of, such as "service
+// account".
+func (t resourceType) parentWords() string {
+	return words(t.variables[len(t.variables)-2])
 }
 
 // listFilter returns the list request's field that limits the first
 // parent's list to another parent, such as a binding list's project; nil
 // when it has none.
 func (t resourceType) listFilter(variable string) *protogen.Field {
-	if t.places == nil || t.list == nil || variable == t.places[0].variable {
+	if t.places == nil || t.childOfSeveralParents() || t.list == nil || variable == t.places[0].variable {
 		return nil
 	}
 	f := fieldNamed(t.list.Input, variable)
@@ -194,6 +282,9 @@ func listParentAttributes(t resourceType) []attribute {
 	for i := range attrs {
 		w := words(attrs[i].name)
 		attrs[i].doc = fmt.Sprintf("The id of the %s whose %s to list. %s", w, plural, rule)
+		if t.childOfSeveralParents() {
+			attrs[i].doc = fmt.Sprintf("The id of the %s the %s is in. %s", w, t.parentWords(), rule)
+		}
 		if i > 0 && combined {
 			attrs[i].doc = fmt.Sprintf("The id of the %s whose %s to list. Alone, lists the %[1]s's own; with `%[3]s`, the %[3]s's list limited to this %[1]s. %[4]s", w, plural, first, rule)
 		}

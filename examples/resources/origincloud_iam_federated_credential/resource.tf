@@ -6,10 +6,9 @@ resource "origincloud_iam_service_account" "deploy" {
 }
 
 resource "origincloud_iam_role_binding" "deploy" {
-  organization = "my-org-123"
-  member       = origincloud_iam_service_account.deploy.member
-  role         = "//iam.origincloudapis.eu/roles/editor"
-  project      = "//resourcemanager.origincloudapis.eu/projects/my-project-123"
+  project = "my-project-123"
+  member  = origincloud_iam_service_account.deploy.member
+  role    = "//iam.origincloudapis.eu/roles/editor"
 }
 
 # GitHub Actions jobs of one repository, on its main branch. repository_id

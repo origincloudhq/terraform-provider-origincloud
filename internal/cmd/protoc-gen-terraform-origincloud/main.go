@@ -74,6 +74,7 @@ func generate(gen *protogen.Plugin) error {
 	var packages []*servicePackage
 	methodsCalled = map[protoreflect.FullName]bool{}
 	resourcePatterns = map[string]map[string]bool{}
+	severalPatterns = map[string]map[string][]string{}
 	for _, f := range gen.Files {
 		if f.Generate {
 			collectPatterns(f)
@@ -167,6 +168,10 @@ type resourceType struct {
 	// were fields before.
 	places        []place
 	movedToParent []string
+	relation      string
+	// parentPatterns are those of the resource the type is a child of,
+	// when that one has several parents.
+	parentPatterns []string
 
 	// plural is the resource's, such as "storageClasses".
 	plural string
@@ -225,6 +230,7 @@ func collectPatterns(f *protogen.File) {
 			continue
 		}
 		for _, t := range resourceTypes(f, s, shortcode) {
+			collectParents(t)
 			if resourcePatterns[shortcode] == nil {
 				resourcePatterns[shortcode] = map[string]bool{}
 			}
@@ -1114,14 +1120,21 @@ func generateListDataSource(g *protogen.GeneratedFile, t resourceType) error {
 	if t.places != nil {
 		attrs, parentVariables = listParentAttributes(t), nil
 	}
+	if t.childOfSeveralParents() {
+		// The places are set above; the parent is the last variable's.
+		parentVariables = t.parentVariables()
+	}
 	for i, v := range parentVariables {
+		if t.childOfSeveralParents() && i < len(parentVariables)-1 {
+			continue
+		}
 		a := attribute{
 			name: v, goName: camel(v), kind: "String", required: !optionalParent, optional: optionalParent,
 			doc: fmt.Sprintf("The %s whose %s to list.", words(v), words(t.plural)),
 		}
 		if i == len(parentVariables)-1 {
 			if pattern, ok := t.parentResource(); ok {
-				a.parent = &parentReference{service: t.shortcode, pattern: pattern, name: words(v)}
+				a.parent = t.parentReference(pattern, words(v))
 				a.doc = fmt.Sprintf("The %s whose %s to list. %s", words(v), words(t.plural), a.parent.sentence())
 			}
 		}
@@ -1352,7 +1365,7 @@ func nameExpression(pattern, model string) string {
 // parentExpression returns the Go expression building a resource's parent
 // from a model's variables: "projects/" + plan.Project.ValueString() + ...
 func parentExpression(g *protogen.GeneratedFile, t resourceType, model string) string {
-	if t.places != nil {
+	if t.places != nil && !t.childOfSeveralParents() {
 		return placeExpression(conv{g}, t, model)
 	}
 	if _, ok := t.parentResource(); ok {

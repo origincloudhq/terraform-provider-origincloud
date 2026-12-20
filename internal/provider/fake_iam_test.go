@@ -91,6 +91,7 @@ type fakeIAM struct {
 	serviceAccounts map[string]*iamv1beta1.ServiceAccount
 	federated       map[string]*iamv1beta1.FederatedCredential
 	keys            map[string]*iamv1beta1.ServiceAccountKey
+	hmacKeys        map[string]*iamv1beta1.HmacKey
 	auditLog        []*iamv1beta1.AuditLogEntry
 	// created are the resources each request id created.
 	created map[string]string
@@ -129,6 +130,7 @@ func newFakeIAM(t *testing.T) *fakeIAM {
 		serviceAccounts: map[string]*iamv1beta1.ServiceAccount{},
 		federated:       map[string]*iamv1beta1.FederatedCredential{},
 		keys:            map[string]*iamv1beta1.ServiceAccountKey{},
+		hmacKeys:        map[string]*iamv1beta1.HmacKey{},
 		created:         map[string]string{},
 		roles:           map[string]*iamv1beta1.Role{},
 	}
@@ -201,6 +203,9 @@ func (f *fakeIAM) serve(w http.ResponseWriter, r *http.Request) {
 		f.requestIDs = append(f.requestIDs, requestID)
 	}
 	body, _ := io.ReadAll(r.Body)
+	// A service account, and what is in one, is an organization's or a
+	// project's.
+	accounts := len(s) > 2 && (s[0] == "organizations" || s[0] == "projects") && s[2] == "serviceAccounts"
 
 	switch {
 	case path == "roles" && r.Method == http.MethodGet:
@@ -228,34 +233,40 @@ func (f *fakeIAM) serve(w http.ResponseWriter, r *http.Request) {
 		f.createBinding(w, s[0]+"/"+s[1], requestID, body)
 	case len(s) == 4 && (s[0] == "organizations" || s[0] == "projects") && s[2] == "roleBindings":
 		f.binding(w, r, path, requestID, body)
-	case len(s) == 3 && s[0] == "organizations" && s[2] == "serviceAccounts" && r.Method == http.MethodGet:
+	case len(s) == 3 && accounts && r.Method == http.MethodGet:
 		show := r.URL.Query().Get("showDeleted") == "true"
 		items, next := page(f.serviceAccounts, path+"/", r, func(a *iamv1beta1.ServiceAccount) bool {
 			return show || a.GetState() != iamv1beta1.ServiceAccount_DELETED
 		})
 		writeMessage(w, &iamv1beta1.ListServiceAccountsResponse{ServiceAccounts: items, NextPageToken: next})
-	case len(s) == 3 && s[0] == "organizations" && s[2] == "serviceAccounts" && r.Method == http.MethodPost:
-		f.createServiceAccount(w, s[1], requestID, body)
-	case len(s) == 4 && s[0] == "organizations" && s[2] == "serviceAccounts":
+	case len(s) == 3 && accounts && r.Method == http.MethodPost:
+		f.createServiceAccount(w, strings.Join(s[:2], "/"), requestID, body)
+	case len(s) == 4 && accounts:
 		f.serviceAccount(w, r, path)
-	case len(s) == 5 && s[0] == "organizations" && s[2] == "serviceAccounts" && s[4] == "federatedCredentials" && r.Method == http.MethodGet:
+	case len(s) == 5 && accounts && s[4] == "federatedCredentials" && r.Method == http.MethodGet:
 		show := r.URL.Query().Get("showDeleted") == "true"
 		items, next := page(f.federated, path+"/", r, func(c *iamv1beta1.FederatedCredential) bool {
 			return show || c.GetState() != iamv1beta1.FederatedCredential_DELETED
 		})
 		writeMessage(w, &iamv1beta1.ListFederatedCredentialsResponse{FederatedCredentials: items, NextPageToken: next})
-	case len(s) == 5 && s[0] == "organizations" && s[2] == "serviceAccounts" && s[4] == "federatedCredentials" && r.Method == http.MethodPost:
+	case len(s) == 5 && accounts && s[4] == "federatedCredentials" && r.Method == http.MethodPost:
 		f.createFederatedCredential(w, strings.Join(s[:4], "/"), requestID, body)
-	case len(s) == 6 && s[0] == "organizations" && s[2] == "serviceAccounts" && s[4] == "federatedCredentials":
+	case len(s) == 6 && accounts && s[4] == "federatedCredentials":
 		f.federatedCredential(w, r, path)
-	case len(s) == 5 && s[0] == "organizations" && s[2] == "serviceAccounts" && s[4] == "keys" && r.Method == http.MethodGet:
+	case len(s) == 5 && accounts && s[4] == "keys" && r.Method == http.MethodGet:
 		show := r.URL.Query().Get("showDeleted") == "true"
 		items, next := page(f.keys, path+"/", r, func(k *iamv1beta1.ServiceAccountKey) bool {
 			return show || k.GetState() != iamv1beta1.ServiceAccountKey_DELETED
 		})
 		writeMessage(w, &iamv1beta1.ListServiceAccountKeysResponse{ServiceAccountKeys: items, NextPageToken: next})
-	case len(s) == 6 && s[0] == "organizations" && s[2] == "serviceAccounts" && s[4] == "keys":
+	case len(s) == 6 && accounts && s[4] == "keys":
 		f.serviceAccountKey(w, r, path)
+	case len(s) == 5 && accounts && s[4] == "hmacKeys" && r.Method == http.MethodGet:
+		show := r.URL.Query().Get("showDeleted") == "true"
+		items, next := page(f.hmacKeys, path+"/", r, func(k *iamv1beta1.HmacKey) bool {
+			return show || k.GetState() != iamv1beta1.HmacKey_DELETED
+		})
+		writeMessage(w, &iamv1beta1.ListHmacKeysResponse{HmacKeys: items, NextPageToken: next})
 	case len(s) == 3 && s[0] == "organizations" && s[2] == "auditLogEntries" && r.Method == http.MethodGet:
 		f.listAuditLog(w, r, path+"/")
 	case len(s) == 4 && s[0] == "organizations" && s[2] == "auditLogEntries" && r.Method == http.MethodGet:
@@ -526,7 +537,7 @@ func (f *fakeIAM) owners(organization string) int {
 	return n
 }
 
-func (f *fakeIAM) createServiceAccount(w http.ResponseWriter, organization, requestID string, body []byte) {
+func (f *fakeIAM) createServiceAccount(w http.ResponseWriter, parent, requestID string, body []byte) {
 	if name, ok := f.created[requestID]; ok && requestID != "" {
 		// A repeat creates nothing and answers with the account the first
 		// request created.
@@ -540,7 +551,7 @@ func (f *fakeIAM) createServiceAccount(w http.ResponseWriter, organization, requ
 	}
 	f.next++
 	id := fmt.Sprintf("sa-%d", f.next)
-	a.Name = "organizations/" + organization + "/serviceAccounts/" + id
+	a.Name = parent + "/serviceAccounts/" + id
 	a.Member = "//iam.origincloudapis.eu/" + a.Name
 	if a.GetType() == iamv1beta1.ServiceAccount_TYPE_UNSPECIFIED {
 		a.Type = iamv1beta1.ServiceAccount_EXTERNAL
@@ -550,7 +561,7 @@ func (f *fakeIAM) createServiceAccount(w http.ResponseWriter, organization, requ
 	a.CreateTime = timestamppb.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
 	f.serviceAccounts[a.Name] = a
 	f.created[requestID] = a.Name
-	f.audit(organization, "iam.service_account.create", a.Member, map[string]string{"display_name": a.GetDisplayName()})
+	f.audit(parent[strings.Index(parent, "/")+1:], "iam.service_account.create", a.Member, map[string]string{"display_name": a.GetDisplayName()})
 	if f.loseCreateAnswer {
 		f.loseCreateAnswer = false
 		conn, _, err := w.(http.Hijacker).Hijack()
@@ -606,6 +617,23 @@ func (f *fakeIAM) addKey(account string) string {
 		CreateTime: timestamppb.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)),
 	}
 	f.keys[k.Name] = k
+	return k.Name
+}
+
+// addHmacKey adds an active HMAC key to account, as creating one with the
+// CLI or the console does, and returns its name.
+func (f *fakeIAM) addHmacKey(account string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.next++
+	k := &iamv1beta1.HmacKey{
+		Name:        fmt.Sprintf("%s/hmacKeys/hmac-%d", account, f.next),
+		AccessKeyId: fmt.Sprintf("OC%018d", f.next),
+		State:       iamv1beta1.HmacKey_ACTIVE,
+		Creator:     "//iam.origincloudapis.eu/users/" + iamCaller,
+		CreateTime:  timestamppb.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)),
+	}
+	f.hmacKeys[k.Name] = k
 	return k.Name
 }
 

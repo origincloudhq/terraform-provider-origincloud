@@ -21,10 +21,9 @@ resource "origincloud_iam_service_account" "deploy" {
 }
 
 resource "origincloud_iam_role_binding" "deploy" {
-  organization = "my-org-123"
-  member       = origincloud_iam_service_account.deploy.member
-  role         = "//iam.origincloudapis.eu/roles/editor"
-  project      = "//resourcemanager.origincloudapis.eu/projects/my-project-123"
+  project = "my-project-123"
+  member  = origincloud_iam_service_account.deploy.member
+  role    = "//iam.origincloudapis.eu/roles/editor"
 }
 
 # GitHub Actions jobs of one repository, on its main branch. repository_id
@@ -61,19 +60,20 @@ resource "origincloud_iam_federated_credential" "gitlab" {
 - `conditions` (Map of String) The claims a token must carry, each with exactly this value, such as `repository_id` and `environment` for GitHub Actions. At least one, on an identity that never changes. Changing it replaces the federated credential.
 - `display_name` (String) A name of your own, shown in the console; at most 100 characters. Changing it replaces the federated credential.
 - `issuer` (String) The identity provider whose tokens are trusted: a token's `iss`, matched exactly, an `https` URL that serves `/.well-known/openid-configuration`, such as `https://token.actions.githubusercontent.com`. Changing it replaces the federated credential.
-- `organization` (String) The organization the federated credential is in. Changing it replaces the federated credential.
-- `service_account` (String) The service account the federated credential is in. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`. `organization` must be the one it is in. Changing it replaces the federated credential.
+- `service_account` (String) The service account the federated credential is in. Its `id`, the full resource name `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`. `organization` and `project`: the one set must be the one it is in. Changing it replaces the federated credential.
 
 ### Optional
 
 - `audience` (String) The audience a token must be issued for, its `aud`, matched exactly; `https://sts.origincloudapis.eu` when the create leaves it empty. Changing it replaces the federated credential.
+- `organization` (String) The id of the organization the service account is in. Set exactly one of `organization` and `project`. Changing it replaces the federated credential.
+- `project` (String) The id of the project the service account is in. Set exactly one of `organization` and `project`. Changing it replaces the federated credential.
 
 ### Read-Only
 
 - `create_time` (String) When the federated credential was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The full name of who created the federated credential: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
 - `delete_time` (String) When the federated credential was deleted; unset while it is active. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `id` (String) The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.
+- `id` (String) The federated credential's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}` or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}/federatedCredentials/{federated_credential}`: what an argument that refers to the federated credential takes. `name` is the relative name, without the host.
 - `name` (String) The federated credential's resource name.
 - `state` (String) Where the federated credential is in its lifecycle. One of `ACTIVE`, `DELETED`.
 
