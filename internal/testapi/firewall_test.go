@@ -81,6 +81,28 @@ func mask(fake *fakeFirewalls, want string) resource.TestCheckFunc {
 	}
 }
 
+// A condition holds conditions, which no schema describes: they are the
+// JSON of the list, with the attributes' names.
+func TestARecursiveOutputOnlyMessageIsJSON(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeFirewalls(t)
+	const nested = `output "nested" {
+  value = jsondecode(origincloud_firewalls_firewall.fw.rules[0].condition.any_of)[1].all_of[0].source_range
+}`
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{{
+			Config: firewallConfig(fake, rules) + nested,
+			Check: resource.ComposeAggregateTestCheckFunc(
+				resource.TestCheckResourceAttr(firewall, "rules.0.condition.any_of", `[{"source_range":"10.0.0.0/8"},{"all_of":[{"source_range":"192.168.0.0/16"}]}]`),
+				resource.TestCheckResourceAttr(firewall, "rules.0.condition.all_of", "[]"),
+				resource.TestCheckNoResourceAttr(firewall, "rules.1.condition.any_of"),
+				resource.TestCheckOutput("nested", "192.168.0.0/16"),
+			),
+		}},
+	})
+}
+
 func TestNestedAndRepeatedFields(t *testing.T) {
 	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
 	fake := newFakeFirewalls(t)

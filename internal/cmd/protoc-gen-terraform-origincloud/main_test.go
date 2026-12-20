@@ -1098,10 +1098,10 @@ func TestUnsupportedFieldsFailGeneration(t *testing.T) {
 			want: "Widget: field times: repeated google.protobuf.Timestamp fields aren't supported yet",
 		},
 		{
-			name: "a message holding itself",
+			name: "a settable field of a message holding itself",
 			change: withField("Widget", `name: "tree" number: 9 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".test.widgets.v1.Tree" `+optional,
 				`name: "Tree" field { name: "children" number: 1 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.widgets.v1.Tree" options { [google.api.field_behavior]: OPTIONAL } }`),
-			want: "Widget: field tree: Tree: field children: test.widgets.v1.Tree holds itself, which isn't supported",
+			want: "Widget: field tree: Tree: field children: test.widgets.v1.Tree holds itself, which a Terraform schema can't describe: such a field is supported only as output only, as a JSON string",
 		},
 		{
 			name: "a list request's required repeated field",
@@ -1149,6 +1149,40 @@ func TestJSONFieldsAreStrings(t *testing.T) {
 			)
 		})
 	}
+}
+
+// An output-only field closing a cycle of messages is a JSON string, here
+// nested in repeated messages: a singular field closing it through a oneof,
+// a repeated one and a map.
+func TestAFieldClosingACycleIsAString(t *testing.T) {
+	const output = ` options { [google.api.field_behavior]: OUTPUT_ONLY }`
+	message := func(name string, number int, rest string) string {
+		return `name: "` + name + `" number: ` + strconv.Itoa(number) + ` label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".test.widgets.v1.` + rest + output
+	}
+	files, failure := run(t, withField("Widget", `name: "schemas" number: 9 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.widgets.v1.Schema"`+output,
+		`name: "Schema" field { name: "fields" number: 1 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.widgets.v1.Field"`+output+` }`,
+		`name: "Field" field { `+message("type", 1, `Type"`)+` }`,
+		`name: "Type" oneof_decl { name: "kind" }
+		 field { `+message("list_type", 1, `ListType" oneof_index: 0`)+` }
+		 field { `+message("object_type", 2, `ObjectType" oneof_index: 0`)+` }
+		 field { `+message("map_type", 3, `MapType" oneof_index: 0`)+` }`,
+		`name: "ListType" field { `+message("element", 1, `Type"`)+` }`,
+		`name: "ObjectType" field { name: "fields" number: 1 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.widgets.v1.Field"`+output+` }`,
+		`name: "MapType" nested_type { name: "ValuesEntry" options { map_entry: true }
+		   field { name: "key" number: 1 label: LABEL_OPTIONAL type: TYPE_STRING }
+		   field { name: "value" number: 2 label: LABEL_OPTIONAL type: TYPE_MESSAGE type_name: ".test.widgets.v1.Type" } }
+		 field { name: "values" number: 1 label: LABEL_REPEATED type: TYPE_MESSAGE type_name: ".test.widgets.v1.MapType.ValuesEntry"`+output+` }`))
+	if failure != "" {
+		t.Fatal(failure)
+	}
+	// The resource's and the data source's, in one file.
+	contains(t, "widget.gen.go", files["internal/services/widgetsv1/widget.gen.go"],
+		`"element": schema.StringAttribute{ MarkdownDescription: "The message's JSON, as `+"`jsondecode`"+` reads it.", Computed: true, },`,
+		`"element": framework.MessageJSON(p.GetElement()),`,
+		`"fields": schema.StringAttribute{ MarkdownDescription: "The list's JSON, an array of its messages, as `+"`jsondecode`"+` reads it.", Computed: true, },`,
+		`"fields": framework.MessageListJSON(p.GetFields()),`,
+		`"values": framework.MessageMapJSON(p.GetValues()),`,
+	)
 }
 
 // withMember gives Widget a required, immutable string field member.

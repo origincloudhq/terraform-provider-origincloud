@@ -97,6 +97,24 @@ func firewallSchema() schema.Schema {
 							MarkdownDescription: "",
 							Computed:            true,
 						},
+						"condition": schema.SingleNestedAttribute{
+							MarkdownDescription: "",
+							Computed:            true,
+							Attributes: map[string]schema.Attribute{
+								"source_range": schema.StringAttribute{
+									MarkdownDescription: "",
+									Computed:            true,
+								},
+								"all_of": schema.StringAttribute{
+									MarkdownDescription: "The list's JSON, an array of its messages, as `jsondecode` reads it.",
+									Computed:            true,
+								},
+								"any_of": schema.StringAttribute{
+									MarkdownDescription: "The list's JSON, an array of its messages, as `jsondecode` reads it.",
+									Computed:            true,
+								},
+							},
+						},
 					},
 				},
 			},
@@ -324,19 +342,21 @@ func firewallSchema() schema.Schema {
 
 func firewall_RulesAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"protocol": types.StringType,
-		"ports":    types.ObjectType{AttrTypes: firewall_Rules_PortsAttrTypes()},
-		"sources":  types.ListType{ElemType: types.StringType},
-		"id":       types.StringType,
+		"protocol":  types.StringType,
+		"ports":     types.ObjectType{AttrTypes: firewall_Rules_PortsAttrTypes()},
+		"sources":   types.ListType{ElemType: types.StringType},
+		"id":        types.StringType,
+		"condition": types.ObjectType{AttrTypes: firewall_Rules_ConditionAttrTypes()},
 	}
 }
 
 func firewall_RulesFromProto(p *firewallsv1.Rule, prior types.Object) types.Object {
 	return types.ObjectValueMust(firewall_RulesAttrTypes(), map[string]attr.Value{
-		"protocol": types.StringValue(p.GetProtocol()),
-		"ports":    framework.Object(p.GetPorts(), framework.Attr(prior, "ports", types.ObjectNull(firewall_Rules_PortsAttrTypes())), firewall_Rules_PortsAttrTypes(), firewall_Rules_PortsFromProto),
-		"sources":  framework.Optional(framework.Attr(prior, "sources", types.ListNull(types.StringType)), framework.StringList(p.GetSources()), len(p.GetSources()) == 0),
-		"id":       types.StringValue(p.GetId()),
+		"protocol":  types.StringValue(p.GetProtocol()),
+		"ports":     framework.Object(p.GetPorts(), framework.Attr(prior, "ports", types.ObjectNull(firewall_Rules_PortsAttrTypes())), firewall_Rules_PortsAttrTypes(), firewall_Rules_PortsFromProto),
+		"sources":   framework.Optional(framework.Attr(prior, "sources", types.ListNull(types.StringType)), framework.StringList(p.GetSources()), len(p.GetSources()) == 0),
+		"id":        types.StringValue(p.GetId()),
+		"condition": framework.Object(p.GetCondition(), types.ObjectNull(firewall_Rules_ConditionAttrTypes()), firewall_Rules_ConditionAttrTypes(), firewall_Rules_ConditionFromProto),
 	})
 }
 
@@ -373,6 +393,29 @@ func firewall_Rules_PortsToProto(o types.Object) *firewallsv1.PortRange {
 		First: int32(framework.Attr(o, "first", types.Int64Null()).ValueInt64()),
 		Last:  int32(framework.Attr(o, "last", types.Int64Null()).ValueInt64()),
 	}
+}
+
+func firewall_Rules_ConditionAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"source_range": types.StringType,
+		"all_of":       types.StringType,
+		"any_of":       types.StringType,
+	}
+}
+
+func firewall_Rules_ConditionFromProto(p *firewallsv1.Condition, prior types.Object) types.Object {
+	return types.ObjectValueMust(firewall_Rules_ConditionAttrTypes(), map[string]attr.Value{
+		"source_range": types.StringValue(p.GetSourceRange()),
+		"all_of":       framework.MessageListJSON(p.GetAllOf()),
+		"any_of":       framework.MessageListJSON(p.GetAnyOf()),
+	})
+}
+
+func firewall_Rules_ConditionToProto(o types.Object) *firewallsv1.Condition {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &firewallsv1.Condition{}
 }
 
 func firewall_SpecAttrTypes() map[string]attr.Type {
@@ -747,19 +790,21 @@ type firewallItemModel struct {
 
 func firewallItem_RulesAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"protocol": types.StringType,
-		"ports":    types.ObjectType{AttrTypes: firewallItem_Rules_PortsAttrTypes()},
-		"sources":  types.ListType{ElemType: types.StringType},
-		"id":       types.StringType,
+		"protocol":  types.StringType,
+		"ports":     types.ObjectType{AttrTypes: firewallItem_Rules_PortsAttrTypes()},
+		"sources":   types.ListType{ElemType: types.StringType},
+		"id":        types.StringType,
+		"condition": types.ObjectType{AttrTypes: firewallItem_Rules_ConditionAttrTypes()},
 	}
 }
 
 func firewallItem_RulesFromProto(p *firewallsv1.Rule, prior types.Object) types.Object {
 	return types.ObjectValueMust(firewallItem_RulesAttrTypes(), map[string]attr.Value{
-		"protocol": types.StringValue(p.GetProtocol()),
-		"ports":    framework.Object(p.GetPorts(), types.ObjectNull(firewallItem_Rules_PortsAttrTypes()), firewallItem_Rules_PortsAttrTypes(), firewallItem_Rules_PortsFromProto),
-		"sources":  framework.StringList(p.GetSources()),
-		"id":       types.StringValue(p.GetId()),
+		"protocol":  types.StringValue(p.GetProtocol()),
+		"ports":     framework.Object(p.GetPorts(), types.ObjectNull(firewallItem_Rules_PortsAttrTypes()), firewallItem_Rules_PortsAttrTypes(), firewallItem_Rules_PortsFromProto),
+		"sources":   framework.StringList(p.GetSources()),
+		"id":        types.StringValue(p.GetId()),
+		"condition": framework.Object(p.GetCondition(), types.ObjectNull(firewallItem_Rules_ConditionAttrTypes()), firewallItem_Rules_ConditionAttrTypes(), firewallItem_Rules_ConditionFromProto),
 	})
 }
 
@@ -789,6 +834,29 @@ func firewallItem_Rules_PortsToProto(o types.Object) *firewallsv1.PortRange {
 		return nil
 	}
 	return &firewallsv1.PortRange{}
+}
+
+func firewallItem_Rules_ConditionAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"source_range": types.StringType,
+		"all_of":       types.StringType,
+		"any_of":       types.StringType,
+	}
+}
+
+func firewallItem_Rules_ConditionFromProto(p *firewallsv1.Condition, prior types.Object) types.Object {
+	return types.ObjectValueMust(firewallItem_Rules_ConditionAttrTypes(), map[string]attr.Value{
+		"source_range": types.StringValue(p.GetSourceRange()),
+		"all_of":       framework.MessageListJSON(p.GetAllOf()),
+		"any_of":       framework.MessageListJSON(p.GetAnyOf()),
+	})
+}
+
+func firewallItem_Rules_ConditionToProto(o types.Object) *firewallsv1.Condition {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &firewallsv1.Condition{}
 }
 
 func firewallItem_SpecAttrTypes() map[string]attr.Type {
@@ -1088,6 +1156,24 @@ func firewallListSchema() schema1.Schema {
 									"id": schema1.StringAttribute{
 										MarkdownDescription: "",
 										Computed:            true,
+									},
+									"condition": schema1.SingleNestedAttribute{
+										MarkdownDescription: "",
+										Computed:            true,
+										Attributes: map[string]schema1.Attribute{
+											"source_range": schema1.StringAttribute{
+												MarkdownDescription: "",
+												Computed:            true,
+											},
+											"all_of": schema1.StringAttribute{
+												MarkdownDescription: "The list's JSON, an array of its messages, as `jsondecode` reads it.",
+												Computed:            true,
+											},
+											"any_of": schema1.StringAttribute{
+												MarkdownDescription: "The list's JSON, an array of its messages, as `jsondecode` reads it.",
+												Computed:            true,
+											},
+										},
 									},
 								},
 							},
