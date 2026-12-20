@@ -444,7 +444,7 @@ func (v parentValidator) ValidateString(ctx context.Context, req validator.Strin
 				return
 			}
 			if !set.IsNull() {
-				resp.Diagnostics.AddAttributeError(req.Path, "The "+v.parent+" is elsewhere", fmt.Sprintf("the %s is in %s %q: set %[2]s in place of %s", v.parent, variables[0], values[0], variable))
+				resp.Diagnostics.AddAttributeError(req.Path, "The "+v.parent+" is elsewhere", fmt.Sprintf("the %s is in %s %q: set %[2]s in place of %[4]s", v.parent, variables[0], values[0], variable))
 			}
 		}
 	}

@@ -91,6 +91,7 @@ type fakeIAM struct {
 	serviceAccounts map[string]*iamv1beta1.ServiceAccount
 	federated       map[string]*iamv1beta1.FederatedCredential
 	keys            map[string]*iamv1beta1.ServiceAccountKey
+	hmacKeys        map[string]*iamv1beta1.HmacKey
 	auditLog        []*iamv1beta1.AuditLogEntry
 	// created are the resources each request id created.
 	created map[string]string
@@ -129,6 +130,7 @@ func newFakeIAM(t *testing.T) *fakeIAM {
 		serviceAccounts: map[string]*iamv1beta1.ServiceAccount{},
 		federated:       map[string]*iamv1beta1.FederatedCredential{},
 		keys:            map[string]*iamv1beta1.ServiceAccountKey{},
+		hmacKeys:        map[string]*iamv1beta1.HmacKey{},
 		created:         map[string]string{},
 		roles:           map[string]*iamv1beta1.Role{},
 	}
@@ -259,6 +261,12 @@ func (f *fakeIAM) serve(w http.ResponseWriter, r *http.Request) {
 		writeMessage(w, &iamv1beta1.ListServiceAccountKeysResponse{ServiceAccountKeys: items, NextPageToken: next})
 	case len(s) == 6 && accounts && s[4] == "keys":
 		f.serviceAccountKey(w, r, path)
+	case len(s) == 5 && accounts && s[4] == "hmacKeys" && r.Method == http.MethodGet:
+		show := r.URL.Query().Get("showDeleted") == "true"
+		items, next := page(f.hmacKeys, path+"/", r, func(k *iamv1beta1.HmacKey) bool {
+			return show || k.GetState() != iamv1beta1.HmacKey_DELETED
+		})
+		writeMessage(w, &iamv1beta1.ListHmacKeysResponse{HmacKeys: items, NextPageToken: next})
 	case len(s) == 3 && s[0] == "organizations" && s[2] == "auditLogEntries" && r.Method == http.MethodGet:
 		f.listAuditLog(w, r, path+"/")
 	case len(s) == 4 && s[0] == "organizations" && s[2] == "auditLogEntries" && r.Method == http.MethodGet:
@@ -609,6 +617,23 @@ func (f *fakeIAM) addKey(account string) string {
 		CreateTime: timestamppb.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)),
 	}
 	f.keys[k.Name] = k
+	return k.Name
+}
+
+// addHmacKey adds an active HMAC key to account, as creating one with the
+// CLI or the console does, and returns its name.
+func (f *fakeIAM) addHmacKey(account string) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.next++
+	k := &iamv1beta1.HmacKey{
+		Name:        fmt.Sprintf("%s/hmacKeys/hmac-%d", account, f.next),
+		AccessKeyId: fmt.Sprintf("OC%018d", f.next),
+		State:       iamv1beta1.HmacKey_ACTIVE,
+		Creator:     "//iam.origincloudapis.eu/users/" + iamCaller,
+		CreateTime:  timestamppb.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC)),
+	}
+	f.hmacKeys[k.Name] = k
 	return k.Name
 }
 
