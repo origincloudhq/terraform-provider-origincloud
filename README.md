@@ -270,6 +270,13 @@ more, and how to upgrade a state that holds a key from v0.21.
 
 - **Operations.** Creating, updating and deleting wait until the change is
   complete, so a resource that depends on another finds it ready.
+- **Reading your own writes.** A plan after an apply reads each resource's
+  own writes: the resource keeps the consistency token of its last create,
+  update or delete in its private state, and its next read presents it, so
+  that the read doesn't answer the state from before the write. A resource
+  last written by an earlier version of the provider has no token until its
+  next write. A data source reads without a resource's token, so for about a
+  second after a write it can still show the state before it.
 - **Replacement.** Changing an attribute the API can't change, such as a
   volume's `storage_class` or its `zone`, replaces the resource. Each
   attribute's description says when it does.

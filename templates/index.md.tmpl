@@ -37,6 +37,16 @@ An import takes either form. After v0.18, the state of a resource holds its
 full name as `id`, and has no `urn`: Terraform upgrades an older state the
 first time it reads it.
 
+## Reading your own writes
+
+A read straight after a write can return the state from before it, for up to
+about a second. A plan after an apply reads each resource's own writes all the
+same: the resource keeps the consistency token of its last create, update or
+delete in its private state, and its next read presents it. A resource last
+written by an earlier version of the provider has no token until its next
+write. A data source reads without a resource's token, so one read just after
+a write can still show the state before it.
+
 ## Authentication with a service account key
 
 Automation outside CI, such as a deployment server, acts as an `EXTERNAL`

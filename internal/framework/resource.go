@@ -275,6 +275,8 @@ func (r *Resource[M, P]) Configure(_ context.Context, req resource.ConfigureRequ
 }
 
 func (r *Resource[M, P]) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	ctx, keep := withToken(ctx, nil, resp.Private, &resp.Diagnostics)
+	defer keep()
 	var m M
 	if resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...); resp.Diagnostics.HasError() {
 		return
@@ -393,6 +395,8 @@ func (r *Resource[M, P]) created(ctx context.Context, m M, created P, resp *reso
 }
 
 func (r *Resource[M, P]) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	ctx, keep := withToken(ctx, req.Private, resp.Private, &resp.Diagnostics)
+	defer keep()
 	var m M
 	if resp.Diagnostics.Append(req.State.Get(ctx, &m)...); resp.Diagnostics.HasError() {
 		return
@@ -420,6 +424,8 @@ func (r *Resource[M, P]) Read(ctx context.Context, req resource.ReadRequest, res
 }
 
 func (r *Resource[M, P]) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	ctx, keep := withToken(ctx, req.Private, resp.Private, &resp.Diagnostics)
+	defer keep()
 	var plan, state M
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
@@ -480,6 +486,8 @@ func (r *Resource[M, P]) Update(ctx context.Context, req resource.UpdateRequest,
 }
 
 func (r *Resource[M, P]) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	ctx, keep := withToken(ctx, req.Private, resp.Private, &resp.Diagnostics)
+	defer keep()
 	var m M
 	if resp.Diagnostics.Append(req.State.Get(ctx, &m)...); resp.Diagnostics.HasError() {
 		return
