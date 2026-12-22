@@ -40,7 +40,7 @@ A group of a cluster's worker nodes, all alike, in one zone of the cluster's reg
 - `id` (String) The node pool's full resource name, `//kubernetes.origincloudapis.eu/projects/{project}/regions/{region}/clusters/{cluster}/nodePools/{node_pool}`: what an argument that refers to the node pool takes. `name` is the relative name, without the host.
 - `name` (String) The node pool's resource name. Its last segment is the id the platform assigns, `np-{id}`.
 - `state` (String) Where the node pool is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
-- `state_reason` (String) Why the node pool is `FAILED`; empty otherwise.
+- `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't. Empty otherwise.
 
 <a id="nestedatt--node_taints"></a>
 ### Nested Schema for `node_taints`
