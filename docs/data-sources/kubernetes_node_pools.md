@@ -41,7 +41,7 @@ Read-Only:
 - `node_taints` (Attributes List) The Kubernetes taints every node of the pool carries, which keep off the workloads that don't tolerate them. (see [below for nested schema](#nestedatt--node_pools--node_taints))
 - `security_groups` (List of String) The security groups the nodes' network interfaces are in, by their full names, `//network.origincloudapis.eu/projects/{project}/regions/{region}/securityGroups/{security_group}`, in the cluster's project and region and in the subnet's VPC. Left empty, the VPC's default security group when it has one.
 - `state` (String) Where the node pool is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
-- `state_reason` (String) Why the node pool is `FAILED`; empty otherwise.
+- `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't. Empty otherwise.
 - `subnet` (String) The subnet the nodes' network interfaces are in, by its full name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/subnets/{subnet}`: one in the cluster's project and in the pool's `zone`.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows. Tags are on the node pool, not on its nodes: they change nothing inside the cluster.
 - `zone` (String) The zone the nodes run in, by its full name, `//location.origincloudapis.eu/zones/{zone}`: one of the cluster's region. A pool's nodes are all in this one zone; spread a cluster's nodes over zones with a pool in each.
