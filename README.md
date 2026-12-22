@@ -249,6 +249,10 @@ A person who runs Terraform on their own machine can act as a service
 account instead of with their own rights: with only an `origin id login`
 session and `impersonate_service_account`, or
 `ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT`, set to the account's full name,
+an organization's
+(`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`)
+or a project's
+(`//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`),
 the provider exchanges the session's token at the security token service
 for the account's, so that `terraform plan` and `apply` have only the
 account's roles. The person needs the role

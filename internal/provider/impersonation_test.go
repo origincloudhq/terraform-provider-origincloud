@@ -20,6 +20,8 @@ import (
 const (
 	// impersonatedAccount is the service account a person impersonates.
 	impersonatedAccount = "//iam.origincloudapis.eu/organizations/acme/serviceAccounts/sa-deploy"
+	// impersonatedProjectAccount is a project's.
+	impersonatedProjectAccount = "//iam.origincloudapis.eu/projects/shop/serviceAccounts/sa-deploy"
 	// person is the one who logged in with `origin id login`, and
 	// personToken the access token of that session.
 	person      = "//iam.origincloudapis.eu/users/" + iamCaller
@@ -146,26 +148,35 @@ func noTokenInState(tokens ...string) resourcetest.TestCheckFunc {
 func TestImpersonationWithOnlyACLISessionActsAsTheServiceAccount(t *testing.T) {
 	for _, tc := range []struct {
 		name string
+		// account is the service account to be impersonated.
+		account string
 		// configure returns the provider's arguments.
 		configure func(t *testing.T) string
 	}{
-		{"impersonate_service_account", func(*testing.T) string {
+		{"impersonate_service_account", impersonatedAccount, func(*testing.T) string {
 			return fmt.Sprintf("impersonate_service_account = %q", impersonatedAccount)
 		}},
-		{"ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT", func(t *testing.T) string {
+		{"ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT", impersonatedAccount, func(t *testing.T) string {
 			t.Setenv("ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT", impersonatedAccount)
 			return ""
 		}},
-		{"the attribute over the variable", func(t *testing.T) string {
+		{"the attribute over the variable", impersonatedAccount, func(t *testing.T) string {
 			t.Setenv("ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT", "//iam.origincloudapis.eu/organizations/acme/serviceAccounts/sa-other")
 			return fmt.Sprintf("impersonate_service_account = %q", impersonatedAccount)
+		}},
+		{"a project's account in impersonate_service_account", impersonatedProjectAccount, func(*testing.T) string {
+			return fmt.Sprintf("impersonate_service_account = %q", impersonatedProjectAccount)
+		}},
+		{"a project's account in ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT", impersonatedProjectAccount, func(t *testing.T) string {
+			t.Setenv("ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT", impersonatedProjectAccount)
+			return ""
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			withoutCredentials(t)
 			loginWithTheCLI(t)
 			iam := newFakeIAM(t)
-			sts := newFakeImpersonationSTS(t, iam, impersonatedAccount)
+			sts := newFakeImpersonationSTS(t, iam, tc.account)
 			t.Setenv("ORIGINCLOUD_STS_ENDPOINT", sts.URL)
 			config := keyConfig(iam, tc.configure(t))
 			entries := "data.origincloud_iam_audit_log_entries.acme"
@@ -177,9 +188,9 @@ func TestImpersonationWithOnlyACLISessionActsAsTheServiceAccount(t *testing.T) {
 						Config: config,
 						Check: resourcetest.ComposeAggregateTestCheckFunc(
 							resourcetest.TestCheckResourceAttr(entries, "audit_log_entries.#", "2"),
-							resourcetest.TestCheckResourceAttr(entries, "audit_log_entries.0.actor", impersonatedAccount),
+							resourcetest.TestCheckResourceAttr(entries, "audit_log_entries.0.actor", tc.account),
 							resourcetest.TestCheckResourceAttr(entries, "audit_log_entries.0.acting_party", person),
-							resourcetest.TestCheckResourceAttr(entries, "audit_log_entries.1.actor", impersonatedAccount),
+							resourcetest.TestCheckResourceAttr(entries, "audit_log_entries.1.actor", tc.account),
 							resourcetest.TestCheckResourceAttr(entries, "audit_log_entries.1.acting_party", person),
 							resourcetest.TestCheckResourceAttr(entries, "audit_log_entries.1.action", "iam.service_account.create"),
 							noTokenInState(personToken, "person-refresh-token", "impersonated-token-"),
@@ -198,8 +209,8 @@ func TestImpersonationWithOnlyACLISessionActsAsTheServiceAccount(t *testing.T) {
 				t.Fatalf("%d exchanges, %d granted, %d calls refused", len(exchanges), granted, refused)
 			}
 			for _, form := range exchanges {
-				if got := form["service_account"]; len(got) != 1 || got[0] != impersonatedAccount {
-					t.Errorf("the exchange impersonated %q, not %s", got, impersonatedAccount)
+				if got := form["service_account"]; len(got) != 1 || got[0] != tc.account {
+					t.Errorf("the exchange impersonated %q, not %s", got, tc.account)
 				}
 			}
 		})
@@ -285,7 +296,7 @@ func TestImpersonateServiceAccountsValues(t *testing.T) {
 			},
 			{
 				Config:      keyConfig(iam, `impersonate_service_account = "//iam.origincloudapis.eu/users/u-ana"`),
-				ExpectError: regexp.MustCompile(`(?s)impersonate_service_account = .*must\s+be\s+named\s+//iam.origincloudapis.eu/organizations/\{organization\}/serviceAccounts/\{service_account\}`),
+				ExpectError: regexp.MustCompile(`(?s)impersonate_service_account = .*must\s+be\s+named\s+//iam.origincloudapis.eu/organizations/\{organization\}/serviceAccounts/\{service_account\}\s+or\s+//iam.origincloudapis.eu/projects/\{project\}/serviceAccounts/\{service_account\}`),
 			},
 			{
 				Config: keyConfig(iam, `impersonate_service_account = ""`),

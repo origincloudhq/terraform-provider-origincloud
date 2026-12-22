@@ -85,8 +85,9 @@ func (p *originCloud) Schema(_ context.Context, _ provider.SchemaRequest, resp *
 				Optional: true,
 			},
 			"impersonate_service_account": schema.StringAttribute{
-				MarkdownDescription: "The full name of a service account to act as, " +
-					"`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: " +
+				MarkdownDescription: "The full name of a service account to act as, an organization's, " +
+					"`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a project's, " +
+					"`//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: " +
 					"the provider exchanges the token of the credentials it found, a person's such as the `origin id login` session, " +
 					"at the security token service for the account's access tokens, and a new one before each expires, " +
 					"so that the plan and apply have the account's roles only. " +
