@@ -152,8 +152,11 @@ for the federated credential's conditions.
 A person who runs Terraform on their own machine, logged in with
 `origin id login`, can plan and apply with a service account's rights
 rather than their own, such as the narrow ones of the account the pipeline
-deploys with, without a key. Name the account by its full name in
-`impersonate_service_account`, or in
+deploys with, without a key. The account is an organization's,
+`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+or a project's,
+`//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
+Name it by its full name in `impersonate_service_account`, or in
 `ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT`:
 
 ```terraform

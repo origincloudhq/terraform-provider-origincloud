@@ -207,8 +207,11 @@ apply:
 A person who runs Terraform on their own machine, logged in with
 `origin id login`, can plan and apply with a service account's rights
 rather than their own, such as the narrow ones of the account the pipeline
-deploys with, without a key. Name the account by its full name in
-`impersonate_service_account`, or in
+deploys with, without a key. The account is an organization's,
+`//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`,
+or a project's,
+`//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
+Name it by its full name in `impersonate_service_account`, or in
 `ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT`:
 
 ```terraform
@@ -304,5 +307,5 @@ registering them one by one:
 
 - `credentials_file` (String) The path of a service account key's credentials file, the JSON file `origin iam service-accounts keys create` or the console saved: the provider calls the API as that service account, exchanging an assertion signed with the key at the security token service for access tokens, and a new one before each expires. Set, it comes before every credential of the environment; left out, `ORIGINCLOUD_CREDENTIALS_FILE` names the file. The provider reads the file, and the state never holds the key: no resource or data source creates or returns one.
 - `endpoint` (String) The URL every call goes to instead, such as a test server's.
-- `impersonate_service_account` (String) The full name of a service account to act as, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`: the provider exchanges the token of the credentials it found, a person's such as the `origin id login` session, at the security token service for the account's access tokens, and a new one before each expires, so that the plan and apply have the account's roles only. The person needs `iam.service_account.get_access_token` on the account, the role `roles/iam.service-account-token-creator`. The audit log names the service account as the actor and the person as the acting party. A refused exchange fails the plan: the provider never falls back to the person's own token. Left out, `ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT` names the account; set to `""`, the provider impersonates no one, even with the variable set.
+- `impersonate_service_account` (String) The full name of a service account to act as, an organization's, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a project's, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`: the provider exchanges the token of the credentials it found, a person's such as the `origin id login` session, at the security token service for the account's access tokens, and a new one before each expires, so that the plan and apply have the account's roles only. The person needs `iam.service_account.get_access_token` on the account, the role `roles/iam.service-account-token-creator`. The audit log names the service account as the actor and the person as the acting party. A refused exchange fails the plan: the provider never falls back to the person's own token. Left out, `ORIGINCLOUD_IMPERSONATE_SERVICE_ACCOUNT` names the account; set to `""`, the provider impersonates no one, even with the variable set.
 - `region` (String) The region whose front door the provider calls, such as `eu-central1`. Every front door serves every resource; a region only picks the nearest. A global service, such as location, is always called at its regionless host. Defaults to `ORIGINCLOUD_REGION`, and to the regionless endpoint when that is unset.
