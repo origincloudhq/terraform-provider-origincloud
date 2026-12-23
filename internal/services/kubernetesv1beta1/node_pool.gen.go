@@ -40,6 +40,7 @@ type nodePoolModel struct {
 	Tags              types.Map    `tfsdk:"tags"`
 	CreateTime        types.String `tfsdk:"create_time"`
 	Creator           types.String `tfsdk:"creator"`
+	KubernetesVersion types.String `tfsdk:"kubernetes_version"`
 }
 
 func nodePoolSchema() schema.Schema {
@@ -164,6 +165,12 @@ func nodePoolSchema() schema.Schema {
 				MarkdownDescription: "The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.",
 				Computed:            true,
 			},
+			"kubernetes_version": schema.StringAttribute{
+				MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`. Changing it replaces the node pool.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
+			},
 		},
 	}
 }
@@ -207,6 +214,7 @@ func nodePoolToProto(m *nodePoolModel) *v1beta1.NodePool {
 		NodeLabels:        framework.StringMapToProto(m.NodeLabels),
 		NodeTaints:        framework.Elements(m.NodeTaints, func(e attr.Value) *v1beta1.NodeTaint { return nodePool_NodeTaintsToProto(e.(types.Object)) }),
 		Tags:              framework.StringMapToProto(m.Tags),
+		KubernetesVersion: m.KubernetesVersion.ValueString(),
 	}
 }
 
@@ -237,6 +245,7 @@ func nodePoolFromProto(p *v1beta1.NodePool, m *nodePoolModel) error {
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
+	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
 	return nil
 }
 
@@ -308,6 +317,7 @@ type nodePoolItemModel struct {
 	Tags              types.Map    `tfsdk:"tags"`
 	CreateTime        types.String `tfsdk:"create_time"`
 	Creator           types.String `tfsdk:"creator"`
+	KubernetesVersion types.String `tfsdk:"kubernetes_version"`
 }
 
 func nodePoolItem_NodeTaintsAttrTypes() map[string]attr.Type {
@@ -353,6 +363,7 @@ func nodePoolItemFromProto(p *v1beta1.NodePool, m *nodePoolItemModel) error {
 	m.Tags = framework.StringMap(p.GetTags())
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
+	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
 	return nil
 }
 
@@ -463,6 +474,10 @@ func nodePoolListSchema() schema1.Schema {
 						},
 						"creator": schema1.StringAttribute{
 							MarkdownDescription: "The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.",
+							Computed:            true,
+						},
+						"kubernetes_version": schema1.StringAttribute{
+							MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.",
 							Computed:            true,
 						},
 					},
