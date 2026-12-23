@@ -51,7 +51,7 @@ resource "origincloud_pvs_volume" "restored" {
 
 ### Read-Only
 
-- `creator` (String) The principal that took the snapshot, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform took it.
+- `creator` (String) The principal that took the snapshot, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform took it.
 - `id` (String) The snapshot's full resource name, `//pvs.origincloudapis.eu/projects/{project}/zones/{zone}/snapshots/{snapshot}`: what an argument that refers to the snapshot takes. `name` is the relative name, without the host.
 - `name` (String) The snapshot's resource name.
 - `protection_reason` (String) Why the last protection change failed, when `protection_state` is `PROTECTION_FAILED`.

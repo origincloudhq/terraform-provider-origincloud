@@ -30,7 +30,7 @@ Lists the VPN gateways in a zone, oldest first.
 Read-Only:
 
 - `create_time` (String) When the VPN gateway was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the VPN gateway, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the VPN gateway, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The vpn gateway's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/vpnGateways/{vpn_gateway}`: what an argument that refers to the vpn gateway takes. `name` is the relative name, without the host.
 - `name` (String) The gateway's resource name.
 - `state` (String) Where the gateway is in serving its tunnels. One of `PLACING`, `ACTIVE`, `UNPLACEABLE`.

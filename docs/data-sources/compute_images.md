@@ -31,7 +31,7 @@ Read-Only:
 
 - `architecture` (String) The CPU architecture it boots on. One of `X86_64`.
 - `block_devices` (Attributes List) The image's disks, each created for an instance launched from it. (see [below for nested schema](#nestedatt--images--block_devices))
-- `creator` (String) The principal that created the image, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the image, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `default_user` (String) The account an instance launched from the image logs in as, unless the launch names another: a POSIX user name of at most 32 lowercase letters, digits, underscores and hyphens, starting with a letter or an underscore, and not `root`. `cloud` when left empty.
 - `description` (String) What the image holds, as you describe it.
 - `id` (String) The image's full resource name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/images/{image}`: what an argument that refers to the image takes. `name` is the relative name, without the host.

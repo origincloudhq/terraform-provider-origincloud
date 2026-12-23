@@ -30,7 +30,7 @@ A gateway endpoint: a VPC's private way to a platform service. The subnets whose
 ### Read-Only
 
 - `create_time` (String) When the endpoint was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the endpoint, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the endpoint, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The vpc endpoint's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/vpcEndpoints/{vpc_endpoint}`: what an argument that refers to the vpc endpoint takes. `name` is the relative name, without the host.
 - `name` (String) The endpoint's resource name.
 - `service_address` (String) The IPv4 address the service answers on in the region, which the attached route tables' subnets reach through the endpoint.

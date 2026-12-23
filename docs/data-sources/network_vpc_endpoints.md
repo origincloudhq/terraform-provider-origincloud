@@ -30,7 +30,7 @@ Lists the gateway endpoints in a region, oldest first.
 Read-Only:
 
 - `create_time` (String) When the endpoint was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the endpoint, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the endpoint, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The vpc endpoint's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/vpcEndpoints/{vpc_endpoint}`: what an argument that refers to the vpc endpoint takes. `name` is the relative name, without the host.
 - `name` (String) The endpoint's resource name.
 - `route_tables` (List of String) The full names of the route tables the endpoint is attached to, each a route table of the endpoint's VPC. Empty: attached to none.

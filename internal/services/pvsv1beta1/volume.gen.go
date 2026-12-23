@@ -94,7 +94,7 @@ func volumeSchema() schema.Schema {
 				Computed:            true,
 			},
 			"attachment": schema.StringAttribute{
-				MarkdownDescription: "When `state` is `IN_USE`, the id of the volume attachment holding it.",
+				MarkdownDescription: "When `state` is `IN_USE`, the full name of the volume attachment holding it, a child of the instance it is attached to.",
 				Computed:            true,
 			},
 			"resize_state": schema.StringAttribute{
@@ -122,7 +122,7 @@ func volumeSchema() schema.Schema {
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
-				MarkdownDescription: "The principal that created the volume, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform created it.",
+				MarkdownDescription: "The principal that created the volume, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform created it.",
 				Computed:            true,
 			},
 			"tags": schema.MapAttribute{
@@ -221,7 +221,7 @@ func volumeResource() framework.ResourceSpec[volumeModel, *v1beta1.Volume] {
 		TypeName:   "_pvs_volume",
 		Pattern:    "projects/{project}/zones/{zone}/volumes/{volume}",
 		Service:    "pvs",
-		References: map[string]string{"storage_class": "pvs", "source_snapshot": "pvs"},
+		References: map[string]string{"storage_class": "pvs", "source_snapshot": "pvs", "attachment": "compute"},
 		Schema:     volumeSchema(),
 		Name:       func(m *volumeModel) string { return m.Name.ValueString() },
 		ToProto:    volumeToProto,
@@ -386,7 +386,7 @@ func volumeListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"attachment": schema1.StringAttribute{
-							MarkdownDescription: "When `state` is `IN_USE`, the id of the volume attachment holding it.",
+							MarkdownDescription: "When `state` is `IN_USE`, the full name of the volume attachment holding it, a child of the instance it is attached to.",
 							Computed:            true,
 						},
 						"resize_state": schema1.StringAttribute{
@@ -414,7 +414,7 @@ func volumeListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{
-							MarkdownDescription: "The principal that created the volume, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform created it.",
+							MarkdownDescription: "The principal that created the volume, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform created it.",
 							Computed:            true,
 						},
 						"tags": schema1.MapAttribute{

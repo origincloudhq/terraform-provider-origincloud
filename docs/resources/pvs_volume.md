@@ -39,8 +39,8 @@ resource "origincloud_pvs_volume" "data" {
 
 ### Read-Only
 
-- `attachment` (String) When `state` is `IN_USE`, the id of the volume attachment holding it.
-- `creator` (String) The principal that created the volume, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform created it.
+- `attachment` (String) When `state` is `IN_USE`, the full name of the volume attachment holding it, a child of the instance it is attached to.
+- `creator` (String) The principal that created the volume, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform created it.
 - `encryption` (Attributes) How the volume is encrypted at rest; unset for a volume that isn't encrypted. (see [below for nested schema](#nestedatt--encryption))
 - `id` (String) The volume's full resource name, `//pvs.origincloudapis.eu/projects/{project}/zones/{zone}/volumes/{volume}`: what an argument that refers to the volume takes. `name` is the relative name, without the host.
 - `iops` (Number) The most I/O operations per second the volume serves, reads and writes combined: a ceiling, not a guaranteed rate. 0 when it isn't limited.
