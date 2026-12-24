@@ -84,6 +84,7 @@ var methodsNotManaged = []notManaged{
 	{"origincloud.objectstorage.v1beta1.ObjectStorageService.SetBucketWebsite", "sets or removes a bucket's static website, a permission of its own that whoever may manage a bucket doesn't hold; set it with the CLI or the API", true},
 	{"origincloud.objectstorage.v1beta1.ObjectStorageService.GetBucketVersioning", "reads a bucket's versioning, which no resource manages yet; read it with the CLI or the API", true},
 	{"origincloud.objectstorage.v1beta1.ObjectStorageService.SetBucketVersioning", "sets a bucket's versioning, which no resource manages yet; set it with the CLI or the API", true},
+	{"origincloud.objectstorage.v1beta1.ObjectStorageService.SetBucketDefaultRetention", "sets or removes a bucket's default retention, which no resource manages yet; set it with the CLI or the API", true},
 	{"origincloud.kubernetes.v1beta1.ClusterService.GetBreakGlassCredentials", "issues a new short-lived administrator credential with a new private key at every call, an action whose answer is a secret that would land in the state", true},
 }
 
