@@ -8,6 +8,7 @@ import (
 	attr "github.com/hashicorp/terraform-plugin-framework/attr"
 	schema1 "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	boolplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	mapplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/mapplanmodifier"
 	planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	stringplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
@@ -20,25 +21,26 @@ import (
 
 // bucketModel is origincloud_objectstorage_bucket's state.
 type bucketModel struct {
-	ID              types.String `tfsdk:"id"`
-	Project         types.String `tfsdk:"project"`
-	Region          types.String `tfsdk:"region"`
-	BucketId        types.String `tfsdk:"bucket_id"`
-	Name            types.String `tfsdk:"name"`
-	CreateTime      types.String `tfsdk:"create_time"`
-	UpdateTime      types.String `tfsdk:"update_time"`
-	Tags            types.Map    `tfsdk:"tags"`
-	HmacKeyAccess   types.String `tfsdk:"hmac_key_access"`
-	Blocked         types.Bool   `tfsdk:"blocked"`
-	BlockTime       types.String `tfsdk:"block_time"`
-	StoredBytes     types.Int64  `tfsdk:"stored_bytes"`
-	ObjectCount     types.Int64  `tfsdk:"object_count"`
-	UsageUpdateTime types.String `tfsdk:"usage_update_time"`
-	PublicAccess    types.String `tfsdk:"public_access"`
-	Website         types.Object `tfsdk:"website"`
-	WebsiteUri      types.String `tfsdk:"website_uri"`
-	State           types.String `tfsdk:"state"`
-	StateReason     types.String `tfsdk:"state_reason"`
+	ID                types.String `tfsdk:"id"`
+	Project           types.String `tfsdk:"project"`
+	Region            types.String `tfsdk:"region"`
+	BucketId          types.String `tfsdk:"bucket_id"`
+	Name              types.String `tfsdk:"name"`
+	CreateTime        types.String `tfsdk:"create_time"`
+	UpdateTime        types.String `tfsdk:"update_time"`
+	Tags              types.Map    `tfsdk:"tags"`
+	HmacKeyAccess     types.String `tfsdk:"hmac_key_access"`
+	Blocked           types.Bool   `tfsdk:"blocked"`
+	BlockTime         types.String `tfsdk:"block_time"`
+	StoredBytes       types.Int64  `tfsdk:"stored_bytes"`
+	ObjectCount       types.Int64  `tfsdk:"object_count"`
+	UsageUpdateTime   types.String `tfsdk:"usage_update_time"`
+	PublicAccess      types.String `tfsdk:"public_access"`
+	Website           types.Object `tfsdk:"website"`
+	WebsiteUri        types.String `tfsdk:"website_uri"`
+	State             types.String `tfsdk:"state"`
+	StateReason       types.String `tfsdk:"state_reason"`
+	ObjectLockEnabled types.Bool   `tfsdk:"object_lock_enabled"`
 }
 
 func bucketSchema() schema.Schema {
@@ -139,6 +141,12 @@ func bucketSchema() schema.Schema {
 				MarkdownDescription: "Why the bucket is `FAILED`, and what fixes it; empty in any other state.",
 				Computed:            true,
 			},
+			"object_lock_enabled": schema.BoolAttribute{
+				MarkdownDescription: "Whether the bucket has object lock, which keeps object versions from being deleted or overwritten while a retention holds them. Set when the bucket is created, and never changed after: a bucket without it can't be given it, nor one with it lose it. A bucket with object lock has versioning enabled from the start, and it can't be suspended. Changing it replaces the bucket.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown(), boolplanmodifier.RequiresReplaceIfConfigured()},
+			},
 		},
 	}
 }
@@ -166,8 +174,9 @@ func bucket_WebsiteToProto(o types.Object) *v1beta1.Bucket_Website {
 
 func bucketToProto(m *bucketModel) *v1beta1.Bucket {
 	return &v1beta1.Bucket{
-		Name: m.Name.ValueString(),
-		Tags: framework.StringMapToProto(m.Tags),
+		Name:              m.Name.ValueString(),
+		Tags:              framework.StringMapToProto(m.Tags),
+		ObjectLockEnabled: m.ObjectLockEnabled.ValueBool(),
 	}
 }
 
@@ -199,6 +208,7 @@ func bucketFromProto(p *v1beta1.Bucket, m *bucketModel) error {
 	m.WebsiteUri = types.StringValue(p.GetWebsiteUri())
 	m.State = types.StringValue(p.GetState().String())
 	m.StateReason = types.StringValue(p.GetStateReason())
+	m.ObjectLockEnabled = types.BoolValue(p.GetObjectLockEnabled())
 	return nil
 }
 
@@ -214,6 +224,9 @@ func bucketResource() framework.ResourceSpec[bucketModel, *v1beta1.Bucket] {
 			var replaced []string
 			if !plan.Tags.Equal(state.Tags) {
 				replaced = append(replaced, "tags")
+			}
+			if !config.ObjectLockEnabled.IsNull() && !plan.ObjectLockEnabled.Equal(state.ObjectLockEnabled) {
+				replaced = append(replaced, "object_lock_enabled")
 			}
 			return replaced
 		},
@@ -245,22 +258,23 @@ func bucketResource() framework.ResourceSpec[bucketModel, *v1beta1.Bucket] {
 
 // bucketItemModel is an item of origincloud_objectstorage_buckets.
 type bucketItemModel struct {
-	ID              types.String `tfsdk:"id"`
-	Name            types.String `tfsdk:"name"`
-	CreateTime      types.String `tfsdk:"create_time"`
-	UpdateTime      types.String `tfsdk:"update_time"`
-	Tags            types.Map    `tfsdk:"tags"`
-	HmacKeyAccess   types.String `tfsdk:"hmac_key_access"`
-	Blocked         types.Bool   `tfsdk:"blocked"`
-	BlockTime       types.String `tfsdk:"block_time"`
-	StoredBytes     types.Int64  `tfsdk:"stored_bytes"`
-	ObjectCount     types.Int64  `tfsdk:"object_count"`
-	UsageUpdateTime types.String `tfsdk:"usage_update_time"`
-	PublicAccess    types.String `tfsdk:"public_access"`
-	Website         types.Object `tfsdk:"website"`
-	WebsiteUri      types.String `tfsdk:"website_uri"`
-	State           types.String `tfsdk:"state"`
-	StateReason     types.String `tfsdk:"state_reason"`
+	ID                types.String `tfsdk:"id"`
+	Name              types.String `tfsdk:"name"`
+	CreateTime        types.String `tfsdk:"create_time"`
+	UpdateTime        types.String `tfsdk:"update_time"`
+	Tags              types.Map    `tfsdk:"tags"`
+	HmacKeyAccess     types.String `tfsdk:"hmac_key_access"`
+	Blocked           types.Bool   `tfsdk:"blocked"`
+	BlockTime         types.String `tfsdk:"block_time"`
+	StoredBytes       types.Int64  `tfsdk:"stored_bytes"`
+	ObjectCount       types.Int64  `tfsdk:"object_count"`
+	UsageUpdateTime   types.String `tfsdk:"usage_update_time"`
+	PublicAccess      types.String `tfsdk:"public_access"`
+	Website           types.Object `tfsdk:"website"`
+	WebsiteUri        types.String `tfsdk:"website_uri"`
+	State             types.String `tfsdk:"state"`
+	StateReason       types.String `tfsdk:"state_reason"`
+	ObjectLockEnabled types.Bool   `tfsdk:"object_lock_enabled"`
 }
 
 func bucketItem_WebsiteAttrTypes() map[string]attr.Type {
@@ -305,6 +319,7 @@ func bucketItemFromProto(p *v1beta1.Bucket, m *bucketItemModel) error {
 	m.WebsiteUri = types.StringValue(p.GetWebsiteUri())
 	m.State = types.StringValue(p.GetState().String())
 	m.StateReason = types.StringValue(p.GetStateReason())
+	m.ObjectLockEnabled = types.BoolValue(p.GetObjectLockEnabled())
 	return nil
 }
 
@@ -405,6 +420,10 @@ func bucketListSchema() schema1.Schema {
 						},
 						"state_reason": schema1.StringAttribute{
 							MarkdownDescription: "Why the bucket is `FAILED`, and what fixes it; empty in any other state.",
+							Computed:            true,
+						},
+						"object_lock_enabled": schema1.BoolAttribute{
+							MarkdownDescription: "Whether the bucket has object lock, which keeps object versions from being deleted or overwritten while a retention holds them. Set when the bucket is created, and never changed after: a bucket without it can't be given it, nor one with it lose it. A bucket with object lock has versioning enabled from the start, and it can't be suspended.",
 							Computed:            true,
 						},
 					},
