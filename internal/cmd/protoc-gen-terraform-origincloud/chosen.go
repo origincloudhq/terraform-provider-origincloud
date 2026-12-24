@@ -25,14 +25,20 @@ type chosenValue struct {
 	// origincloud.kubernetes.v1beta1.NodePool.
 	resource protoreflect.FullName
 	field    protoreflect.Name
+	// doc follows the field's description.
+	doc string
 }
 
 var chosenValues = []chosenValue{
-	{resource: "origincloud.kubernetes.v1beta1.NodePool", field: "kubernetes_version"},
+	{
+		resource: "origincloud.kubernetes.v1beta1.NodePool",
+		field:    "kubernetes_version",
+		doc:      "An upgrade can't be undone and runs one extra node meanwhile. An update waits for it; one that pauses fails the apply with the API's message, which names the node and the cause, while the pool stays `UPDATING` with the new version until it is done. When the cluster is upgraded in the same apply, it is upgraded first and is `RUNNING` before the node pool is.",
+	},
 }
 
 // chosenValuesFound are the chosen values whose fields were generated.
-var chosenValuesFound = map[chosenValue]bool{}
+var chosenValuesFound = map[protoreflect.FullName]bool{}
 
 // applyChosenValue makes a, a resource's top-level attribute, optional and
 // computed when it is declared chosen.
@@ -40,16 +46,19 @@ func applyChosenValue(t resourceType, a *attribute, forResource bool) error {
 	if a.field == nil || !forResource {
 		return nil
 	}
-	v := chosenValue{t.message.Desc.FullName(), a.field.Desc.Name()}
-	if !slices.Contains(chosenValues, v) {
+	i := slices.IndexFunc(chosenValues, func(c chosenValue) bool {
+		return c.resource == t.message.Desc.FullName() && c.field == a.field.Desc.Name()
+	})
+	if i < 0 {
 		return nil
 	}
+	v := chosenValues[i]
 	if a.kind != "String" || !a.optional || a.computed || !a.updatable {
 		return fmt.Errorf("chosen value %s: the field isn't a mutable OPTIONAL string the plugin leaves null", v.field)
 	}
-	chosenValuesFound[v] = true
+	chosenValuesFound[v.resource+"."+protoreflect.FullName(v.field)] = true
 	a.computed, a.keep = true, true
-	a.doc = strings.TrimSpace(a.doc + " Left out, it keeps its current value.")
+	a.doc = strings.TrimSpace(a.doc + " Left out, it keeps its current value. " + v.doc)
 	return nil
 }
 
@@ -61,7 +70,7 @@ func checkChosenValuesFound(files []*protogen.File) error {
 		published := slices.ContainsFunc(files, func(f *protogen.File) bool {
 			return strings.HasPrefix(string(v.resource), string(f.Desc.Package())+".")
 		})
-		if published && !chosenValuesFound[v] {
+		if published && !chosenValuesFound[v.resource+"."+protoreflect.FullName(v.field)] {
 			return fmt.Errorf("chosen value %s: no field %s.%s", v.field, v.resource, v.field)
 		}
 	}

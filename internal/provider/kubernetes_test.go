@@ -278,3 +278,117 @@ func TestAKubernetesUpgradeThatFailsReportsTheReason(t *testing.T) {
 		},
 	})
 }
+
+// A node pool's version is changed in place, not by replacing the pool: it
+// is sent in the mask and waited for on its operation. A cluster and its
+// node pool upgraded in one apply are upgraded in that order.
+func TestAKubernetesNodePoolIsUpgradedInPlaceAfterItsCluster(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeKubernetes(t)
+	seen := 0
+	const (
+		cluster1 = kubernetesRegion + "/clusters/cls-1"
+		pool1    = cluster1 + "/nodePools/np-3"
+	)
+	config := func(version string) string {
+		return kubernetesConfig(fake, `kubernetes_version = "`+version+`"`, `node_count = 1
+  kubernetes_version = "`+version+`"`, "")
+	}
+	// The pool's version follows the cluster's, so both change at once.
+	both := strings.NewReplacer(`kubernetes_version = "1.31"`, `kubernetes_version = "1.32"`).Replace(config("1.31"))
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{
+				Config: config("1.31"),
+				Check: expectMutations(fake, &seen,
+					"POST "+kubernetesRegion+"/clusters",
+					"POST "+kubernetesRegion+"/operations/op-2:wait",
+					"POST "+cluster1+"/nodePools",
+					"POST "+kubernetesRegion+"/operations/op-4:wait",
+				),
+			},
+			{
+				Config: both,
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(kubernetesCluster, plancheck.ResourceActionUpdate),
+					plancheck.ExpectResourceAction(kubernetesNodePool, plancheck.ResourceActionUpdate),
+				}},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(kubernetesCluster, "state", "RUNNING"),
+					resource.TestCheckResourceAttr(kubernetesNodePool, "kubernetes_version", "1.32"),
+					resource.TestCheckResourceAttr(kubernetesNodePool, "name", pool1),
+					resource.TestCheckResourceAttr(kubernetesNodePool, "state", "RUNNING"),
+					// The cluster is RUNNING again before the pool is sent.
+					expectMutations(fake, &seen,
+						"PATCH "+cluster1+" kubernetesVersion",
+						"PATCH "+pool1+" kubernetesVersion",
+						"POST "+kubernetesRegion+"/operations/op-5:wait",
+					),
+				),
+			},
+		},
+	})
+}
+
+// A node pool's upgrade the API refuses fails the apply with its message,
+// and the state keeps the version the pool has.
+func TestARefusedKubernetesNodePoolUpgradeKeepsTheVersion(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeKubernetes(t)
+	config := func(cluster, pool string) string {
+		return kubernetesConfig(fake, `kubernetes_version = "`+cluster+`"`, `node_count = 1
+  kubernetes_version = "`+pool+`"`, "")
+	}
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{Config: config("1.32", "1.31")},
+			// A skipped minor version.
+			{
+				Config:      config("1.32", "1.33"),
+				ExpectError: regexp.MustCompile(`FAILED_PRECONDITION: only the next minor version`),
+			},
+		},
+	})
+}
+
+// An upgrade that pauses fails the apply with the API's message. The API
+// answers with the new version from the start, so a later plan doesn't
+// replace the pool, which stays UPDATING.
+func TestAPausedKubernetesNodePoolUpgradeDoesntReplaceThePool(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeKubernetes(t)
+	config := func(pool string) string {
+		return kubernetesConfig(fake, `kubernetes_version = "1.32"`, `node_count = 1
+  kubernetes_version = "`+pool+`"`, "")
+	}
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{Config: config("1.31")},
+			{
+				PreConfig:   func() { fake.upgradePauses = true },
+				Config:      config("1.32"),
+				ExpectError: regexp.MustCompile(`FAILED_PRECONDITION:\s+the\s+upgrade\s+paused:\s+node\s+n-2\s+can't\s+be\s+drained`),
+			},
+			// Nothing to replace or change: the pool has the new version.
+			{
+				Config: config("1.32"),
+				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+					plancheck.ExpectResourceAction(kubernetesNodePool, plancheck.ResourceActionNoop),
+				}},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(kubernetesNodePool, "kubernetes_version", "1.32"),
+					resource.TestCheckResourceAttr(kubernetesNodePool, "state", "UPDATING"),
+					resource.TestMatchResourceAttr(kubernetesNodePool, "state_reason", regexp.MustCompile(`node n-2`)),
+				),
+			},
+		},
+		// The pool is UPDATING, which the fake lets go.
+		CheckDestroy: func(*terraform.State) error { return nil },
+	})
+}

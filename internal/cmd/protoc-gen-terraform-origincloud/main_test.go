@@ -1292,9 +1292,9 @@ func TestChosenValuesAreCheckedAgainstTheAPI(t *testing.T) {
 		chosen chosenValue
 		want   string // empty: generation succeeds
 	}{
-		{"no such field", chosenValue{"test.widgets.v1.Widget", "owner"}, "chosen value owner: no field test.widgets.v1.Widget.owner"},
-		{"an immutable field", chosenValue{"test.widgets.v1.Widget", "member"}, "chosen value member: the field isn't a mutable OPTIONAL string"},
-		{"a package the API hasn't yet", chosenValue{"test.gizmos.v1.Gizmo", "member"}, ""},
+		{"no such field", chosenValue{resource: "test.widgets.v1.Widget", field: "owner"}, "chosen value owner: no field test.widgets.v1.Widget.owner"},
+		{"an immutable field", chosenValue{resource: "test.widgets.v1.Widget", field: "member"}, "chosen value member: the field isn't a mutable OPTIONAL string"},
+		{"a package the API hasn't yet", chosenValue{resource: "test.gizmos.v1.Gizmo", field: "member"}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			saved := chosenValues
