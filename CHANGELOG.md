@@ -12,6 +12,10 @@ it, by one minor version at a time, which can't be undone. A change that skips a
 minor version or goes back, which replaced the resource before, is now refused
 by the API. Upgrade the cluster first, then its node pools.
 
+A node pool's upgrade runs one extra node meanwhile, and the apply waits for it.
+One that pauses fails the apply with the API's message; the pool then keeps the
+new version and stays `UPDATING`, so a later plan doesn't replace it.
+
 ### Service accounts of a project
 
 - `origincloud_iam_service_account` and `origincloud_iam_service_accounts` take

@@ -14,6 +14,7 @@ import (
 	"cloud.google.com/go/longrunning/autogen/longrunningpb"
 	kubernetesv1beta1 "go.origincloud.eu/sdk/kubernetes/v1beta1"
 	longrunningv1beta1 "go.origincloud.eu/sdk/longrunning/v1beta1"
+	statuspb "google.golang.org/genproto/googleapis/rpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -54,6 +55,8 @@ type fakeKubernetes struct {
 	// its name; upgradeFails ends an upgrade FAILED instead.
 	upgrading    map[string]int
 	upgradeFails bool
+	// upgradePauses makes a node pool's upgrade pause at its second node.
+	upgradePauses bool
 	// calls are the mutations received, such as
 	// "PATCH projects/p-1/regions/eu-central1/clusters/cls-1 tags" or
 	// "POST projects/p-1/regions/eu-central1/operations/op-2:wait".
@@ -132,6 +135,20 @@ func (f *fakeKubernetes) operation(w http.ResponseWriter, target string, respons
 	f.operations[op.Name] = &longrunningpb.Operation{
 		Name: op.Name, Done: true, Metadata: metadata,
 		Result: &longrunningpb.Operation_Response{Response: result},
+	}
+	writeMessage(w, op)
+}
+
+// failedOperation answers with an operation on target that isn't done yet
+// and fails with FAILED_PRECONDITION and message at its first :wait.
+func (f *fakeKubernetes) failedOperation(w http.ResponseWriter, target, message string) {
+	f.next++
+	region := strings.Join(strings.Split(target, "/")[:4], "/")
+	metadata, _ := anypb.New(&longrunningv1beta1.OperationMetadata{Target: target})
+	op := &longrunningpb.Operation{Name: fmt.Sprintf("%s/operations/op-%d", region, f.next), Metadata: metadata}
+	f.operations[op.Name] = &longrunningpb.Operation{
+		Name: op.Name, Done: true, Metadata: metadata,
+		Result: &longrunningpb.Operation_Error{Error: &statuspb.Status{Code: 9, Message: message}},
 	}
 	writeMessage(w, op)
 }
@@ -235,6 +252,26 @@ func (f *fakeKubernetes) refusedUpgrade(cluster *kubernetesv1beta1.Cluster, vers
 	return ""
 }
 
+// refusedPoolUpgrade returns why the node pool can't be upgraded to
+// version, "" when it can.
+func (f *fakeKubernetes) refusedPoolUpgrade(pool *kubernetesv1beta1.NodePool, version string) string {
+	cluster := f.clusters[pool.GetName()[:strings.Index(pool.GetName(), "/nodePools/")]]
+	if cluster.GetState() != kubernetesv1beta1.Cluster_RUNNING {
+		return cluster.GetName() + " isn't RUNNING"
+	}
+	if pool.GetState() != kubernetesv1beta1.NodePool_RUNNING {
+		return pool.GetName() + " isn't RUNNING"
+	}
+	to := slices.Index(kubernetesVersions, version)
+	if to != slices.Index(kubernetesVersions, pool.GetKubernetesVersion())+1 || to < 0 {
+		return "only the next minor version can follow " + pool.GetKubernetesVersion()
+	}
+	if to > slices.Index(kubernetesVersions, cluster.GetKubernetesVersion()) {
+		return version + " is newer than the cluster's " + cluster.GetKubernetesVersion()
+	}
+	return ""
+}
+
 // upgrade takes an upgrading cluster one read further.
 func (f *fakeKubernetes) upgrade(cluster *kubernetesv1beta1.Cluster) {
 	left, ok := f.upgrading[cluster.GetName()]
@@ -316,6 +353,18 @@ func (f *fakeKubernetes) nodePool(w http.ResponseWriter, r *http.Request, name s
 				pool.NodeLabels = update.GetNodeLabels()
 			case "tags":
 				pool.Tags = update.GetTags()
+			case "kubernetesVersion":
+				if refusal := f.refusedPoolUpgrade(pool, update.GetKubernetesVersion()); refusal != "" {
+					writeError(w, http.StatusBadRequest, "FAILED_PRECONDITION", refusal)
+					return
+				}
+				pool.KubernetesVersion = update.GetKubernetesVersion()
+				if f.upgradePauses {
+					pool.State = kubernetesv1beta1.NodePool_UPDATING
+					pool.StateReason = "node n-2 can't be drained: a PodDisruptionBudget allows no disruption"
+					f.failedOperation(w, name, "the upgrade paused: "+pool.StateReason)
+					return
+				}
 			default:
 				writeError(w, http.StatusBadRequest, "INVALID_ARGUMENT", field+" can't be updated")
 				return
