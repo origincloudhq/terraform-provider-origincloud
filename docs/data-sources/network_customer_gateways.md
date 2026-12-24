@@ -30,7 +30,7 @@ Lists the customer gateways in a region, oldest first.
 Read-Only:
 
 - `create_time` (String) When the customer gateway was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the customer gateway, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the customer gateway, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `display_name` (String) A name of your choosing for the device, at most 63 characters.
 - `id` (String) The customer gateway's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/customerGateways/{customer_gateway}`: what an argument that refers to the customer gateway takes. `name` is the relative name, without the host.
 - `ip_address` (String) The device's public IPv4 address. Not an address of a private, shared, loopback, link-local, multicast or reserved range, nor one the platform gives out as floating IPs. An IPsec connection needs it. A WireGuard connection doesn't: without it, the device has to start the tunnel and keep it alive. At least one of `ip_address` and `wireguard_public_key` is set.

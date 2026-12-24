@@ -31,6 +31,6 @@ The far end of a site-to-site VPN tunnel. A different device, or the same device
 ### Read-Only
 
 - `create_time` (String) When the customer gateway was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the customer gateway, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the customer gateway, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The customer gateway's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/customerGateways/{customer_gateway}`: what an argument that refers to the customer gateway takes. `name` is the relative name, without the host.
 - `name` (String) The customer gateway's resource name.

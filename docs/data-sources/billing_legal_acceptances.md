@@ -30,7 +30,7 @@ Lists a billing account's acceptances, the latest first. Needs `admin.billing_ac
 Read-Only:
 
 - `accept_time` (String) When the version was accepted. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `accepter` (String) Who accepted, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `accepter` (String) Who accepted, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `acts_as_business` (Boolean) Whether the accepter confirmed acting as a business. Always true.
 - `billing_address` (Attributes) The billing account's address at `accept_time`; unset for an account that had none. (see [below for nested schema](#nestedatt--legal_acceptances--billing_address))
 - `id` (String) The legal acceptance's full resource name, `//billing.origincloudapis.eu/organizations/{organization}/billingAccounts/{billing_account}/legalAcceptances/{legal_acceptance}`: what an argument that refers to the legal acceptance takes. `name` is the relative name, without the host.

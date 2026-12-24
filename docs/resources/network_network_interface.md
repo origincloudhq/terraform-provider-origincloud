@@ -29,7 +29,7 @@ A network interface: private addresses in one subnet, filtered by security group
 ### Read-Only
 
 - `create_time` (String) When the network interface was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the network interface, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the network interface, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The network interface's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/networkInterfaces/{network_interface}`: what an argument that refers to the network interface takes. `name` is the relative name, without the host.
 - `instance` (String) The full name of the instance the interface is attached to, on the compute service; empty while it is `AVAILABLE`. An instance attaches interfaces when it is launched.
 - `ipv4_address` (String) The interface's private IPv4 address.

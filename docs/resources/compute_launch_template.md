@@ -56,7 +56,7 @@ resource "origincloud_compute_launch_template" "web" {
 ### Read-Only
 
 - `create_time` (String) When the launch template was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the launch template, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the launch template, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The launch template's full resource name, `//compute.origincloudapis.eu/projects/{project}/launchTemplates/{launch_template}`: what an argument that refers to the launch template takes. `name` is the relative name, without the host.
 - `latest_version` (Number) The number of the newest version the template has.
 - `name` (String) The launch template's resource name. A template read at one version, by `@{version}`, `@default` or `@latest`, is named with that version's number, `projects/{project}/launchTemplates/{launch_template}@{version}`.

@@ -30,7 +30,7 @@ Lists the VPN connections in a zone, oldest first.
 Read-Only:
 
 - `create_time` (String) When the VPN connection was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the VPN connection, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the VPN connection, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `customer_gateway` (String) The full name of the customer gateway the tunnel ends at on your side, of the same project, in the zone's region. While a connection names it, the customer gateway can't be deleted.
 - `floating_ip` (String) The full name of the floating IP the tunnel ends on, the connection's public address, of the same project and in the VPN gateway's zone. While the connection holds it, the floating IP can be neither associated with a network interface, nor a NAT gateway's, nor released. It stays allocated when the connection is deleted.
 - `id` (String) The vpn connection's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/vpnConnections/{vpn_connection}`: what an argument that refers to the vpn connection takes. `name` is the relative name, without the host.

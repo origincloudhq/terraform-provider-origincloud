@@ -30,7 +30,7 @@ Read-Only:
 
 - `contact_email` (String) The email address every notification about the case is sent to, for as long as the case exists: when support replies, and when its state changes.
 - `create_time` (String) When the case was opened. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that opened the case, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that opened the case, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `description` (String) What the case is about, in full. Not empty.
 - `id` (String) The case's full resource name, `//support.origincloudapis.eu/organizations/{organization}/cases/{case}`: what an argument that refers to the case takes. `name` is the relative name, without the host.
 - `name` (String) The case's resource name, `organizations/{organization}/cases/{case}`.

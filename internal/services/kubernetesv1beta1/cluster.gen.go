@@ -60,16 +60,15 @@ func clusterSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"kubernetes_version": schema.StringAttribute{
-				MarkdownDescription: "The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; a create with another is refused with `BAD_REQUEST`. Changing it replaces the cluster.",
+				MarkdownDescription: "The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; another is refused with `BAD_REQUEST`. An update to the next minor version upgrades the control plane: this is the new version at once, and while the cluster is `UPDATING` its API may still serve the one before. The version the cluster has already changes nothing.",
 				Required:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"state": schema.StringAttribute{
 				MarkdownDescription: "Where the cluster is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.",
 				Computed:            true,
 			},
 			"state_reason": schema.StringAttribute{
-				MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.",
+				MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused or takes long, or how far a `DELETING` cluster's delete has got; empty otherwise.",
 				Computed:            true,
 			},
 			"endpoint": schema.StringAttribute{
@@ -87,7 +86,7 @@ func clusterSchema() schema.Schema {
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
-				MarkdownDescription: "The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.",
+				MarkdownDescription: "The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.",
 				Computed:            true,
 			},
 			"certificate_authority": schema.StringAttribute{
@@ -149,6 +148,9 @@ func clusterResource() framework.ResourceSpec[clusterModel, *v1beta1.Cluster] {
 		FromProto: clusterFromProto,
 		UpdateMask: func(plan, state *clusterModel) []string {
 			var mask []string
+			if !plan.KubernetesVersion.Equal(state.KubernetesVersion) {
+				mask = append(mask, "kubernetes_version")
+			}
 			if !plan.Tags.Equal(state.Tags) {
 				mask = append(mask, "tags")
 			}
@@ -247,7 +249,7 @@ func clusterListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"kubernetes_version": schema1.StringAttribute{
-							MarkdownDescription: "The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; a create with another is refused with `BAD_REQUEST`.",
+							MarkdownDescription: "The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; another is refused with `BAD_REQUEST`. An update to the next minor version upgrades the control plane: this is the new version at once, and while the cluster is `UPDATING` its API may still serve the one before. The version the cluster has already changes nothing.",
 							Computed:            true,
 						},
 						"state": schema1.StringAttribute{
@@ -255,7 +257,7 @@ func clusterListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"state_reason": schema1.StringAttribute{
-							MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.",
+							MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused or takes long, or how far a `DELETING` cluster's delete has got; empty otherwise.",
 							Computed:            true,
 						},
 						"endpoint": schema1.StringAttribute{
@@ -272,7 +274,7 @@ func clusterListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{
-							MarkdownDescription: "The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.",
+							MarkdownDescription: "The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.",
 							Computed:            true,
 						},
 						"certificate_authority": schema1.StringAttribute{
