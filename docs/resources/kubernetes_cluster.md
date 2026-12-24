@@ -4,11 +4,14 @@ page_title: "origincloud_kubernetes_cluster Resource - origincloud"
 subcategory: ""
 description: |-
   A Kubernetes cluster in a region, whose control plane Origin runs.
+  An upgrade of kubernetes_version goes to the next minor version and can't be undone. The control plane is upgraded first, before the node pools. An update waits until the cluster is RUNNING again, for up to an hour.
 ---
 
 # origincloud_kubernetes_cluster (Resource)
 
 A Kubernetes cluster in a region, whose control plane Origin runs.
+
+An upgrade of `kubernetes_version` goes to the next minor version and can't be undone. The control plane is upgraded first, before the node pools. An update waits until the cluster is `RUNNING` again, for up to an hour.
 
 
 

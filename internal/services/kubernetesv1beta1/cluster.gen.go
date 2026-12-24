@@ -37,7 +37,7 @@ type clusterModel struct {
 
 func clusterSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "A Kubernetes cluster in a region, whose control plane Origin runs.",
+		MarkdownDescription: "A Kubernetes cluster in a region, whose control plane Origin runs.\n\nAn upgrade of `kubernetes_version` goes to the next minor version and can't be undone. The control plane is upgraded first, before the node pools. An update waits until the cluster is `RUNNING` again, for up to an hour.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The cluster's full resource name, `//kubernetes.origincloudapis.eu/projects/{project}/regions/{region}/clusters/{cluster}`: what an argument that refers to the cluster takes. `name` is the relative name, without the host.",
@@ -170,6 +170,12 @@ func clusterResource() framework.ResourceSpec[clusterModel, *v1beta1.Cluster] {
 		},
 		Update: func(ctx context.Context, client *core.Client, resource *v1beta1.Cluster, mask []string) (*v1beta1.Cluster, error) {
 			return v1beta1.NewClusterClient(client).UpdateCluster(ctx, &v1beta1.UpdateClusterRequest{Cluster: resource, UpdateMask: &fieldmaskpb.FieldMask{Paths: mask}})
+		},
+		Wait: &framework.Wait[*v1beta1.Cluster]{
+			State:  func(p *v1beta1.Cluster) string { return p.GetState().String() },
+			While:  "UPDATING",
+			Until:  "RUNNING",
+			Reason: func(p *v1beta1.Cluster) string { return p.GetStateReason() },
 		},
 		Delete: func(ctx context.Context, client *core.Client, name string) error {
 			op, err := v1beta1.NewClusterClient(client).DeleteCluster(ctx, &v1beta1.DeleteClusterRequest{Name: name})

@@ -24,7 +24,7 @@ import (
 const kubernetesRegion = "projects/p-1/regions/eu-central1"
 
 // kubernetesVersions are the minor versions the fake's region supports.
-var kubernetesVersions = []string{"1.31", "1.32"}
+var kubernetesVersions = []string{"1.31", "1.32", "1.33"}
 
 // fakeKubernetes serves the Kubernetes service's REST API from memory, in
 // the region eu-central1 of the project p-1. Creating, deleting and
@@ -32,7 +32,10 @@ var kubernetesVersions = []string{"1.31", "1.32"}
 // operation that isn't done yet, named in the region
 // (projects/{project}/regions/{region}/operations/{operation}), as the
 // API's are: the change is visible at once, and the operation is done at
-// its first :wait. UpdateCluster answers with the cluster. A cluster is
+// its first :wait. UpdateCluster answers with the cluster; a new version
+// upgrades it, which leaves it UPDATING until it has been read twice, and
+// is refused unless the cluster is RUNNING, the version the next minor one
+// and no node pool older than the cluster. A cluster is
 // created RUNNING, with its endpoint and CA, and refuses a version the
 // region doesn't support, and to be deleted while it has node pools. A
 // node pool's boot volume is 30 GiB when the create leaves it at 0. Its
@@ -47,6 +50,10 @@ type fakeKubernetes struct {
 	// operations are the operations not waited for yet, by name, as they
 	// are once done.
 	operations map[string]*longrunningpb.Operation
+	// upgrading are the reads left until a cluster's upgrade is done, by
+	// its name; upgradeFails ends an upgrade FAILED instead.
+	upgrading    map[string]int
+	upgradeFails bool
 	// calls are the mutations received, such as
 	// "PATCH projects/p-1/regions/eu-central1/clusters/cls-1 tags" or
 	// "POST projects/p-1/regions/eu-central1/operations/op-2:wait".
@@ -58,6 +65,7 @@ func newFakeKubernetes(t *testing.T) *fakeKubernetes {
 		clusters:   map[string]*kubernetesv1beta1.Cluster{},
 		nodePools:  map[string]*kubernetesv1beta1.NodePool{},
 		operations: map[string]*longrunningpb.Operation{},
+		upgrading:  map[string]int{},
 	}
 	f.Server = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.Close)
@@ -167,6 +175,7 @@ func (f *fakeKubernetes) cluster(w http.ResponseWriter, r *http.Request, name st
 	}
 	switch r.Method {
 	case http.MethodGet:
+		f.upgrade(cluster)
 		writeMessage(w, cluster)
 	case http.MethodPatch:
 		update := new(kubernetesv1beta1.Cluster)
@@ -178,6 +187,14 @@ func (f *fakeKubernetes) cluster(w http.ResponseWriter, r *http.Request, name st
 			switch field {
 			case "tags":
 				cluster.Tags = update.GetTags()
+			case "kubernetesVersion":
+				if refusal := f.refusedUpgrade(cluster, update.GetKubernetesVersion()); refusal != "" {
+					writeError(w, http.StatusBadRequest, "FAILED_PRECONDITION", refusal)
+					return
+				}
+				cluster.KubernetesVersion = update.GetKubernetesVersion()
+				cluster.State = kubernetesv1beta1.Cluster_UPDATING
+				f.upgrading[name] = 2
 			case "endpointAllowList":
 				cluster.EndpointAllowList = update.GetEndpointAllowList()
 			default:
@@ -200,8 +217,45 @@ func (f *fakeKubernetes) cluster(w http.ResponseWriter, r *http.Request, name st
 	}
 }
 
+// refusedUpgrade returns why the cluster can't be upgraded to version, ""
+// when it can.
+func (f *fakeKubernetes) refusedUpgrade(cluster *kubernetesv1beta1.Cluster, version string) string {
+	if cluster.GetState() != kubernetesv1beta1.Cluster_RUNNING {
+		return cluster.GetName() + " isn't RUNNING"
+	}
+	current := slices.Index(kubernetesVersions, cluster.GetKubernetesVersion())
+	if slices.Index(kubernetesVersions, version) != current+1 {
+		return "only the next minor version can follow " + cluster.GetKubernetesVersion()
+	}
+	for name, pool := range f.nodePools {
+		if strings.HasPrefix(name, cluster.GetName()+"/") && pool.GetKubernetesVersion() != cluster.GetKubernetesVersion() {
+			return name + " runs an older version"
+		}
+	}
+	return ""
+}
+
+// upgrade takes an upgrading cluster one read further.
+func (f *fakeKubernetes) upgrade(cluster *kubernetesv1beta1.Cluster) {
+	left, ok := f.upgrading[cluster.GetName()]
+	if !ok {
+		return
+	}
+	if left > 1 {
+		f.upgrading[cluster.GetName()] = left - 1
+		cluster.StateReason = "a control plane machine is slow to start"
+		return
+	}
+	delete(f.upgrading, cluster.GetName())
+	cluster.State, cluster.StateReason = kubernetesv1beta1.Cluster_RUNNING, ""
+	if f.upgradeFails {
+		cluster.State, cluster.StateReason = kubernetesv1beta1.Cluster_FAILED, "the control plane didn't start"
+	}
+}
+
 func (f *fakeKubernetes) createNodePool(w http.ResponseWriter, cluster string, body []byte) {
-	if _, ok := f.clusters[cluster]; !ok {
+	parent, ok := f.clusters[cluster]
+	if !ok {
 		writeError(w, http.StatusNotFound, "NOT_FOUND", cluster+" doesn't exist")
 		return
 	}
@@ -223,6 +277,9 @@ func (f *fakeKubernetes) createNodePool(w http.ResponseWriter, cluster string, b
 	if pool.GetNodeCount() < 0 {
 		writeError(w, http.StatusBadRequest, "BAD_REQUEST", "node_count can't be negative")
 		return
+	}
+	if pool.GetKubernetesVersion() == "" {
+		pool.KubernetesVersion = parent.GetKubernetesVersion()
 	}
 	if pool.GetBootVolumeSizeGib() == 0 {
 		pool.BootVolumeSizeGib = 30

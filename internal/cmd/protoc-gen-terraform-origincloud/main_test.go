@@ -1258,6 +1258,56 @@ func TestFixedValuesAreCheckedAgainstTheAPI(t *testing.T) {
 	}
 }
 
+// A wait declared for a resource or a state field the API hasn't fails
+// generation; one of a package the API
+// hasn't yet waits for it.
+func TestUpdateWaitsAreCheckedAgainstTheAPI(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		wait updateWait
+		want string // empty: generation succeeds
+	}{
+		{"no such resource", updateWait{resource: "test.widgets.v1.Gadget"}, "update wait: no resource type test.widgets.v1.Gadget"},
+		{"no such state field", updateWait{resource: "test.widgets.v1.Widget", state: "phase"}, "update wait: test.widgets.v1.Widget has no enum field phase"},
+		{"a package the API hasn't yet", updateWait{resource: "test.gizmos.v1.Gizmo"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saved := updateWaits
+			updateWaits = []updateWait{tc.wait}
+			t.Cleanup(func() { updateWaits = saved })
+			_, failure := run(t, withMember)
+			if tc.want == "" && failure != "" || !strings.Contains(failure, tc.want) {
+				t.Errorf("generation failed with %q, want %q", failure, tc.want)
+			}
+		})
+	}
+}
+
+// A chosen value declared for a field the API hasn't, or one that isn't a
+// mutable OPTIONAL string, fails generation; one of a package the API hasn't
+// yet waits for it.
+func TestChosenValuesAreCheckedAgainstTheAPI(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		chosen chosenValue
+		want   string // empty: generation succeeds
+	}{
+		{"no such field", chosenValue{"test.widgets.v1.Widget", "owner"}, "chosen value owner: no field test.widgets.v1.Widget.owner"},
+		{"an immutable field", chosenValue{"test.widgets.v1.Widget", "member"}, "chosen value member: the field isn't a mutable OPTIONAL string"},
+		{"a package the API hasn't yet", chosenValue{"test.gizmos.v1.Gizmo", "member"}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			saved := chosenValues
+			chosenValues = []chosenValue{tc.chosen}
+			t.Cleanup(func() { chosenValues = saved })
+			_, failure := run(t, withMember)
+			if tc.want == "" && failure != "" || !strings.Contains(failure, tc.want) {
+				t.Errorf("generation failed with %q, want %q", failure, tc.want)
+			}
+		})
+	}
+}
+
 // polishWidget is a custom method no resource or data source calls.
 const polishWidget = `name: "PolishWidget" input_type: ".test.widgets.v1.NameRequest" output_type: ".test.widgets.v1.Widget"`
 

@@ -4,6 +4,14 @@ Changes that need action when upgrading the provider.
 
 ## Unreleased
 
+### Kubernetes versions are upgraded in place
+
+A changed `kubernetes_version` on `origincloud_kubernetes_cluster` or
+`origincloud_kubernetes_node_pool` no longer replaces the resource: it upgrades
+it, by one minor version at a time, which can't be undone. A change that skips a
+minor version or goes back, which replaced the resource before, is now refused
+by the API. Upgrade the cluster first, then its node pools.
+
 ### Service accounts of a project
 
 - `origincloud_iam_service_account` and `origincloud_iam_service_accounts` take

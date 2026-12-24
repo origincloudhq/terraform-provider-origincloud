@@ -54,6 +54,9 @@ type ResourceSpec[M any, P proto.Message] struct {
 	// attributes then replaces it.
 	Update func(ctx context.Context, client *core.Client, resource P, mask []string) (P, error)
 	Delete func(ctx context.Context, client *core.Client, name string) error
+	// Wait is set for a resource whose Update answers while the change is
+	// still under way.
+	Wait *Wait[P]
 	// DeleteState is Delete for a resource whose delete takes options from
 	// its state, such as a secret's force_delete, instead of Delete.
 	DeleteState func(ctx context.Context, client *core.Client, state *M) error
@@ -457,6 +460,14 @@ func (r *Resource[M, P]) Update(ctx context.Context, req resource.UpdateRequest,
 		resp.Diagnostics.AddError(r.summary("update"), err.Error())
 		return
 	}
+	// An update still under way is waited for. One that isn't seen done was
+	// made all the same: the state takes what was last read.
+	var waitErr error
+	if w := r.spec.Wait; w != nil && err == nil {
+		got, waitErr = w.wait(ctx, got, func(ctx context.Context) (P, error) {
+			return r.spec.Get(ctx, r.client, r.spec.Name(&state))
+		})
+	}
 	// A rotation after the update, whose answer carries the new key. One that
 	// fails leaves the triggers as they were, so that the next apply tries it
 	// again.
@@ -474,6 +485,9 @@ func (r *Resource[M, P]) Update(ctx context.Context, req resource.UpdateRequest,
 	if err := r.fromProto(ctx, toggled, &planned, &plan, resp.Private, &resp.Diagnostics); err != nil {
 		resp.Diagnostics.AddError(r.summary("read the updated"), err.Error())
 		return
+	}
+	if waitErr != nil {
+		resp.Diagnostics.AddError(r.summary("update"), waitErr.Error())
 	}
 	if rotateErr != nil {
 		resp.Diagnostics.AddError(r.summary("rotate the key of"), rotateErr.Error())

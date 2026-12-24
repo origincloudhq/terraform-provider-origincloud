@@ -166,8 +166,10 @@ func nodePoolSchema() schema.Schema {
 				Computed:            true,
 			},
 			"kubernetes_version": schema.StringAttribute{
-				MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.\n\nAn update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to.",
+				MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.\n\nAn update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to. Left out, it keeps its current value.",
 				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 		},
 	}
@@ -243,7 +245,7 @@ func nodePoolFromProto(p *v1beta1.NodePool, m *nodePoolModel) error {
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
-	m.KubernetesVersion = framework.Optional(m.KubernetesVersion, types.StringValue(p.GetKubernetesVersion()), p.GetKubernetesVersion() == "")
+	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
 	return nil
 }
 
