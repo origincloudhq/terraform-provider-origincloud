@@ -33,6 +33,7 @@ The name is unique among all buckets of the region, in every project. A name ano
 
 ### Optional
 
+- `object_lock_enabled` (Boolean) Whether the bucket has object lock, which keeps object versions from being deleted or overwritten while a retention holds them. Set when the bucket is created, and never changed after: a bucket without it can't be given it, nor one with it lose it. A bucket with object lock has versioning enabled from the start, and it can't be suspended. Changing it replaces the bucket.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows. Changing it replaces the bucket.
 
 ### Read-Only
