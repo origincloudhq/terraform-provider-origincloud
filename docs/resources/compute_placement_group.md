@@ -28,7 +28,7 @@ A group of instances in one zone that the scheduler places by the group's strate
 ### Read-Only
 
 - `create_time` (String) When the placement group was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the placement group, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the placement group, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `etag` (String) The placement group's version, which changes whenever its tags do. Given to UpdatePlacementGroup, the update is refused with `CONFLICT` unless the group is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the group has.
 - `id` (String) The placement group's full resource name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`: what an argument that refers to the placement group takes. `name` is the relative name, without the host.
 - `name` (String) The placement group's resource name.

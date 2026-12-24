@@ -37,7 +37,7 @@ type clusterModel struct {
 
 func clusterSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "A Kubernetes cluster in a region, whose control plane Origin runs.",
+		MarkdownDescription: "A Kubernetes cluster in a region, whose control plane Origin runs.\n\nAn upgrade of `kubernetes_version` goes to the next minor version and can't be undone. The control plane is upgraded first, before the node pools. An update waits until the cluster is `RUNNING` again, for up to an hour.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The cluster's full resource name, `//kubernetes.origincloudapis.eu/projects/{project}/regions/{region}/clusters/{cluster}`: what an argument that refers to the cluster takes. `name` is the relative name, without the host.",
@@ -60,16 +60,15 @@ func clusterSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"kubernetes_version": schema.StringAttribute{
-				MarkdownDescription: "The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; a create with another is refused with `BAD_REQUEST`. Changing it replaces the cluster.",
+				MarkdownDescription: "The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; another is refused with `BAD_REQUEST`. An update to the next minor version upgrades the control plane: this is the new version at once, and while the cluster is `UPDATING` its API may still serve the one before. The version the cluster has already changes nothing.",
 				Required:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"state": schema.StringAttribute{
 				MarkdownDescription: "Where the cluster is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.",
 				Computed:            true,
 			},
 			"state_reason": schema.StringAttribute{
-				MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.",
+				MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused or takes long, or how far a `DELETING` cluster's delete has got; empty otherwise.",
 				Computed:            true,
 			},
 			"endpoint": schema.StringAttribute{
@@ -87,7 +86,7 @@ func clusterSchema() schema.Schema {
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
-				MarkdownDescription: "The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.",
+				MarkdownDescription: "The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.",
 				Computed:            true,
 			},
 			"certificate_authority": schema.StringAttribute{
@@ -149,6 +148,9 @@ func clusterResource() framework.ResourceSpec[clusterModel, *v1beta1.Cluster] {
 		FromProto: clusterFromProto,
 		UpdateMask: func(plan, state *clusterModel) []string {
 			var mask []string
+			if !plan.KubernetesVersion.Equal(state.KubernetesVersion) {
+				mask = append(mask, "kubernetes_version")
+			}
 			if !plan.Tags.Equal(state.Tags) {
 				mask = append(mask, "tags")
 			}
@@ -168,6 +170,12 @@ func clusterResource() framework.ResourceSpec[clusterModel, *v1beta1.Cluster] {
 		},
 		Update: func(ctx context.Context, client *core.Client, resource *v1beta1.Cluster, mask []string) (*v1beta1.Cluster, error) {
 			return v1beta1.NewClusterClient(client).UpdateCluster(ctx, &v1beta1.UpdateClusterRequest{Cluster: resource, UpdateMask: &fieldmaskpb.FieldMask{Paths: mask}})
+		},
+		Wait: &framework.Wait[*v1beta1.Cluster]{
+			State:  func(p *v1beta1.Cluster) string { return p.GetState().String() },
+			While:  "UPDATING",
+			Until:  "RUNNING",
+			Reason: func(p *v1beta1.Cluster) string { return p.GetStateReason() },
 		},
 		Delete: func(ctx context.Context, client *core.Client, name string) error {
 			op, err := v1beta1.NewClusterClient(client).DeleteCluster(ctx, &v1beta1.DeleteClusterRequest{Name: name})
@@ -247,7 +255,7 @@ func clusterListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"kubernetes_version": schema1.StringAttribute{
-							MarkdownDescription: "The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; a create with another is refused with `BAD_REQUEST`.",
+							MarkdownDescription: "The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; another is refused with `BAD_REQUEST`. An update to the next minor version upgrades the control plane: this is the new version at once, and while the cluster is `UPDATING` its API may still serve the one before. The version the cluster has already changes nothing.",
 							Computed:            true,
 						},
 						"state": schema1.StringAttribute{
@@ -255,7 +263,7 @@ func clusterListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"state_reason": schema1.StringAttribute{
-							MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.",
+							MarkdownDescription: "Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused or takes long, or how far a `DELETING` cluster's delete has got; empty otherwise.",
 							Computed:            true,
 						},
 						"endpoint": schema1.StringAttribute{
@@ -272,7 +280,7 @@ func clusterListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{
-							MarkdownDescription: "The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.",
+							MarkdownDescription: "The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.",
 							Computed:            true,
 						},
 						"certificate_authority": schema1.StringAttribute{

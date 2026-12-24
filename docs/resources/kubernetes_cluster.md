@@ -4,11 +4,14 @@ page_title: "origincloud_kubernetes_cluster Resource - origincloud"
 subcategory: ""
 description: |-
   A Kubernetes cluster in a region, whose control plane Origin runs.
+  An upgrade of kubernetes_version goes to the next minor version and can't be undone. The control plane is upgraded first, before the node pools. An update waits until the cluster is RUNNING again, for up to an hour.
 ---
 
 # origincloud_kubernetes_cluster (Resource)
 
 A Kubernetes cluster in a region, whose control plane Origin runs.
+
+An upgrade of `kubernetes_version` goes to the next minor version and can't be undone. The control plane is upgraded first, before the node pools. An update waits until the cluster is `RUNNING` again, for up to an hour.
 
 
 
@@ -17,7 +20,7 @@ A Kubernetes cluster in a region, whose control plane Origin runs.
 
 ### Required
 
-- `kubernetes_version` (String) The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; a create with another is refused with `BAD_REQUEST`. Changing it replaces the cluster.
+- `kubernetes_version` (String) The Kubernetes minor version the control plane runs, `{major}.{minor}` such as `1.31`. It must be one the region supports; another is refused with `BAD_REQUEST`. An update to the next minor version upgrades the control plane: this is the new version at once, and while the cluster is `UPDATING` its API may still serve the one before. The version the cluster has already changes nothing.
 - `project` (String) The project the cluster is in. Changing it replaces the cluster.
 - `region` (String) The region the cluster is in. Changing it replaces the cluster.
 
@@ -30,9 +33,9 @@ A Kubernetes cluster in a region, whose control plane Origin runs.
 
 - `certificate_authority` (String) The PEM of the CA that signs the API server's serving certificate at `endpoint`: what a kubeconfig trusts it by (its `certificate-authority-data`). Empty until the cluster is first `RUNNING`.
 - `create_time` (String) When the cluster was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.
+- `creator` (String) The principal that created the cluster, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
 - `endpoint` (String) The URL of the cluster's Kubernetes API server, `https://{host}:{port}`. Empty until the cluster is first `RUNNING`; it doesn't change after.
 - `id` (String) The cluster's full resource name, `//kubernetes.origincloudapis.eu/projects/{project}/regions/{region}/clusters/{cluster}`: what an argument that refers to the cluster takes. `name` is the relative name, without the host.
 - `name` (String) The cluster's resource name. Its last segment is the id the platform assigns, `cls-{id}`.
 - `state` (String) Where the cluster is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
-- `state_reason` (String) Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused, or how far a `DELETING` cluster's delete has got; empty otherwise.
+- `state_reason` (String) Why the cluster is `FAILED`, why the change an `UPDATING` cluster is making was refused or takes long, or how far a `DELETING` cluster's delete has got; empty otherwise.

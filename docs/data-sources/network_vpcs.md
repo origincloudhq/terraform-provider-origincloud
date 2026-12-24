@@ -31,7 +31,7 @@ Read-Only:
 
 - `available_subnet_count` (Number) How many more subnets the VPC's address space holds.
 - `create_time` (String) When the VPC was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the VPC, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the VPC, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The vpc's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/vpcs/{vpc}`: what an argument that refers to the vpc takes. `name` is the relative name, without the host.
 - `internet_gateway` (String) The full name of the VPC's internet gateway; empty while it has none.
 - `ipv4_cidr_block` (String) The private IPv4 range (RFC 1918), from `/16` to `/28`. A free `/16` of the `172.16` private block when left empty. Subnets are carved from it in equal sizes.

@@ -31,7 +31,7 @@ A project's own image, which an instance's boot volume can be created from.
 ### Read-Only
 
 - `architecture` (String) The CPU architecture it boots on. One of `X86_64`.
-- `creator` (String) The principal that created the image, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the image, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The image's full resource name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/images/{image}`: what an argument that refers to the image takes. `name` is the relative name, without the host.
 - `name` (String) The image's resource name.
 - `platform` (String) Its operating system family. One of `LINUX_UNIX`.

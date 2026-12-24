@@ -27,6 +27,6 @@ A project: the namespace an organization's resources are created in.
 ### Read-Only
 
 - `create_time` (String) When the project was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the project, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the project, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The project's full resource name, `//resourcemanager.origincloudapis.eu/projects/{project}`: what an argument that refers to the project takes. `name` is the relative name, without the host.
 - `name` (String) The project's resource name, `projects/{project}`. The id, chosen when the project is created, is unique across the platform and never used again, not even after the project is deleted.

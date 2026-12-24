@@ -173,28 +173,20 @@ data "origincloud_kubernetes_node_pools" "prod" {
 				ImportStateId:     pool1,
 				ImportStateVerify: true,
 			},
-			// Another version replaces the cluster, and so the node pool in
-			// it, which is destroyed first.
+			// The next version upgrades the cluster in place, which the apply
+			// waits for; the node pool keeps its version.
 			{
 				Config: strings.Replace(changed, `"1.31"`, `"1.32"`, 1),
 				ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
-					plancheck.ExpectResourceAction(kubernetesCluster, plancheck.ResourceActionReplace),
-					plancheck.ExpectResourceAction(kubernetesNodePool, plancheck.ResourceActionReplace),
+					plancheck.ExpectResourceAction(kubernetesCluster, plancheck.ResourceActionUpdate),
+					plancheck.ExpectResourceAction(kubernetesNodePool, plancheck.ResourceActionNoop),
 				}},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(kubernetesCluster, "kubernetes_version", "1.32"),
-					resource.TestCheckResourceAttr(kubernetesCluster, "name", kubernetesRegion+"/clusters/cls-8"),
-					resource.TestCheckResourceAttr(kubernetesNodePool, "cluster", "//kubernetes.origincloudapis.eu/"+kubernetesRegion+"/clusters/cls-8"),
-					expectMutations(fake, &seen,
-						"DELETE "+pool1,
-						"POST "+kubernetesRegion+"/operations/op-6:wait",
-						"DELETE "+cluster1,
-						"POST "+kubernetesRegion+"/operations/op-7:wait",
-						"POST "+kubernetesRegion+"/clusters",
-						"POST "+kubernetesRegion+"/operations/op-9:wait",
-						"POST "+kubernetesRegion+"/clusters/cls-8/nodePools",
-						"POST "+kubernetesRegion+"/operations/op-11:wait",
-					),
+					resource.TestCheckResourceAttr(kubernetesCluster, "name", cluster1),
+					resource.TestCheckResourceAttr(kubernetesCluster, "state", "RUNNING"),
+					resource.TestCheckResourceAttr(kubernetesCluster, "state_reason", ""),
+					expectMutations(fake, &seen, "PATCH "+cluster1+" kubernetesVersion"),
 				),
 			},
 		},
@@ -226,6 +218,63 @@ func TestAKubernetesClusterOfAVersionTheRegionDoesntSupportIsRefused(t *testing.
 				return fmt.Errorf("%d clusters and %d node pools are left", clusters, pools)
 			}
 			return nil
+		},
+	})
+}
+
+// An upgrade the API refuses fails the apply with its message, and the
+// state keeps the version the cluster has.
+func TestARefusedKubernetesUpgradeKeepsTheVersion(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeKubernetes(t)
+	config := func(version string) string {
+		return kubernetesConfig(fake, `kubernetes_version = "`+version+`"`, `node_count = 1`, "")
+	}
+	unchanged := func(version string) resource.TestStep {
+		return resource.TestStep{
+			Config: config(version),
+			ConfigPlanChecks: resource.ConfigPlanChecks{PreApply: []plancheck.PlanCheck{
+				plancheck.ExpectEmptyPlan(),
+			}},
+			Check: resource.TestCheckResourceAttr(kubernetesCluster, "kubernetes_version", version),
+		}
+	}
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{Config: config("1.31")},
+			// A skipped minor version.
+			{
+				Config:      config("1.33"),
+				ExpectError: regexp.MustCompile(`FAILED_PRECONDITION: only the next minor version`),
+			},
+			unchanged("1.31"),
+			{Config: config("1.32")},
+			// The node pool still runs 1.31.
+			{
+				Config:      config("1.33"),
+				ExpectError: regexp.MustCompile(`runs\s+an\s+older\s+version`),
+			},
+			unchanged("1.32"),
+		},
+	})
+}
+
+// An upgrade that ends FAILED fails the apply with the cluster's reason.
+func TestAKubernetesUpgradeThatFailsReportsTheReason(t *testing.T) {
+	t.Setenv("ORIGINCLOUD_ACCESS_TOKEN", "test-token")
+	fake := newFakeKubernetes(t)
+	fake.upgradeFails = true
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories(),
+		Steps: []resource.TestStep{
+			{Config: kubernetesConfig(fake, `kubernetes_version = "1.31"`, `node_count = 1`, "")},
+			{
+				Config:      kubernetesConfig(fake, `kubernetes_version = "1.32"`, `node_count = 1`, ""),
+				ExpectError: regexp.MustCompile(`It\s+is\s+FAILED,\s+not\s+RUNNING:\s+the\s+control\s+plane\s+didn't\s+start`),
+			},
 		},
 	})
 }

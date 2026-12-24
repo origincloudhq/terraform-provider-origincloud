@@ -31,6 +31,6 @@ A protocol and port a network load balancer accepts connections on, forwarded to
 ### Read-Only
 
 - `create_time` (String) When the listener was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the listener, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the listener, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The listener's full resource name, `//network.origincloudapis.eu/projects/{project}/regions/{region}/networkLoadBalancers/{network_load_balancer}/listeners/{listener}`: what an argument that refers to the listener takes. `name` is the relative name, without the host.
 - `name` (String) The listener's resource name.

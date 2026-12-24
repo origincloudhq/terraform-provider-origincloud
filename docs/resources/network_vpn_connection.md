@@ -112,7 +112,7 @@ output "wireguard_public_key" {
 ### Read-Only
 
 - `create_time` (String) When the VPN connection was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the VPN connection, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the VPN connection, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The vpn connection's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/vpnConnections/{vpn_connection}`: what an argument that refers to the vpn connection takes. `name` is the relative name, without the host.
 - `last_handshake_time` (String) When the tunnel's last handshake succeeded; not set before the first. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `name` (String) The connection's resource name.

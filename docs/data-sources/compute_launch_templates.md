@@ -29,7 +29,7 @@ Lists a project's launch templates, oldest first, each with its default version'
 Read-Only:
 
 - `create_time` (String) When the launch template was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the launch template, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the launch template, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `default_version` (Number) The number of the version launches use when they name no version. 1 on creation; an update sets it to another version the template has.
 - `id` (String) The launch template's full resource name, `//compute.origincloudapis.eu/projects/{project}/launchTemplates/{launch_template}`: what an argument that refers to the launch template takes. `name` is the relative name, without the host.
 - `latest_version` (Number) The number of the newest version the template has.

@@ -71,7 +71,7 @@ resource "origincloud_iam_role_binding" "deploy_token_creator" {
 
 ### Required
 
-- `member` (String) The full name of who holds the role: a user, `//iam.origincloudapis.eu/users/{user}`, one of the organization's service accounts, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent, `//iam.origincloudapis.eu/serviceAgents/{service_agent}`. A pending binding's member is `user:{email}`, the address it was granted to, as typed, until it becomes active. On create, `user:{email}` names a user by email address: see CreateRoleBinding. Changing it replaces the role binding.
+- `member` (String) The full name of who holds the role: a user, `//iam.origincloudapis.eu/users/{user}`, one of the organization's service accounts, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, one of its projects' service accounts, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent, `//iam.origincloudapis.eu/serviceAgents/{service_agent}`. A pending binding's member is `user:{email}`, the address it was granted to, as typed, until it becomes active. On create, `user:{email}` names a user by email address: see CreateRoleBinding. Changing it replaces the role binding.
 - `role` (String) The full name of the role granted: a built-in role, `//iam.origincloudapis.eu/roles/{role}`, or a custom role of the organization, `//iam.origincloudapis.eu/organizations/{organization}/roles/{role}`, or of one of its projects, `//iam.origincloudapis.eu/projects/{project}/roles/{role}`. An organization's role binds anywhere in it, a project's only in that project. Changing it replaces the role binding.
 
 ### Optional
@@ -83,7 +83,7 @@ resource "origincloud_iam_role_binding" "deploy_token_creator" {
 ### Read-Only
 
 - `create_time` (String) When the binding was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The full name of who created the binding: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
+- `creator` (String) The full name of who created the binding: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/serviceAgents/{service_agent}` for a platform service agent, or `//iam.origincloudapis.eu/services/{service}` for a change the platform made itself.
 - `id` (String) The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}` or `//iam.origincloudapis.eu/projects/{project}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.
 - `name` (String) The binding's resource name, under the place it grants on: `organizations/{organization}/roleBindings/{role_binding}` or `projects/{project}/roleBindings/{role_binding}`. A pending binding keeps its name when it becomes active.
 - `state` (String) Whether the binding grants its role yet. One of `ACTIVE`, `PENDING`.

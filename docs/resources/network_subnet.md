@@ -31,7 +31,7 @@ The part of a VPC in one zone, with its own address ranges.
 - `acl` (String) The full name of the ACL that filters traffic in and out of the subnet, as the subnet's ACL association (an `AclAssociation`) sets it. Empty while it has none: nothing is filtered at the subnet's edge, and its interfaces' security groups still apply.
 - `available_ipv4_address_count` (Number) How many IPv4 addresses in the subnet are free for interfaces.
 - `create_time` (String) When the subnet was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the subnet, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the subnet, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The subnet's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/subnets/{subnet}`: what an argument that refers to the subnet takes. `name` is the relative name, without the host.
 - `ipv4_cidr_block` (String) The subnet's IPv4 range.
 - `ipv4_dns_servers` (List of String) The DNS servers instances in the subnet use over IPv4.

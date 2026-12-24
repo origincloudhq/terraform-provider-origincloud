@@ -282,6 +282,18 @@ to the plugin or `internal/framework`.
   value that names something else does. Nothing in the API marks such a
   field, so each is declared in `spellings.go`, which generation checks
   against the API, as it does secrets.
+- A mutable `OPTIONAL` string the API chooses when it is left out, such as a
+  node pool's `kubernetes_version`, the cluster's, is a **chosen value**: it
+  is optional and computed, and left out it keeps what the API chose. Nothing
+  in the API marks such a field, so each is declared in `chosen.go`, which
+  generation checks against the API, as it does secrets.
+- An update that answers with the resource while the change is still under
+  way, such as a cluster's Kubernetes upgrade, which leaves it `UPDATING`, is
+  **waited for**: the provider reads the resource until it leaves that state,
+  for up to an hour, and fails the apply unless it ends in the expected one,
+  with the reason the resource gives. Nothing in the API marks such a
+  resource, so each is declared in `waits.go`, which generation checks
+  against the API, as it does secrets.
 - A field the API sets itself while the resource holds a member of a
   oneof, whatever the request says, such as a record set's `ttl` when it
   aliases a load balancer (60 seconds), has a **fixed value**: the state

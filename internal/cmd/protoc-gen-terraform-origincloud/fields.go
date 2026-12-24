@@ -284,6 +284,9 @@ func attributes(t resourceType, forResource bool, prefix string) ([]attribute, e
 			err = applyFixedValue(t, &a, forResource)
 		}
 		if err == nil {
+			err = applyChosenValue(t, &a, forResource)
+		}
+		if err == nil {
 			err = applyRevisionAttribute(t, &a, forResource)
 		}
 		if err == nil {

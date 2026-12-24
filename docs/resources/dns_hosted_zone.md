@@ -54,7 +54,7 @@ output "name_servers" {
 
 - `challenge` (Attributes) How a public zone proves control of its name, and how it went. Unset for a private zone. (see [below for nested schema](#nestedatt--challenge))
 - `create_time` (String) When the zone was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the zone, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the zone, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The hosted zone's full resource name, `//dns.origincloudapis.eu/projects/{project}/hostedZones/{hosted_zone}`: what an argument that refers to the hosted zone takes. `name` is the relative name, without the host.
 - `name` (String) The zone's resource name.
 - `name_servers` (List of String) The name servers to delegate a public zone to at its registrar, as NS records of its name. They are the zone's own: no other zone is given them, so a delegation to them proves control of the name and verifies the zone, as the challenge does. Fixed when the zone is created. Empty for a private zone.

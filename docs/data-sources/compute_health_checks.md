@@ -31,7 +31,7 @@ Lists an instance's health checks, oldest first.
 Read-Only:
 
 - `create_time` (String) When the health check was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the health check, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the health check, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `expected_status` (String) The HTTP statuses that count as healthy: one status (`200`) or a range (`200-299`), each from 200 to 599. `200-399` when not set; refused on a TCP check.
 - `healthy_threshold` (Number) Probes in a row that have to succeed before the check is healthy, 2 to 10. 3 when 0 or not set.
 - `id` (String) The health check's full resource name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}/healthChecks/{health_check}`: what an argument that refers to the health check takes. `name` is the relative name, without the host.

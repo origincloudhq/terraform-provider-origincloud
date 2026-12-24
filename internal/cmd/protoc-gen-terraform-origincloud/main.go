@@ -115,6 +115,12 @@ func generate(gen *protogen.Plugin) error {
 	if err := checkFixedValuesFound(gen.Files); err != nil {
 		return err
 	}
+	if err := checkUpdateWaitsFound(gen.Files); err != nil {
+		return err
+	}
+	if err := checkChosenValuesFound(gen.Files); err != nil {
+		return err
+	}
 	if err := checkMovesFound(gen.Files); err != nil {
 		return err
 	}
@@ -154,6 +160,9 @@ type resourceType struct {
 	file    *protogen.File
 	service *protogen.Service
 	message *protogen.Message
+	// doc follows the resource schema's description, when the provider adds
+	// to the message's.
+	doc string
 	// shortcode is the service's, such as "pvs".
 	shortcode string
 	// singular is the resource's, such as "storageClass".
@@ -543,6 +552,13 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 	typeName := "_" + t.typePrefix() + "_" + snake(t.singular)
 
 	generateModel(g, model, "origincloud"+typeName+"'s state", attrs)
+	wait, err := waitOf(t)
+	if err != nil {
+		return err
+	}
+	if wait != nil {
+		t.doc = wait.doc
+	}
 	generateSchema(g, t, lowerFirst(t.message.GoIdent.GoName), resourceSchemaPackage, attrs)
 	generateConversions(g, t, lowerFirst(t.message.GoIdent.GoName), model, message, attrs, true)
 
@@ -696,6 +712,9 @@ func generateResource(g *protogen.GeneratedFile, t resourceType) error {
 			return fmt.Errorf("Update%s's operation doesn't result in the %[1]s", t.message.Desc.Name())
 		}
 		g.P("},")
+	}
+	if wait != nil {
+		generateWait(g, wait, message)
 	}
 
 	// Delete
@@ -1281,6 +1300,9 @@ func generateSchema(g *protogen.GeneratedFile, t resourceType, name string, sche
 			parent = words(vars[len(vars)-1])
 		}
 		doc = strings.TrimSpace(doc + "\n\n" + fmt.Sprintf("Every %s has its %s, which exists with it: creating this resource updates the existing %[2]s with the settings configured, and the rest keep their values. Destroying it unsets the settings Terraform set, leaving the others as they are; to stop managing it without unsetting them, remove it from the state instead (a `removed` block with `lifecycle { destroy = false }`, or `terraform state rm`). Manage each %[2]s with one resource only: two would undo each other's settings.", parent, singular))
+	}
+	if t.doc != "" && schemaPackage == resourceSchemaPackage {
+		doc = strings.TrimSpace(doc + "\n\n" + t.doc)
 	}
 	g.P()
 	g.P("func ", name, "Schema() ", g.QualifiedGoIdent(schemaPackage.Ident("Schema")), " {")

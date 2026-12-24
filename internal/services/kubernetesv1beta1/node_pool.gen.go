@@ -148,7 +148,7 @@ func nodePoolSchema() schema.Schema {
 				Computed:            true,
 			},
 			"state_reason": schema.StringAttribute{
-				MarkdownDescription: "Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't. Empty otherwise.",
+				MarkdownDescription: "Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. Empty otherwise.",
 				Computed:            true,
 			},
 			"tags": schema.MapAttribute{
@@ -162,14 +162,14 @@ func nodePoolSchema() schema.Schema {
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
-				MarkdownDescription: "The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.",
+				MarkdownDescription: "The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.",
 				Computed:            true,
 			},
 			"kubernetes_version": schema.StringAttribute{
-				MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`. Changing it replaces the node pool.",
+				MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.\n\nAn update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to. Left out, it keeps its current value.",
 				Optional:            true,
 				Computed:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 		},
 	}
@@ -270,6 +270,9 @@ func nodePoolResource() framework.ResourceSpec[nodePoolModel, *v1beta1.NodePool]
 			}
 			if !plan.Tags.Equal(state.Tags) {
 				mask = append(mask, "tags")
+			}
+			if !plan.KubernetesVersion.Equal(state.KubernetesVersion) {
+				mask = append(mask, "kubernetes_version")
 			}
 			return mask
 		},
@@ -460,7 +463,7 @@ func nodePoolListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"state_reason": schema1.StringAttribute{
-							MarkdownDescription: "Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't. Empty otherwise.",
+							MarkdownDescription: "Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. Empty otherwise.",
 							Computed:            true,
 						},
 						"tags": schema1.MapAttribute{
@@ -473,11 +476,11 @@ func nodePoolListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"creator": schema1.StringAttribute{
-							MarkdownDescription: "The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, or `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`.",
+							MarkdownDescription: "The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.",
 							Computed:            true,
 						},
 						"kubernetes_version": schema1.StringAttribute{
-							MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.",
+							MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.\n\nAn update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to.",
 							Computed:            true,
 						},
 					},

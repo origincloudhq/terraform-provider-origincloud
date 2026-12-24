@@ -50,7 +50,7 @@ func legalAcceptanceSchema() schema.Schema {
 				Computed:            true,
 			},
 			"accepter": schema.StringAttribute{
-				MarkdownDescription: "Who accepted, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
+				MarkdownDescription: "Who accepted, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
 				Computed:            true,
 			},
 			"accept_time": schema.StringAttribute{
@@ -197,7 +197,7 @@ func legalAcceptanceListSchema() schema.Schema {
 							Computed:            true,
 						},
 						"accepter": schema.StringAttribute{
-							MarkdownDescription: "Who accepted, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
+							MarkdownDescription: "Who accepted, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
 							Computed:            true,
 						},
 						"accept_time": schema.StringAttribute{
