@@ -22,11 +22,17 @@ A size an instance is launched as.
 ### Read-Only
 
 - `available` (Boolean) Whether an instance can be launched as, or changed to, the type now. A type listed but not available is no longer offered; instances already of the type keep running.
-- `cpu_allocation_mode` (String) How its vCPUs are allocated, such as `core`: dedicated and guaranteed.
+- `baseline_cpu_percent` (Number) The share of each vCPU, in percent, that an instance of the type may use on average: using exactly this much spends CPU credits as fast as it earns them. Unset for a `DEDICATED` type.
+- `cpu_allocation_mode` (String) How the type's vCPUs are allocated. `DEDICATED`: every vCPU is the instance's own, to use fully all the time. `BURST`: the instance is guaranteed `baseline_cpu_percent` of each vCPU, and can use them fully while it has CPU credits. One credit is one vCPU used fully for one minute; without any left the instance is held to its baseline. One of `DEDICATED`, `BURST`.
+- `cpu_credits_per_hour` (String) The CPU credits an instance of the type earns per hour, for all its vCPUs together, as a decimal string such as `24` or `4.2`. Unset for a `DEDICATED` type.
 - `display_name` (String) The name the console shows.
 - `id` (String) The instance type's full resource name, `//compute.origincloudapis.eu/instanceTypes/{instance_type}`: what an argument that refers to the instance type takes. `name` is the relative name, without the host.
 - `kind` (String) The hardware kind, such as `gp1`.
+- `launch_cpu_credits` (String) The CPU credits an instance of the type begins with each time it is started, at its launch or after a stop, as a decimal string. Unset for a `DEDICATED` type.
+- `max_cpu_credits` (String) The most CPU credits an instance of the type can hold, as a decimal string; at the limit it earns no more until it spends some. Unset for a `DEDICATED` type.
 - `memory_mib` (Number) The memory an instance of the type has, in MiB.
+- `network_bandwidth_mbit` (Number) The most an instance of the type sends, and the most it receives, across all its network interfaces together, in megabits per second, whether the traffic stays in its VPC or not. Unset when the type states no limit.
+- `network_burst_bandwidth_mbit` (Number) The rate an instance of the type can burst to above `network_bandwidth_mbit`, in megabits per second. Unset when it can't burst.
 - `storage_bandwidth_mbit` (Number) The most an instance of the type reads and writes across all its volumes together, in megabits per second; 0 when it isn't limited.
 - `storage_burst_bandwidth_mbit` (Number) The rate an instance of the type can burst to above `storage_bandwidth_mbit`, in megabits per second, for 60 seconds of traffic at that rate, which staying under the limit refills; 0 when it can't burst.
 - `vcpu` (Number) The vCPUs an instance of the type has.

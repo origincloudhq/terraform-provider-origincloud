@@ -4,6 +4,13 @@ Changes that need action when upgrading the provider.
 
 ## Unreleased
 
+### An instance type's `cpu_allocation_mode` is `DEDICATED` or `BURST`
+
+`cpu_allocation_mode` of the `origincloud_compute_instance_type` and
+`origincloud_compute_instance_types` data sources is now `DEDICATED` or `BURST`,
+no longer `core` or `shared`. A configuration that compares it with the old
+values has to compare with the new ones.
+
 ### Kubernetes versions are upgraded in place
 
 A changed `kubernetes_version` on `origincloud_kubernetes_cluster` or

@@ -56,9 +56,9 @@ type fakeCompute struct {
 // offered, and two public images of a family, the second its current.
 var (
 	computeInstanceTypes = []*computev1beta1.InstanceType{
-		{Name: "instanceTypes/gp1.core.2", DisplayName: "General purpose, 2 cores", Kind: "gp1", CpuAllocationMode: "core", Vcpu: 2, MemoryMib: 8192, StorageBandwidthMbit: 1000, Available: true},
-		{Name: "instanceTypes/gp1.core.4", DisplayName: "General purpose, 4 cores", Kind: "gp1", CpuAllocationMode: "core", Vcpu: 4, MemoryMib: 16384, StorageBandwidthMbit: 2000, StorageBurstBandwidthMbit: 4000, Available: true},
-		{Name: "instanceTypes/gp0.shared.1", DisplayName: "Shared, 1 vCPU", Kind: "gp0", CpuAllocationMode: "shared", Vcpu: 1, MemoryMib: 2048},
+		{Name: "instanceTypes/gp1.core.2", DisplayName: "General purpose, 2 cores", Kind: "gp1", CpuAllocationMode: computev1beta1.InstanceType_DEDICATED, Vcpu: 2, MemoryMib: 8192, StorageBandwidthMbit: 1000, Available: true},
+		{Name: "instanceTypes/gp1.core.4", DisplayName: "General purpose, 4 cores", Kind: "gp1", CpuAllocationMode: computev1beta1.InstanceType_DEDICATED, Vcpu: 4, MemoryMib: 16384, StorageBandwidthMbit: 2000, StorageBurstBandwidthMbit: 4000, Available: true},
+		{Name: "instanceTypes/gp0.shared.1", DisplayName: "Shared, 1 vCPU", Kind: "gp0", CpuAllocationMode: computev1beta1.InstanceType_BURST, Vcpu: 1, MemoryMib: 2048},
 	}
 	computeImageFamilies = []*computev1beta1.ImageFamily{
 		{Name: "imageFamilies/ubuntu-24-04-minimal", DisplayName: "Ubuntu 24.04 minimal", Vendor: "Canonical", Os: "ubuntu", OsVersion: "24.04", SupportEndTime: timestamppb.New(time.Date(2029, 5, 31, 0, 0, 0, 0, time.UTC)), Available: true},
