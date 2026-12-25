@@ -24,6 +24,12 @@ type instanceTypeModel struct {
 	StorageBandwidthMbit      types.Int64  `tfsdk:"storage_bandwidth_mbit"`
 	StorageBurstBandwidthMbit types.Int64  `tfsdk:"storage_burst_bandwidth_mbit"`
 	Available                 types.Bool   `tfsdk:"available"`
+	BaselineCpuPercent        types.Int64  `tfsdk:"baseline_cpu_percent"`
+	CpuCreditsPerHour         types.String `tfsdk:"cpu_credits_per_hour"`
+	MaxCpuCredits             types.String `tfsdk:"max_cpu_credits"`
+	LaunchCpuCredits          types.String `tfsdk:"launch_cpu_credits"`
+	NetworkBandwidthMbit      types.Int64  `tfsdk:"network_bandwidth_mbit"`
+	NetworkBurstBandwidthMbit types.Int64  `tfsdk:"network_burst_bandwidth_mbit"`
 }
 
 func instanceTypeSchema() schema.Schema {
@@ -47,7 +53,7 @@ func instanceTypeSchema() schema.Schema {
 				Computed:            true,
 			},
 			"cpu_allocation_mode": schema.StringAttribute{
-				MarkdownDescription: "How its vCPUs are allocated, such as `core`: dedicated and guaranteed.",
+				MarkdownDescription: "How the type's vCPUs are allocated. `DEDICATED`: every vCPU is the instance's own, to use fully all the time. `BURST`: the instance is guaranteed `baseline_cpu_percent` of each vCPU, and can use them fully while it has CPU credits. One credit is one vCPU used fully for one minute; without any left the instance is held to its baseline. One of `DEDICATED`, `BURST`.",
 				Computed:            true,
 			},
 			"vcpu": schema.Int64Attribute{
@@ -70,6 +76,30 @@ func instanceTypeSchema() schema.Schema {
 				MarkdownDescription: "Whether an instance can be launched as, or changed to, the type now. A type listed but not available is no longer offered; instances already of the type keep running.",
 				Computed:            true,
 			},
+			"baseline_cpu_percent": schema.Int64Attribute{
+				MarkdownDescription: "The share of each vCPU, in percent, that an instance of the type may use on average: using exactly this much spends CPU credits as fast as it earns them. Unset for a `DEDICATED` type.",
+				Computed:            true,
+			},
+			"cpu_credits_per_hour": schema.StringAttribute{
+				MarkdownDescription: "The CPU credits an instance of the type earns per hour, for all its vCPUs together, as a decimal string such as `24` or `4.2`. Unset for a `DEDICATED` type.",
+				Computed:            true,
+			},
+			"max_cpu_credits": schema.StringAttribute{
+				MarkdownDescription: "The most CPU credits an instance of the type can hold, as a decimal string; at the limit it earns no more until it spends some. Unset for a `DEDICATED` type.",
+				Computed:            true,
+			},
+			"launch_cpu_credits": schema.StringAttribute{
+				MarkdownDescription: "The CPU credits an instance of the type begins with each time it is started, at its launch or after a stop, as a decimal string. Unset for a `DEDICATED` type.",
+				Computed:            true,
+			},
+			"network_bandwidth_mbit": schema.Int64Attribute{
+				MarkdownDescription: "The most an instance of the type sends, and the most it receives, across all its network interfaces together, in megabits per second, whether the traffic stays in its VPC or not. Unset when the type states no limit.",
+				Computed:            true,
+			},
+			"network_burst_bandwidth_mbit": schema.Int64Attribute{
+				MarkdownDescription: "The rate an instance of the type can burst to above `network_bandwidth_mbit`, in megabits per second. Unset when it can't burst.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -83,12 +113,18 @@ func instanceTypeFromProto(p *v1beta1.InstanceType, m *instanceTypeModel) error 
 	m.Name = types.StringValue(p.GetName())
 	m.DisplayName = types.StringValue(p.GetDisplayName())
 	m.Kind = types.StringValue(p.GetKind())
-	m.CpuAllocationMode = types.StringValue(p.GetCpuAllocationMode())
+	m.CpuAllocationMode = types.StringValue(p.GetCpuAllocationMode().String())
 	m.Vcpu = types.Int64Value(int64(p.GetVcpu()))
 	m.MemoryMib = types.Int64Value(int64(p.GetMemoryMib()))
 	m.StorageBandwidthMbit = types.Int64Value(int64(p.GetStorageBandwidthMbit()))
 	m.StorageBurstBandwidthMbit = types.Int64Value(int64(p.GetStorageBurstBandwidthMbit()))
 	m.Available = types.BoolValue(p.GetAvailable())
+	m.BaselineCpuPercent = framework.PresentInt32(p.BaselineCpuPercent)
+	m.CpuCreditsPerHour = framework.PresentString(p.CpuCreditsPerHour)
+	m.MaxCpuCredits = framework.PresentString(p.MaxCpuCredits)
+	m.LaunchCpuCredits = framework.PresentString(p.LaunchCpuCredits)
+	m.NetworkBandwidthMbit = framework.PresentInt32(p.NetworkBandwidthMbit)
+	m.NetworkBurstBandwidthMbit = framework.PresentInt32(p.NetworkBurstBandwidthMbit)
 	return nil
 }
 
@@ -135,7 +171,7 @@ func instanceTypeListSchema() schema.Schema {
 							Computed:            true,
 						},
 						"cpu_allocation_mode": schema.StringAttribute{
-							MarkdownDescription: "How its vCPUs are allocated, such as `core`: dedicated and guaranteed.",
+							MarkdownDescription: "How the type's vCPUs are allocated. `DEDICATED`: every vCPU is the instance's own, to use fully all the time. `BURST`: the instance is guaranteed `baseline_cpu_percent` of each vCPU, and can use them fully while it has CPU credits. One credit is one vCPU used fully for one minute; without any left the instance is held to its baseline. One of `DEDICATED`, `BURST`.",
 							Computed:            true,
 						},
 						"vcpu": schema.Int64Attribute{
@@ -156,6 +192,30 @@ func instanceTypeListSchema() schema.Schema {
 						},
 						"available": schema.BoolAttribute{
 							MarkdownDescription: "Whether an instance can be launched as, or changed to, the type now. A type listed but not available is no longer offered; instances already of the type keep running.",
+							Computed:            true,
+						},
+						"baseline_cpu_percent": schema.Int64Attribute{
+							MarkdownDescription: "The share of each vCPU, in percent, that an instance of the type may use on average: using exactly this much spends CPU credits as fast as it earns them. Unset for a `DEDICATED` type.",
+							Computed:            true,
+						},
+						"cpu_credits_per_hour": schema.StringAttribute{
+							MarkdownDescription: "The CPU credits an instance of the type earns per hour, for all its vCPUs together, as a decimal string such as `24` or `4.2`. Unset for a `DEDICATED` type.",
+							Computed:            true,
+						},
+						"max_cpu_credits": schema.StringAttribute{
+							MarkdownDescription: "The most CPU credits an instance of the type can hold, as a decimal string; at the limit it earns no more until it spends some. Unset for a `DEDICATED` type.",
+							Computed:            true,
+						},
+						"launch_cpu_credits": schema.StringAttribute{
+							MarkdownDescription: "The CPU credits an instance of the type begins with each time it is started, at its launch or after a stop, as a decimal string. Unset for a `DEDICATED` type.",
+							Computed:            true,
+						},
+						"network_bandwidth_mbit": schema.Int64Attribute{
+							MarkdownDescription: "The most an instance of the type sends, and the most it receives, across all its network interfaces together, in megabits per second, whether the traffic stays in its VPC or not. Unset when the type states no limit.",
+							Computed:            true,
+						},
+						"network_burst_bandwidth_mbit": schema.Int64Attribute{
+							MarkdownDescription: "The rate an instance of the type can burst to above `network_bandwidth_mbit`, in megabits per second. Unset when it can't burst.",
 							Computed:            true,
 						},
 					},
