@@ -50,6 +50,7 @@ type instanceModel struct {
 	PlacementGroup           types.String `tfsdk:"placement_group"`
 	ImageConfig              types.String `tfsdk:"image_config"`
 	ImageConfigSchemaVersion types.Int64  `tfsdk:"image_config_schema_version"`
+	SerialConsoleEnabled     types.Bool   `tfsdk:"serial_console_enabled"`
 	UserData                 types.String `tfsdk:"user_data"`
 	UserDataBase64           types.String `tfsdk:"user_data_base64"`
 }
@@ -288,7 +289,7 @@ func instanceSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"etag": schema.StringAttribute{
-				MarkdownDescription: "The instance's version, which changes whenever its state, state reason, type, tags, service account or shutdown behavior does. Given to UpdateInstance, the update is refused with `CONFLICT` unless the instance is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the instance has.",
+				MarkdownDescription: "The instance's version, which changes whenever its state, state reason, type, tags, service account, shutdown behavior or serial console switch does. Given to UpdateInstance, the update is refused with `CONFLICT` unless the instance is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the instance has.",
 				Computed:            true,
 			},
 			"placement_group": schema.StringAttribute{
@@ -310,6 +311,10 @@ func instanceSchema() schema.Schema {
 			"image_config_schema_version": schema.Int64Attribute{
 				MarkdownDescription: "The version of the image family's configuration schema `image_config` was checked against: the one the instance's image implements. 0 for an instance launched without a block.",
 				Computed:            true,
+			},
+			"serial_console_enabled": schema.BoolAttribute{
+				MarkdownDescription: "Whether interactive access to the instance's serial console is allowed: a second lock beside the permission to connect, off until it is switched on for the instance. Interactive access isn't available yet; until it is, this changes nothing but the instance's record. Changeable at any time before the instance is terminated, also while it runs, with no restart. False when left unset at launch.",
+				Optional:            true,
 			},
 			"user_data": schema.StringAttribute{
 				MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as text, sent as its UTF-8 bytes; `user_data_base64` sets it as base64 instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported instance has it only if the caller holds the permission to read it, which `GetInstanceUserData` needs. Changing it replaces the instance, unless its `state` is `STOPPED`: then it is changed in place.",
@@ -475,21 +480,22 @@ func instance_LocalDisksToProto(o types.Object) *v1beta1.LocalDisk {
 
 func instanceToProto(m *instanceModel) *v1beta1.Instance {
 	return &v1beta1.Instance{
-		Name:              m.Name.ValueString(),
-		InstanceType:      m.InstanceType.ValueString(),
-		Image:             m.Image.ValueString(),
-		ImageFamily:       m.ImageFamily.ValueString(),
-		KeyPair:           m.KeyPair.ValueString(),
-		LoginUser:         m.LoginUser.ValueString(),
-		BootVolume:        instance_BootVolumeToProto(m.BootVolume),
-		NetworkInterfaces: framework.Elements(m.NetworkInterfaces, func(e attr.Value) string { return e.(types.String).ValueString() }),
-		Tags:              framework.StringMapToProto(m.Tags),
-		ServiceAccount:    m.ServiceAccount.ValueString(),
-		LaunchTemplate:    m.LaunchTemplate.ValueString(),
-		LocalDisks:        framework.Elements(m.LocalDisks, func(e attr.Value) *v1beta1.LocalDisk { return instance_LocalDisksToProto(e.(types.Object)) }),
-		ShutdownBehavior:  v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[m.ShutdownBehavior.ValueString()]),
-		PlacementGroup:    m.PlacementGroup.ValueString(),
-		ImageConfig:       framework.StructToProto(m.ImageConfig),
+		Name:                 m.Name.ValueString(),
+		InstanceType:         m.InstanceType.ValueString(),
+		Image:                m.Image.ValueString(),
+		ImageFamily:          m.ImageFamily.ValueString(),
+		KeyPair:              m.KeyPair.ValueString(),
+		LoginUser:            m.LoginUser.ValueString(),
+		BootVolume:           instance_BootVolumeToProto(m.BootVolume),
+		NetworkInterfaces:    framework.Elements(m.NetworkInterfaces, func(e attr.Value) string { return e.(types.String).ValueString() }),
+		Tags:                 framework.StringMapToProto(m.Tags),
+		ServiceAccount:       m.ServiceAccount.ValueString(),
+		LaunchTemplate:       m.LaunchTemplate.ValueString(),
+		LocalDisks:           framework.Elements(m.LocalDisks, func(e attr.Value) *v1beta1.LocalDisk { return instance_LocalDisksToProto(e.(types.Object)) }),
+		ShutdownBehavior:     v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[m.ShutdownBehavior.ValueString()]),
+		PlacementGroup:       m.PlacementGroup.ValueString(),
+		ImageConfig:          framework.StructToProto(m.ImageConfig),
+		SerialConsoleEnabled: m.SerialConsoleEnabled.ValueBool(),
 	}
 }
 
@@ -528,6 +534,7 @@ func instanceFromProto(p *v1beta1.Instance, m *instanceModel) error {
 	m.PlacementGroup = types.StringValue(p.GetPlacementGroup())
 	m.ImageConfig = framework.Struct(p.GetImageConfig(), m.ImageConfig)
 	m.ImageConfigSchemaVersion = types.Int64Value(int64(p.GetImageConfigSchemaVersion()))
+	m.SerialConsoleEnabled = framework.Optional(m.SerialConsoleEnabled, types.BoolValue(p.GetSerialConsoleEnabled()), !p.GetSerialConsoleEnabled())
 	return nil
 }
 
@@ -554,6 +561,9 @@ func instanceResource() framework.ResourceSpec[instanceModel, *v1beta1.Instance]
 			}
 			if !plan.ShutdownBehavior.Equal(state.ShutdownBehavior) {
 				mask = append(mask, "shutdown_behavior")
+			}
+			if !plan.SerialConsoleEnabled.Equal(state.SerialConsoleEnabled) {
+				mask = append(mask, "serial_console_enabled")
 			}
 			return mask
 		},
@@ -648,6 +658,7 @@ type instanceItemModel struct {
 	PlacementGroup           types.String `tfsdk:"placement_group"`
 	ImageConfig              types.String `tfsdk:"image_config"`
 	ImageConfigSchemaVersion types.Int64  `tfsdk:"image_config_schema_version"`
+	SerialConsoleEnabled     types.Bool   `tfsdk:"serial_console_enabled"`
 }
 
 func instanceItem_BootVolumeAttrTypes() map[string]attr.Type {
@@ -817,6 +828,7 @@ func instanceItemFromProto(p *v1beta1.Instance, m *instanceItemModel) error {
 	m.PlacementGroup = types.StringValue(p.GetPlacementGroup())
 	m.ImageConfig = framework.Struct(p.GetImageConfig(), types.StringNull())
 	m.ImageConfigSchemaVersion = types.Int64Value(int64(p.GetImageConfigSchemaVersion()))
+	m.SerialConsoleEnabled = types.BoolValue(p.GetSerialConsoleEnabled())
 	return nil
 }
 
@@ -1019,7 +1031,7 @@ func instanceListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"etag": schema1.StringAttribute{
-							MarkdownDescription: "The instance's version, which changes whenever its state, state reason, type, tags, service account or shutdown behavior does. Given to UpdateInstance, the update is refused with `CONFLICT` unless the instance is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the instance has.",
+							MarkdownDescription: "The instance's version, which changes whenever its state, state reason, type, tags, service account, shutdown behavior or serial console switch does. Given to UpdateInstance, the update is refused with `CONFLICT` unless the instance is still this version: read it again and retry with the current one. Left empty, the update applies to whatever version the instance has.",
 							Computed:            true,
 						},
 						"placement_group": schema1.StringAttribute{
@@ -1032,6 +1044,10 @@ func instanceListSchema() schema1.Schema {
 						},
 						"image_config_schema_version": schema1.Int64Attribute{
 							MarkdownDescription: "The version of the image family's configuration schema `image_config` was checked against: the one the instance's image implements. 0 for an instance launched without a block.",
+							Computed:            true,
+						},
+						"serial_console_enabled": schema1.BoolAttribute{
+							MarkdownDescription: "Whether interactive access to the instance's serial console is allowed: a second lock beside the permission to connect, off until it is switched on for the instance. Interactive access isn't available yet; until it is, this changes nothing but the instance's record. Changeable at any time before the instance is terminated, also while it runs, with no restart. False when left unset at launch.",
 							Computed:            true,
 						},
 					},

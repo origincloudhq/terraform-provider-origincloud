@@ -8,6 +8,7 @@ import (
 	attr "github.com/hashicorp/terraform-plugin-framework/attr"
 	schema1 "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	boolplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	stringplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	validator "github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -187,6 +188,12 @@ func launchTemplateSchema() schema.Schema {
 						Optional:            true,
 						Validators:          []validator.String{framework.StructFormat()},
 					},
+					"serial_console_enabled": schema.BoolAttribute{
+						MarkdownDescription: "Whether interactive access to the instance's serial console is allowed, as `Instance.serial_console_enabled` describes it. Interactive access isn't available yet. False when left unset. With a launch template, a launch that sets it, true or false, replaces the version's. Left out, it keeps its current value; see the field's description.",
+						Optional:            true,
+						Computed:            true,
+						PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseNonNullStateForUnknown()},
+					},
 				},
 			},
 			"default_version": schema.Int64Attribute{
@@ -228,41 +235,46 @@ func launchTemplateSchema() schema.Schema {
 
 func launchTemplate_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"instance_type":      types.StringType,
-		"image":              types.StringType,
-		"image_family":       types.StringType,
-		"key_pair":           types.StringType,
-		"login_user":         types.StringType,
-		"boot_volume":        types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_BootVolumeAttrTypes()},
-		"service_account":    types.StringType,
-		"tags":               types.MapType{ElemType: types.StringType},
-		"network_interfaces": types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
-		"local_disks":        types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()}},
-		"shutdown_behavior":  types.StringType,
-		"user_data":          types.StringType,
-		"user_data_base64":   types.StringType,
-		"placement_group":    types.StringType,
-		"image_config":       types.StringType,
+		"instance_type":          types.StringType,
+		"image":                  types.StringType,
+		"image_family":           types.StringType,
+		"key_pair":               types.StringType,
+		"login_user":             types.StringType,
+		"boot_volume":            types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_BootVolumeAttrTypes()},
+		"service_account":        types.StringType,
+		"tags":                   types.MapType{ElemType: types.StringType},
+		"network_interfaces":     types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
+		"local_disks":            types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()}},
+		"shutdown_behavior":      types.StringType,
+		"user_data":              types.StringType,
+		"user_data_base64":       types.StringType,
+		"placement_group":        types.StringType,
+		"image_config":           types.StringType,
+		"serial_console_enabled": types.BoolType,
 	}
 }
 
 func launchTemplate_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateData, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.LaunchTemplateData{}
+	}
 	return types.ObjectValueMust(launchTemplate_LaunchTemplateDataAttrTypes(), map[string]attr.Value{
-		"instance_type":      types.StringValue(p.GetInstanceType()),
-		"image":              framework.Optional(framework.Attr(prior, "image", types.StringNull()), types.StringValue(p.GetImage()), p.GetImage() == ""),
-		"image_family":       framework.Optional(framework.Attr(prior, "image_family", types.StringNull()), types.StringValue(p.GetImageFamily()), p.GetImageFamily() == ""),
-		"key_pair":           framework.Optional(framework.Attr(prior, "key_pair", types.StringNull()), types.StringValue(p.GetKeyPair()), p.GetKeyPair() == ""),
-		"login_user":         framework.Optional(framework.Attr(prior, "login_user", types.StringNull()), types.StringValue(p.GetLoginUser()), p.GetLoginUser() == ""),
-		"boot_volume":        framework.Object(p.GetBootVolume(), framework.Attr(prior, "boot_volume", types.ObjectNull(launchTemplate_LaunchTemplateData_BootVolumeAttrTypes())), launchTemplate_LaunchTemplateData_BootVolumeAttrTypes(), launchTemplate_LaunchTemplateData_BootVolumeFromProto),
-		"service_account":    framework.Optional(framework.Attr(prior, "service_account", types.StringNull()), types.StringValue(p.GetServiceAccount()), p.GetServiceAccount() == ""),
-		"tags":               framework.Optional(framework.Attr(prior, "tags", types.MapNull(types.StringType)), framework.StringMap(p.GetTags()), len(p.GetTags()) == 0),
-		"network_interfaces": framework.Optional(framework.Attr(prior, "network_interfaces", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()})), framework.MessageList(launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), framework.Attr(prior, "network_interfaces", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()})), launchTemplate_LaunchTemplateData_NetworkInterfacesFromProto), len(p.GetNetworkInterfaces()) == 0),
-		"local_disks":        framework.Optional(framework.Attr(prior, "local_disks", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()})), framework.MessageList(launchTemplate_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), framework.Attr(prior, "local_disks", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()})), launchTemplate_LaunchTemplateData_LocalDisksFromProto), len(p.GetLocalDisks()) == 0),
-		"shutdown_behavior":  framework.ChosenEnum(p.GetShutdownBehavior()),
-		"user_data":          framework.Attr(prior, "user_data", types.StringNull()),
-		"user_data_base64":   framework.Attr(prior, "user_data_base64", types.StringNull()),
-		"placement_group":    framework.Optional(framework.Attr(prior, "placement_group", types.StringNull()), types.StringValue(p.GetPlacementGroup()), p.GetPlacementGroup() == ""),
-		"image_config":       framework.Struct(p.GetImageConfig(), framework.Attr(prior, "image_config", types.StringNull())),
+		"instance_type":          types.StringValue(p.GetInstanceType()),
+		"image":                  framework.Optional(framework.Attr(prior, "image", types.StringNull()), types.StringValue(p.GetImage()), p.GetImage() == ""),
+		"image_family":           framework.Optional(framework.Attr(prior, "image_family", types.StringNull()), types.StringValue(p.GetImageFamily()), p.GetImageFamily() == ""),
+		"key_pair":               framework.Optional(framework.Attr(prior, "key_pair", types.StringNull()), types.StringValue(p.GetKeyPair()), p.GetKeyPair() == ""),
+		"login_user":             framework.Optional(framework.Attr(prior, "login_user", types.StringNull()), types.StringValue(p.GetLoginUser()), p.GetLoginUser() == ""),
+		"boot_volume":            framework.Object(p.GetBootVolume(), framework.Attr(prior, "boot_volume", types.ObjectNull(launchTemplate_LaunchTemplateData_BootVolumeAttrTypes())), launchTemplate_LaunchTemplateData_BootVolumeAttrTypes(), launchTemplate_LaunchTemplateData_BootVolumeFromProto),
+		"service_account":        framework.Optional(framework.Attr(prior, "service_account", types.StringNull()), types.StringValue(p.GetServiceAccount()), p.GetServiceAccount() == ""),
+		"tags":                   framework.Optional(framework.Attr(prior, "tags", types.MapNull(types.StringType)), framework.StringMap(p.GetTags()), len(p.GetTags()) == 0),
+		"network_interfaces":     framework.Optional(framework.Attr(prior, "network_interfaces", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()})), framework.MessageList(launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), framework.Attr(prior, "network_interfaces", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_NetworkInterfacesAttrTypes()})), launchTemplate_LaunchTemplateData_NetworkInterfacesFromProto), len(p.GetNetworkInterfaces()) == 0),
+		"local_disks":            framework.Optional(framework.Attr(prior, "local_disks", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()})), framework.MessageList(launchTemplate_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), framework.Attr(prior, "local_disks", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()})), launchTemplate_LaunchTemplateData_LocalDisksFromProto), len(p.GetLocalDisks()) == 0),
+		"shutdown_behavior":      framework.ChosenEnum(p.GetShutdownBehavior()),
+		"user_data":              framework.Attr(prior, "user_data", types.StringNull()),
+		"user_data_base64":       framework.Attr(prior, "user_data_base64", types.StringNull()),
+		"placement_group":        framework.Optional(framework.Attr(prior, "placement_group", types.StringNull()), types.StringValue(p.GetPlacementGroup()), p.GetPlacementGroup() == ""),
+		"image_config":           framework.Struct(p.GetImageConfig(), framework.Attr(prior, "image_config", types.StringNull())),
+		"serial_console_enabled": framework.PresentBool(p.SerialConsoleEnabled),
 	})
 }
 
@@ -285,10 +297,11 @@ func launchTemplate_LaunchTemplateDataToProto(o types.Object) *v1beta1.LaunchTem
 		LocalDisks: framework.Elements(framework.Attr(o, "local_disks", types.ListNull(types.ObjectType{AttrTypes: launchTemplate_LaunchTemplateData_LocalDisksAttrTypes()})), func(e attr.Value) *v1beta1.LocalDisk {
 			return launchTemplate_LaunchTemplateData_LocalDisksToProto(e.(types.Object))
 		}),
-		ShutdownBehavior: v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[framework.Attr(o, "shutdown_behavior", types.StringNull()).ValueString()]),
-		UserData:         framework.Bytes(framework.Attr(o, "user_data", types.StringNull()), framework.Attr(o, "user_data_base64", types.StringNull())),
-		PlacementGroup:   framework.Attr(o, "placement_group", types.StringNull()).ValueString(),
-		ImageConfig:      framework.StructToProto(framework.Attr(o, "image_config", types.StringNull())),
+		ShutdownBehavior:     v1beta1.ShutdownBehavior(v1beta1.ShutdownBehavior_value[framework.Attr(o, "shutdown_behavior", types.StringNull()).ValueString()]),
+		UserData:             framework.Bytes(framework.Attr(o, "user_data", types.StringNull()), framework.Attr(o, "user_data_base64", types.StringNull())),
+		PlacementGroup:       framework.Attr(o, "placement_group", types.StringNull()).ValueString(),
+		ImageConfig:          framework.StructToProto(framework.Attr(o, "image_config", types.StringNull())),
+		SerialConsoleEnabled: framework.BoolPtr(framework.Attr(o, "serial_console_enabled", types.BoolNull())),
 	}
 }
 
@@ -607,6 +620,10 @@ func launchTemplateByNameSchema() schema1.Schema {
 						MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object: what an instance launched from one of the family's images is told, such as the container a container OS image runs. Its fields are the family's, not the API's: read them first with `GetImageFamily`, whose `config_schemas` lists each version's `fields` (their types, which are required, and a description of each) and `launch_rules` (which of the launch's other fields the family refuses or requires); the newest version is the last. Checked against the schema version of the image the launch resolves to (a pinned image's own, else the family's current image's), and refused with `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit. Refused for a family without a schema. A block that holds a secret version or a storage object needs `service_account`, which the instance reads it with. It holds references to secrets, never their values, and is returned on every read. At most 16 KiB serialized. With a launch template, a launch's own block replaces the version's whole. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
 						Computed:            true,
 					},
+					"serial_console_enabled": schema1.BoolAttribute{
+						MarkdownDescription: "Whether interactive access to the instance's serial console is allowed, as `Instance.serial_console_enabled` describes it. Interactive access isn't available yet. False when left unset. With a launch template, a launch that sets it, true or false, replaces the version's.",
+						Computed:            true,
+					},
 				},
 			},
 			"default_version": schema1.Int64Attribute{
@@ -644,37 +661,42 @@ func launchTemplateByNameSchema() schema1.Schema {
 
 func launchTemplateByName_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"instance_type":      types.StringType,
-		"image":              types.StringType,
-		"image_family":       types.StringType,
-		"key_pair":           types.StringType,
-		"login_user":         types.StringType,
-		"boot_volume":        types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_BootVolumeAttrTypes()},
-		"service_account":    types.StringType,
-		"tags":               types.MapType{ElemType: types.StringType},
-		"network_interfaces": types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
-		"local_disks":        types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes()}},
-		"shutdown_behavior":  types.StringType,
-		"placement_group":    types.StringType,
-		"image_config":       types.StringType,
+		"instance_type":          types.StringType,
+		"image":                  types.StringType,
+		"image_family":           types.StringType,
+		"key_pair":               types.StringType,
+		"login_user":             types.StringType,
+		"boot_volume":            types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_BootVolumeAttrTypes()},
+		"service_account":        types.StringType,
+		"tags":                   types.MapType{ElemType: types.StringType},
+		"network_interfaces":     types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
+		"local_disks":            types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes()}},
+		"shutdown_behavior":      types.StringType,
+		"placement_group":        types.StringType,
+		"image_config":           types.StringType,
+		"serial_console_enabled": types.BoolType,
 	}
 }
 
 func launchTemplateByName_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateData, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.LaunchTemplateData{}
+	}
 	return types.ObjectValueMust(launchTemplateByName_LaunchTemplateDataAttrTypes(), map[string]attr.Value{
-		"instance_type":      types.StringValue(p.GetInstanceType()),
-		"image":              types.StringValue(p.GetImage()),
-		"image_family":       types.StringValue(p.GetImageFamily()),
-		"key_pair":           types.StringValue(p.GetKeyPair()),
-		"login_user":         types.StringValue(p.GetLoginUser()),
-		"boot_volume":        framework.Object(p.GetBootVolume(), types.ObjectNull(launchTemplateByName_LaunchTemplateData_BootVolumeAttrTypes()), launchTemplateByName_LaunchTemplateData_BootVolumeAttrTypes(), launchTemplateByName_LaunchTemplateData_BootVolumeFromProto),
-		"service_account":    types.StringValue(p.GetServiceAccount()),
-		"tags":               framework.StringMap(p.GetTags()),
-		"network_interfaces": framework.MessageList(launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes()}), launchTemplateByName_LaunchTemplateData_NetworkInterfacesFromProto),
-		"local_disks":        framework.MessageList(launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes()}), launchTemplateByName_LaunchTemplateData_LocalDisksFromProto),
-		"shutdown_behavior":  types.StringValue(p.GetShutdownBehavior().String()),
-		"placement_group":    types.StringValue(p.GetPlacementGroup()),
-		"image_config":       framework.Struct(p.GetImageConfig(), types.StringNull()),
+		"instance_type":          types.StringValue(p.GetInstanceType()),
+		"image":                  types.StringValue(p.GetImage()),
+		"image_family":           types.StringValue(p.GetImageFamily()),
+		"key_pair":               types.StringValue(p.GetKeyPair()),
+		"login_user":             types.StringValue(p.GetLoginUser()),
+		"boot_volume":            framework.Object(p.GetBootVolume(), types.ObjectNull(launchTemplateByName_LaunchTemplateData_BootVolumeAttrTypes()), launchTemplateByName_LaunchTemplateData_BootVolumeAttrTypes(), launchTemplateByName_LaunchTemplateData_BootVolumeFromProto),
+		"service_account":        types.StringValue(p.GetServiceAccount()),
+		"tags":                   framework.StringMap(p.GetTags()),
+		"network_interfaces":     framework.MessageList(launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_NetworkInterfacesAttrTypes()}), launchTemplateByName_LaunchTemplateData_NetworkInterfacesFromProto),
+		"local_disks":            framework.MessageList(launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateByName_LaunchTemplateData_LocalDisksAttrTypes()}), launchTemplateByName_LaunchTemplateData_LocalDisksFromProto),
+		"shutdown_behavior":      types.StringValue(p.GetShutdownBehavior().String()),
+		"placement_group":        types.StringValue(p.GetPlacementGroup()),
+		"image_config":           framework.Struct(p.GetImageConfig(), types.StringNull()),
+		"serial_console_enabled": framework.PresentBool(p.SerialConsoleEnabled),
 	})
 }
 
@@ -928,6 +950,10 @@ func launchTemplateRevisionsSchema() schema1.Schema {
 									MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object: what an instance launched from one of the family's images is told, such as the container a container OS image runs. Its fields are the family's, not the API's: read them first with `GetImageFamily`, whose `config_schemas` lists each version's `fields` (their types, which are required, and a description of each) and `launch_rules` (which of the launch's other fields the family refuses or requires); the newest version is the last. Checked against the schema version of the image the launch resolves to (a pinned image's own, else the family's current image's), and refused with `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit. Refused for a family without a schema. A block that holds a secret version or a storage object needs `service_account`, which the instance reads it with. It holds references to secrets, never their values, and is returned on every read. At most 16 KiB serialized. With a launch template, a launch's own block replaces the version's whole. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
 									Computed:            true,
 								},
+								"serial_console_enabled": schema1.BoolAttribute{
+									MarkdownDescription: "Whether interactive access to the instance's serial console is allowed, as `Instance.serial_console_enabled` describes it. Interactive access isn't available yet. False when left unset. With a launch template, a launch that sets it, true or false, replaces the version's.",
+									Computed:            true,
+								},
 							},
 						},
 						"default_version": schema1.Int64Attribute{
@@ -1007,37 +1033,42 @@ type launchTemplateItemModel struct {
 
 func launchTemplateItem_LaunchTemplateDataAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"instance_type":      types.StringType,
-		"image":              types.StringType,
-		"image_family":       types.StringType,
-		"key_pair":           types.StringType,
-		"login_user":         types.StringType,
-		"boot_volume":        types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_BootVolumeAttrTypes()},
-		"service_account":    types.StringType,
-		"tags":               types.MapType{ElemType: types.StringType},
-		"network_interfaces": types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
-		"local_disks":        types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes()}},
-		"shutdown_behavior":  types.StringType,
-		"placement_group":    types.StringType,
-		"image_config":       types.StringType,
+		"instance_type":          types.StringType,
+		"image":                  types.StringType,
+		"image_family":           types.StringType,
+		"key_pair":               types.StringType,
+		"login_user":             types.StringType,
+		"boot_volume":            types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_BootVolumeAttrTypes()},
+		"service_account":        types.StringType,
+		"tags":                   types.MapType{ElemType: types.StringType},
+		"network_interfaces":     types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes()}},
+		"local_disks":            types.ListType{ElemType: types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes()}},
+		"shutdown_behavior":      types.StringType,
+		"placement_group":        types.StringType,
+		"image_config":           types.StringType,
+		"serial_console_enabled": types.BoolType,
 	}
 }
 
 func launchTemplateItem_LaunchTemplateDataFromProto(p *v1beta1.LaunchTemplateData, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.LaunchTemplateData{}
+	}
 	return types.ObjectValueMust(launchTemplateItem_LaunchTemplateDataAttrTypes(), map[string]attr.Value{
-		"instance_type":      types.StringValue(p.GetInstanceType()),
-		"image":              types.StringValue(p.GetImage()),
-		"image_family":       types.StringValue(p.GetImageFamily()),
-		"key_pair":           types.StringValue(p.GetKeyPair()),
-		"login_user":         types.StringValue(p.GetLoginUser()),
-		"boot_volume":        framework.Object(p.GetBootVolume(), types.ObjectNull(launchTemplateItem_LaunchTemplateData_BootVolumeAttrTypes()), launchTemplateItem_LaunchTemplateData_BootVolumeAttrTypes(), launchTemplateItem_LaunchTemplateData_BootVolumeFromProto),
-		"service_account":    types.StringValue(p.GetServiceAccount()),
-		"tags":               framework.StringMap(p.GetTags()),
-		"network_interfaces": framework.MessageList(launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes()}), launchTemplateItem_LaunchTemplateData_NetworkInterfacesFromProto),
-		"local_disks":        framework.MessageList(launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes()}), launchTemplateItem_LaunchTemplateData_LocalDisksFromProto),
-		"shutdown_behavior":  types.StringValue(p.GetShutdownBehavior().String()),
-		"placement_group":    types.StringValue(p.GetPlacementGroup()),
-		"image_config":       framework.Struct(p.GetImageConfig(), types.StringNull()),
+		"instance_type":          types.StringValue(p.GetInstanceType()),
+		"image":                  types.StringValue(p.GetImage()),
+		"image_family":           types.StringValue(p.GetImageFamily()),
+		"key_pair":               types.StringValue(p.GetKeyPair()),
+		"login_user":             types.StringValue(p.GetLoginUser()),
+		"boot_volume":            framework.Object(p.GetBootVolume(), types.ObjectNull(launchTemplateItem_LaunchTemplateData_BootVolumeAttrTypes()), launchTemplateItem_LaunchTemplateData_BootVolumeAttrTypes(), launchTemplateItem_LaunchTemplateData_BootVolumeFromProto),
+		"service_account":        types.StringValue(p.GetServiceAccount()),
+		"tags":                   framework.StringMap(p.GetTags()),
+		"network_interfaces":     framework.MessageList(launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes(), p.GetNetworkInterfaces(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_NetworkInterfacesAttrTypes()}), launchTemplateItem_LaunchTemplateData_NetworkInterfacesFromProto),
+		"local_disks":            framework.MessageList(launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes(), p.GetLocalDisks(), types.ListNull(types.ObjectType{AttrTypes: launchTemplateItem_LaunchTemplateData_LocalDisksAttrTypes()}), launchTemplateItem_LaunchTemplateData_LocalDisksFromProto),
+		"shutdown_behavior":      types.StringValue(p.GetShutdownBehavior().String()),
+		"placement_group":        types.StringValue(p.GetPlacementGroup()),
+		"image_config":           framework.Struct(p.GetImageConfig(), types.StringNull()),
+		"serial_console_enabled": framework.PresentBool(p.SerialConsoleEnabled),
 	})
 }
 
@@ -1277,6 +1308,10 @@ func launchTemplateListSchema() schema1.Schema {
 								},
 								"image_config": schema1.StringAttribute{
 									MarkdownDescription: "The configuration the image family's schema asks for, as a JSON object: what an instance launched from one of the family's images is told, such as the container a container OS image runs. Its fields are the family's, not the API's: read them first with `GetImageFamily`, whose `config_schemas` lists each version's `fields` (their types, which are required, and a description of each) and `launch_rules` (which of the launch's other fields the family refuses or requires); the newest version is the last. Checked against the schema version of the image the launch resolves to (a pinned image's own, else the family's current image's), and refused with `INVALID_ARGUMENT` naming `image_config.<path>` where it doesn't fit. Refused for a family without a schema. A block that holds a secret version or a storage object needs `service_account`, which the instance reads it with. It holds references to secrets, never their values, and is returned on every read. At most 16 KiB serialized. With a launch template, a launch's own block replaces the version's whole. A JSON object, as `jsonencode` writes it and `jsondecode` reads it.",
+									Computed:            true,
+								},
+								"serial_console_enabled": schema1.BoolAttribute{
+									MarkdownDescription: "Whether interactive access to the instance's serial console is allowed, as `Instance.serial_console_enabled` describes it. Interactive access isn't available yet. False when left unset. With a launch template, a launch that sets it, true or false, replaces the version's.",
 									Computed:            true,
 								},
 							},
