@@ -21,7 +21,7 @@ A size an instance is launched as.
 
 ### Read-Only
 
-- `available` (Boolean) Whether an instance can be launched as, or changed to, the type now. A type listed but not available is no longer offered; instances already of the type keep running.
+- `available` (Boolean) Whether an instance can be launched as, or changed to, the type now. False only for a retired type, which `ListInstanceTypes` leaves out and `GetInstanceType` still returns; instances already of the type keep running.
 - `baseline_cpu_percent` (Number) The share of each vCPU, in percent, that an instance of the type may use on average: using exactly this much spends CPU credits as fast as it earns them. Unset for a `DEDICATED` type.
 - `cpu_allocation_mode` (String) How the type's vCPUs are allocated. `DEDICATED`: every vCPU is the instance's own, to use fully all the time. `BURST`: the instance is guaranteed `baseline_cpu_percent` of each vCPU, and can use them fully while it has CPU credits. One credit is one vCPU used fully for one minute; without any left the instance is held to its baseline. One of `DEDICATED`, `BURST`.
 - `cpu_credits_per_hour` (String) The CPU credits an instance of the type earns per hour, for all its vCPUs together, as a decimal string such as `24` or `4.2`. Unset for a `DEDICATED` type.

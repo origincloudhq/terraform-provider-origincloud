@@ -73,7 +73,7 @@ func instanceTypeSchema() schema.Schema {
 				Computed:            true,
 			},
 			"available": schema.BoolAttribute{
-				MarkdownDescription: "Whether an instance can be launched as, or changed to, the type now. A type listed but not available is no longer offered; instances already of the type keep running.",
+				MarkdownDescription: "Whether an instance can be launched as, or changed to, the type now. False only for a retired type, which `ListInstanceTypes` leaves out and `GetInstanceType` still returns; instances already of the type keep running.",
 				Computed:            true,
 			},
 			"baseline_cpu_percent": schema.Int64Attribute{
@@ -147,10 +147,10 @@ type instanceTypeListModel struct {
 
 func instanceTypeListSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "Lists every instance type, including those no longer offered, which instances launched as them still report: check `available` before launching as one.",
+		MarkdownDescription: "Lists the instance types an instance can be launched as now. A retired type is left out; reach it by name with `GetInstanceType`.",
 		Attributes: map[string]schema.Attribute{
 			"instance_types": schema.ListNestedAttribute{
-				MarkdownDescription: "Every instance type, by kind, then by size.",
+				MarkdownDescription: "The instance types on sale, by kind, then by size.",
 				Computed:            true,
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
@@ -191,7 +191,7 @@ func instanceTypeListSchema() schema.Schema {
 							Computed:            true,
 						},
 						"available": schema.BoolAttribute{
-							MarkdownDescription: "Whether an instance can be launched as, or changed to, the type now. A type listed but not available is no longer offered; instances already of the type keep running.",
+							MarkdownDescription: "Whether an instance can be launched as, or changed to, the type now. False only for a retired type, which `ListInstanceTypes` leaves out and `GetInstanceType` still returns; instances already of the type keep running.",
 							Computed:            true,
 						},
 						"baseline_cpu_percent": schema.Int64Attribute{

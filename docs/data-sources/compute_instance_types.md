@@ -3,12 +3,12 @@
 page_title: "origincloud_compute_instance_types Data Source - origincloud"
 subcategory: ""
 description: |-
-  Lists every instance type, including those no longer offered, which instances launched as them still report: check available before launching as one.
+  Lists the instance types an instance can be launched as now. A retired type is left out; reach it by name with GetInstanceType.
 ---
 
 # origincloud_compute_instance_types (Data Source)
 
-Lists every instance type, including those no longer offered, which instances launched as them still report: check `available` before launching as one.
+Lists the instance types an instance can be launched as now. A retired type is left out; reach it by name with `GetInstanceType`.
 
 
 
@@ -17,14 +17,14 @@ Lists every instance type, including those no longer offered, which instances la
 
 ### Read-Only
 
-- `instance_types` (Attributes List) Every instance type, by kind, then by size. (see [below for nested schema](#nestedatt--instance_types))
+- `instance_types` (Attributes List) The instance types on sale, by kind, then by size. (see [below for nested schema](#nestedatt--instance_types))
 
 <a id="nestedatt--instance_types"></a>
 ### Nested Schema for `instance_types`
 
 Read-Only:
 
-- `available` (Boolean) Whether an instance can be launched as, or changed to, the type now. A type listed but not available is no longer offered; instances already of the type keep running.
+- `available` (Boolean) Whether an instance can be launched as, or changed to, the type now. False only for a retired type, which `ListInstanceTypes` leaves out and `GetInstanceType` still returns; instances already of the type keep running.
 - `baseline_cpu_percent` (Number) The share of each vCPU, in percent, that an instance of the type may use on average: using exactly this much spends CPU credits as fast as it earns them. Unset for a `DEDICATED` type.
 - `cpu_allocation_mode` (String) How the type's vCPUs are allocated. `DEDICATED`: every vCPU is the instance's own, to use fully all the time. `BURST`: the instance is guaranteed `baseline_cpu_percent` of each vCPU, and can use them fully while it has CPU credits. One credit is one vCPU used fully for one minute; without any left the instance is held to its baseline. One of `DEDICATED`, `BURST`.
 - `cpu_credits_per_hour` (String) The CPU credits an instance of the type earns per hour, for all its vCPUs together, as a decimal string such as `24` or `4.2`. Unset for a `DEDICATED` type.
