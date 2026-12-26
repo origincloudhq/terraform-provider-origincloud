@@ -292,7 +292,7 @@ func instanceSchema() schema.Schema {
 				Computed:            true,
 			},
 			"placement_group": schema.StringAttribute{
-				MarkdownDescription: "The full name of the placement group the instance was launched into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`: one of the instance's project, in the instance's zone. Empty for an instance in none. A `SPREAD_HOSTS` group's instances never share a host while they hold one: a launch that can't be placed on a host without another of the group's instances is refused with `RESOURCE_EXHAUSTED`, never placed anyway. Fixed at launch. Changing it replaces the instance.",
+				MarkdownDescription: "The full name of the placement group the instance was launched into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`: one of the instance's project, in the instance's zone. Empty for an instance in none. A `SPREAD_HOSTS` group's instances share a host only when no host holding fewer of them had room at the placement: the group never causes one to be refused. Fixed at launch. Changing it replaces the instance.",
 				Optional:            true,
 				Computed:            true,
 				Validators:          []validator.String{framework.FullNameReference()},
@@ -1023,7 +1023,7 @@ func instanceListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"placement_group": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the placement group the instance was launched into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`: one of the instance's project, in the instance's zone. Empty for an instance in none. A `SPREAD_HOSTS` group's instances never share a host while they hold one: a launch that can't be placed on a host without another of the group's instances is refused with `RESOURCE_EXHAUSTED`, never placed anyway. Fixed at launch.",
+							MarkdownDescription: "The full name of the placement group the instance was launched into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`: one of the instance's project, in the instance's zone. Empty for an instance in none. A `SPREAD_HOSTS` group's instances share a host only when no host holding fewer of them had room at the placement: the group never causes one to be refused. Fixed at launch.",
 							Computed:            true,
 						},
 						"image_config": schema1.StringAttribute{

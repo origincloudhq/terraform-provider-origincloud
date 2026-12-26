@@ -178,7 +178,7 @@ func launchTemplateSchema() schema.Schema {
 						Validators:          []validator.String{framework.BytesBase64(16384, "user_data")},
 					},
 					"placement_group": schema.StringAttribute{
-						MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
+						MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed, among the hosts with room for it, on one holding the fewest other instances of the group: beside another only when every host without one is full. The group never causes the launch to be refused. Empty for an instance in none.",
 						Optional:            true,
 						Validators:          []validator.String{framework.FullNameReference()},
 					},
@@ -600,7 +600,7 @@ func launchTemplateByNameSchema() schema1.Schema {
 						Computed:            true,
 					},
 					"placement_group": schema1.StringAttribute{
-						MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
+						MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed, among the hosts with room for it, on one holding the fewest other instances of the group: beside another only when every host without one is full. The group never causes the launch to be refused. Empty for an instance in none.",
 						Computed:            true,
 					},
 					"image_config": schema1.StringAttribute{
@@ -921,7 +921,7 @@ func launchTemplateRevisionsSchema() schema1.Schema {
 									Computed:            true,
 								},
 								"placement_group": schema1.StringAttribute{
-									MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
+									MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed, among the hosts with room for it, on one holding the fewest other instances of the group: beside another only when every host without one is full. The group never causes the launch to be refused. Empty for an instance in none.",
 									Computed:            true,
 								},
 								"image_config": schema1.StringAttribute{
@@ -1272,7 +1272,7 @@ func launchTemplateListSchema() schema1.Schema {
 									Computed:            true,
 								},
 								"placement_group": schema1.StringAttribute{
-									MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed on a host that holds no other instance of the group, and the launch is refused with `RESOURCE_EXHAUSTED`, naming the group, when no such host has room: so a group holds at most as many running instances as the zone has hosts for the instance type. Empty for an instance in none.",
+									MarkdownDescription: "The full name of a placement group of the instance's project to launch the instance into, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/placementGroups/{placement_group}`, in the launch's zone: a launch in another zone is refused. With a `SPREAD_HOSTS` group, the instance is placed, among the hosts with room for it, on one holding the fewest other instances of the group: beside another only when every host without one is full. The group never causes the launch to be refused. Empty for an instance in none.",
 									Computed:            true,
 								},
 								"image_config": schema1.StringAttribute{
