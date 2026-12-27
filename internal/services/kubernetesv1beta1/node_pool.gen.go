@@ -17,6 +17,7 @@ import (
 	framework "github.com/origincloudhq/terraform-provider-origincloud/internal/framework"
 	core "go.origincloud.eu/sdk/core"
 	v1beta1 "go.origincloud.eu/sdk/kubernetes/v1beta1"
+	proto "google.golang.org/protobuf/proto"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
@@ -41,6 +42,7 @@ type nodePoolModel struct {
 	CreateTime        types.String `tfsdk:"create_time"`
 	Creator           types.String `tfsdk:"creator"`
 	KubernetesVersion types.String `tfsdk:"kubernetes_version"`
+	Autoscaling       types.Object `tfsdk:"autoscaling"`
 }
 
 func nodePoolSchema() schema.Schema {
@@ -86,8 +88,8 @@ func nodePoolSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"node_count": schema.Int64Attribute{
-				MarkdownDescription: "How many nodes the pool keeps. 0 keeps the pool without nodes. Lowering it removes nodes; raising it launches more.",
-				Required:            true,
+				MarkdownDescription: "How many nodes the pool keeps. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more.\n\nWhile `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.",
+				Optional:            true,
 				Validators:          []validator.Int64{framework.Int32()},
 			},
 			"subnet": schema.StringAttribute{
@@ -171,6 +173,22 @@ func nodePoolSchema() schema.Schema {
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
+			"autoscaling": schema.SingleNestedAttribute{
+				MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.",
+				Optional:            true,
+				Attributes: map[string]schema.Attribute{
+					"min_node_count": schema.Int64Attribute{
+						MarkdownDescription: "The fewest nodes the pool keeps, 0 or more.",
+						Optional:            true,
+						Validators:          []validator.Int64{framework.Int32()},
+					},
+					"max_node_count": schema.Int64Attribute{
+						MarkdownDescription: "The most nodes the pool keeps, at least `min_node_count`.",
+						Required:            true,
+						Validators:          []validator.Int64{framework.Int32()},
+					},
+				},
+			},
 		},
 	}
 }
@@ -202,6 +220,30 @@ func nodePool_NodeTaintsToProto(o types.Object) *v1beta1.NodeTaint {
 	}
 }
 
+func nodePool_AutoscalingAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"min_node_count": types.Int64Type,
+		"max_node_count": types.Int64Type,
+	}
+}
+
+func nodePool_AutoscalingFromProto(p *v1beta1.NodePool_Autoscaling, prior types.Object) types.Object {
+	return types.ObjectValueMust(nodePool_AutoscalingAttrTypes(), map[string]attr.Value{
+		"min_node_count": framework.Optional(framework.Attr(prior, "min_node_count", types.Int64Null()), types.Int64Value(int64(p.GetMinNodeCount())), p.GetMinNodeCount() == 0),
+		"max_node_count": types.Int64Value(int64(p.GetMaxNodeCount())),
+	})
+}
+
+func nodePool_AutoscalingToProto(o types.Object) *v1beta1.NodePool_Autoscaling {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.NodePool_Autoscaling{
+		MinNodeCount: int32(framework.Attr(o, "min_node_count", types.Int64Null()).ValueInt64()),
+		MaxNodeCount: int32(framework.Attr(o, "max_node_count", types.Int64Null()).ValueInt64()),
+	}
+}
+
 func nodePoolToProto(m *nodePoolModel) *v1beta1.NodePool {
 	return &v1beta1.NodePool{
 		Name:              m.Name.ValueString(),
@@ -215,6 +257,7 @@ func nodePoolToProto(m *nodePoolModel) *v1beta1.NodePool {
 		NodeTaints:        framework.Elements(m.NodeTaints, func(e attr.Value) *v1beta1.NodeTaint { return nodePool_NodeTaintsToProto(e.(types.Object)) }),
 		Tags:              framework.StringMapToProto(m.Tags),
 		KubernetesVersion: m.KubernetesVersion.ValueString(),
+		Autoscaling:       nodePool_AutoscalingToProto(m.Autoscaling),
 	}
 }
 
@@ -234,7 +277,7 @@ func nodePoolFromProto(p *v1beta1.NodePool, m *nodePoolModel) error {
 	m.Name = types.StringValue(p.GetName())
 	m.Zone = types.StringValue(p.GetZone())
 	m.InstanceType = types.StringValue(p.GetInstanceType())
-	m.NodeCount = types.Int64Value(int64(p.GetNodeCount()))
+	m.NodeCount = framework.Optional(m.NodeCount, types.Int64Value(int64(p.GetNodeCount())), p.GetNodeCount() == 0)
 	m.Subnet = types.StringValue(p.GetSubnet())
 	m.SecurityGroups = framework.StringList(p.GetSecurityGroups())
 	m.BootVolumeSizeGib = types.Int64Value(int64(p.GetBootVolumeSizeGib()))
@@ -246,6 +289,7 @@ func nodePoolFromProto(p *v1beta1.NodePool, m *nodePoolModel) error {
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
+	m.Autoscaling = framework.Object(p.GetAutoscaling(), m.Autoscaling, nodePool_AutoscalingAttrTypes(), nodePool_AutoscalingFromProto)
 	return nil
 }
 
@@ -273,6 +317,9 @@ func nodePoolResource() framework.ResourceSpec[nodePoolModel, *v1beta1.NodePool]
 			}
 			if !plan.KubernetesVersion.Equal(state.KubernetesVersion) {
 				mask = append(mask, "kubernetes_version")
+			}
+			if !proto.Equal(nodePool_AutoscalingToProto(plan.Autoscaling), nodePool_AutoscalingToProto(state.Autoscaling)) {
+				mask = append(mask, "autoscaling")
 			}
 			return mask
 		},
@@ -321,6 +368,7 @@ type nodePoolItemModel struct {
 	CreateTime        types.String `tfsdk:"create_time"`
 	Creator           types.String `tfsdk:"creator"`
 	KubernetesVersion types.String `tfsdk:"kubernetes_version"`
+	Autoscaling       types.Object `tfsdk:"autoscaling"`
 }
 
 func nodePoolItem_NodeTaintsAttrTypes() map[string]attr.Type {
@@ -346,6 +394,27 @@ func nodePoolItem_NodeTaintsToProto(o types.Object) *v1beta1.NodeTaint {
 	return &v1beta1.NodeTaint{}
 }
 
+func nodePoolItem_AutoscalingAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"min_node_count": types.Int64Type,
+		"max_node_count": types.Int64Type,
+	}
+}
+
+func nodePoolItem_AutoscalingFromProto(p *v1beta1.NodePool_Autoscaling, prior types.Object) types.Object {
+	return types.ObjectValueMust(nodePoolItem_AutoscalingAttrTypes(), map[string]attr.Value{
+		"min_node_count": types.Int64Value(int64(p.GetMinNodeCount())),
+		"max_node_count": types.Int64Value(int64(p.GetMaxNodeCount())),
+	})
+}
+
+func nodePoolItem_AutoscalingToProto(o types.Object) *v1beta1.NodePool_Autoscaling {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.NodePool_Autoscaling{}
+}
+
 func nodePoolItemFromProto(p *v1beta1.NodePool, m *nodePoolItemModel) error {
 	id, err := framework.FullName("kubernetes", p.GetName())
 	if err != nil {
@@ -367,6 +436,7 @@ func nodePoolItemFromProto(p *v1beta1.NodePool, m *nodePoolItemModel) error {
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
+	m.Autoscaling = framework.Object(p.GetAutoscaling(), types.ObjectNull(nodePoolItem_AutoscalingAttrTypes()), nodePoolItem_AutoscalingAttrTypes(), nodePoolItem_AutoscalingFromProto)
 	return nil
 }
 
@@ -417,7 +487,7 @@ func nodePoolListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"node_count": schema1.Int64Attribute{
-							MarkdownDescription: "How many nodes the pool keeps. 0 keeps the pool without nodes. Lowering it removes nodes; raising it launches more.",
+							MarkdownDescription: "How many nodes the pool keeps. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more.\n\nWhile `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.",
 							Computed:            true,
 						},
 						"subnet": schema1.StringAttribute{
@@ -482,6 +552,20 @@ func nodePoolListSchema() schema1.Schema {
 						"kubernetes_version": schema1.StringAttribute{
 							MarkdownDescription: "The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.\n\nAn update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to.",
 							Computed:            true,
+						},
+						"autoscaling": schema1.SingleNestedAttribute{
+							MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.",
+							Computed:            true,
+							Attributes: map[string]schema1.Attribute{
+								"min_node_count": schema1.Int64Attribute{
+									MarkdownDescription: "The fewest nodes the pool keeps, 0 or more.",
+									Computed:            true,
+								},
+								"max_node_count": schema1.Int64Attribute{
+									MarkdownDescription: "The most nodes the pool keeps, at least `min_node_count`.",
+									Computed:            true,
+								},
+							},
 						},
 					},
 				},
