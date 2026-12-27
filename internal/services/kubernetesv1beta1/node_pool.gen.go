@@ -148,7 +148,7 @@ func nodePoolSchema() schema.Schema {
 				Computed:            true,
 			},
 			"state_reason": schema.StringAttribute{
-				MarkdownDescription: "Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. Empty otherwise.",
+				MarkdownDescription: "Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. While its nodes can't be launched, the cause and when it is tried again. Empty otherwise.",
 				Computed:            true,
 			},
 			"tags": schema.MapAttribute{
@@ -463,7 +463,7 @@ func nodePoolListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"state_reason": schema1.StringAttribute{
-							MarkdownDescription: "Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. Empty otherwise.",
+							MarkdownDescription: "Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. While its nodes can't be launched, the cause and when it is tried again. Empty otherwise.",
 							Computed:            true,
 						},
 						"tags": schema1.MapAttribute{
