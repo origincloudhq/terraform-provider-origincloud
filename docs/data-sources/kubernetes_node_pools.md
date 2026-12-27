@@ -32,7 +32,7 @@ Read-Only:
 
 - `autoscaling` (Attributes) Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.
 
-Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.
+Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. While the nodes are being upgraded, the count moves once that is done. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.
 
 An update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself. (see [below for nested schema](#nestedatt--node_pools--autoscaling))
 - `boot_volume_size_gib` (Number) The size of each node's boot volume in GiB, at least 20; 30 when left at 0. A smaller size is refused with `BAD_REQUEST` rather than raised.
@@ -54,6 +54,7 @@ While `autoscaling` is on, the count is the autoscaler's. It may be left out at 
 - `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. While its nodes can't be launched, the cause and when it is tried again. Empty otherwise.
 - `subnet` (String) The subnet the nodes' network interfaces are in, by its full name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/subnets/{subnet}`: one in the cluster's project and in the pool's `zone`.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows. Tags are on the node pool, not on its nodes: they change nothing inside the cluster.
+- `upgrade` (Attributes) Set while the nodes are being upgraded to `kubernetes_version`, also while the upgrade is paused; not set otherwise. During an upgrade the pool may have one node more than its `node_count`, and the cluster autoscaler doesn't scale it: `ResizeNodePool` and `RemoveNodes` are refused with `FAILED_PRECONDITION`. (see [below for nested schema](#nestedatt--node_pools--upgrade))
 - `zone` (String) The zone the nodes run in, by its full name, `//location.origincloudapis.eu/zones/{zone}`: one of the cluster's region. A pool's nodes are all in this one zone; spread a cluster's nodes over zones with a pool in each.
 
 <a id="nestedatt--node_pools--autoscaling"></a>
@@ -75,3 +76,11 @@ Read-Only:
 - `effect` (String) What the taint does. One of `NO_SCHEDULE`, `PREFER_NO_SCHEDULE`, `NO_EXECUTE`.
 - `key` (String) The taint's key, in Kubernetes's label key syntax, such as `dedicated`.
 - `value` (String) The taint's value; may be empty.
+
+
+<a id="nestedatt--node_pools--upgrade"></a>
+### Nested Schema for `node_pools.upgrade`
+
+Read-Only:
+
+- `state` (String) Where the upgrade stands. One of `RUNNING`, `PAUSED`.
