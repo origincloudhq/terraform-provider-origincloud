@@ -62,6 +62,7 @@ var methodsNotManaged = []notManaged{
 	{"origincloud.iam.v1beta1.UserService.LookupUser", "finds a user by an email address, which origincloud_iam_user doesn't take", false},
 	{"origincloud.kubernetes.v1beta1.ClusterService.GetBreakGlassCredentials", "issues a new short-lived administrator credential with a new private key at every call, an action whose answer is a secret that would land in the state", true},
 	{"origincloud.kubernetes.v1beta1.ClusterService.GenerateNodeJoinToken", "a node's own call as it boots, with its instance credential, which no person's or configuration's credential may make; its answer is a single-use secret", true},
+	{"origincloud.kubernetes.v1beta1.NodePoolService.ResizeNodePool", "the cluster autoscaler's change of an autoscaled node pool's count, an action rather than configuration; origincloud_kubernetes_node_pool sets the count, or its minimum and maximum", true},
 	{"origincloud.kms.v1beta1.GrantService.RenewGrant", "extends a grant's lifetime, an action rather than configuration", false},
 	{"origincloud.kms.v1beta1.KeyService.Decrypt", "a cryptographic operation on data, not state", false},
 	{"origincloud.kms.v1beta1.KeyService.Encrypt", "a cryptographic operation on data, not state", false},
