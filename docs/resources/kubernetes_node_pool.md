@@ -28,7 +28,9 @@ A group of a cluster's worker nodes, all alike, in one zone of the cluster's reg
 
 - `autoscaling` (Attributes) Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.
 
-Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is. (see [below for nested schema](#nestedatt--autoscaling))
+Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.
+
+An update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself. (see [below for nested schema](#nestedatt--autoscaling))
 - `boot_volume_size_gib` (Number) The size of each node's boot volume in GiB, at least 20; 30 when left at 0. A smaller size is refused with `BAD_REQUEST` rather than raised. Changing it replaces the node pool.
 - `kubernetes_version` (String) The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.
 
@@ -60,6 +62,8 @@ Required:
 Optional:
 
 - `min_node_count` (Number) The fewest nodes the pool keeps, 0 or more.
+- `scale_down_unneeded_duration` (String) How long a node must be unneeded before the autoscaler removes it, in whole seconds from 1 minute to 24 hours. 10 minutes when not set. Another value is refused with `BAD_REQUEST`. A duration in seconds, such as `90s` or `1.5s`.
+- `scale_down_utilization_threshold_percent` (Number) How little a node must be used to count as unneeded, in percent of its allocatable CPU and memory, 1 to 100: the Pods on it request less than this of each. 50 when not set. Another value is refused with `BAD_REQUEST`. Left out, it keeps its current value; see the field's description.
 
 
 <a id="nestedatt--node_taints"></a>

@@ -174,7 +174,7 @@ func nodePoolSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"autoscaling": schema.SingleNestedAttribute{
-				MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.",
+				MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.\n\nAn update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself.",
 				Optional:            true,
 				Attributes: map[string]schema.Attribute{
 					"min_node_count": schema.Int64Attribute{
@@ -186,6 +186,18 @@ func nodePoolSchema() schema.Schema {
 						MarkdownDescription: "The most nodes the pool keeps, at least `min_node_count`.",
 						Required:            true,
 						Validators:          []validator.Int64{framework.Int32()},
+					},
+					"scale_down_unneeded_duration": schema.StringAttribute{
+						MarkdownDescription: "How long a node must be unneeded before the autoscaler removes it, in whole seconds from 1 minute to 24 hours. 10 minutes when not set. Another value is refused with `BAD_REQUEST`. A duration in seconds, such as `90s` or `1.5s`.",
+						Optional:            true,
+						Validators:          []validator.String{framework.DurationFormat()},
+					},
+					"scale_down_utilization_threshold_percent": schema.Int64Attribute{
+						MarkdownDescription: "How little a node must be used to count as unneeded, in percent of its allocatable CPU and memory, 1 to 100: the Pods on it request less than this of each. 50 when not set. Another value is refused with `BAD_REQUEST`. Left out, it keeps its current value; see the field's description.",
+						Optional:            true,
+						Computed:            true,
+						Validators:          []validator.Int64{framework.Int32()},
+						PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseNonNullStateForUnknown()},
 					},
 				},
 			},
@@ -222,15 +234,22 @@ func nodePool_NodeTaintsToProto(o types.Object) *v1beta1.NodeTaint {
 
 func nodePool_AutoscalingAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"min_node_count": types.Int64Type,
-		"max_node_count": types.Int64Type,
+		"min_node_count":                           types.Int64Type,
+		"max_node_count":                           types.Int64Type,
+		"scale_down_unneeded_duration":             types.StringType,
+		"scale_down_utilization_threshold_percent": types.Int64Type,
 	}
 }
 
 func nodePool_AutoscalingFromProto(p *v1beta1.NodePool_Autoscaling, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.NodePool_Autoscaling{}
+	}
 	return types.ObjectValueMust(nodePool_AutoscalingAttrTypes(), map[string]attr.Value{
-		"min_node_count": framework.Optional(framework.Attr(prior, "min_node_count", types.Int64Null()), types.Int64Value(int64(p.GetMinNodeCount())), p.GetMinNodeCount() == 0),
-		"max_node_count": types.Int64Value(int64(p.GetMaxNodeCount())),
+		"min_node_count":                           framework.Optional(framework.Attr(prior, "min_node_count", types.Int64Null()), types.Int64Value(int64(p.GetMinNodeCount())), p.GetMinNodeCount() == 0),
+		"max_node_count":                           types.Int64Value(int64(p.GetMaxNodeCount())),
+		"scale_down_unneeded_duration":             framework.Duration(p.GetScaleDownUnneededDuration(), framework.Attr(prior, "scale_down_unneeded_duration", types.StringNull())),
+		"scale_down_utilization_threshold_percent": framework.PresentInt32(p.ScaleDownUtilizationThresholdPercent),
 	})
 }
 
@@ -239,8 +258,10 @@ func nodePool_AutoscalingToProto(o types.Object) *v1beta1.NodePool_Autoscaling {
 		return nil
 	}
 	return &v1beta1.NodePool_Autoscaling{
-		MinNodeCount: int32(framework.Attr(o, "min_node_count", types.Int64Null()).ValueInt64()),
-		MaxNodeCount: int32(framework.Attr(o, "max_node_count", types.Int64Null()).ValueInt64()),
+		MinNodeCount:                         int32(framework.Attr(o, "min_node_count", types.Int64Null()).ValueInt64()),
+		MaxNodeCount:                         int32(framework.Attr(o, "max_node_count", types.Int64Null()).ValueInt64()),
+		ScaleDownUnneededDuration:            framework.DurationToProto(framework.Attr(o, "scale_down_unneeded_duration", types.StringNull())),
+		ScaleDownUtilizationThresholdPercent: framework.Int32Ptr(framework.Attr(o, "scale_down_utilization_threshold_percent", types.Int64Null())),
 	}
 }
 
@@ -396,15 +417,22 @@ func nodePoolItem_NodeTaintsToProto(o types.Object) *v1beta1.NodeTaint {
 
 func nodePoolItem_AutoscalingAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"min_node_count": types.Int64Type,
-		"max_node_count": types.Int64Type,
+		"min_node_count":                           types.Int64Type,
+		"max_node_count":                           types.Int64Type,
+		"scale_down_unneeded_duration":             types.StringType,
+		"scale_down_utilization_threshold_percent": types.Int64Type,
 	}
 }
 
 func nodePoolItem_AutoscalingFromProto(p *v1beta1.NodePool_Autoscaling, prior types.Object) types.Object {
+	if p == nil {
+		p = &v1beta1.NodePool_Autoscaling{}
+	}
 	return types.ObjectValueMust(nodePoolItem_AutoscalingAttrTypes(), map[string]attr.Value{
-		"min_node_count": types.Int64Value(int64(p.GetMinNodeCount())),
-		"max_node_count": types.Int64Value(int64(p.GetMaxNodeCount())),
+		"min_node_count":                           types.Int64Value(int64(p.GetMinNodeCount())),
+		"max_node_count":                           types.Int64Value(int64(p.GetMaxNodeCount())),
+		"scale_down_unneeded_duration":             framework.Duration(p.GetScaleDownUnneededDuration(), types.StringNull()),
+		"scale_down_utilization_threshold_percent": framework.PresentInt32(p.ScaleDownUtilizationThresholdPercent),
 	})
 }
 
@@ -554,7 +582,7 @@ func nodePoolListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"autoscaling": schema1.SingleNestedAttribute{
-							MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.",
+							MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.\n\nAn update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself.",
 							Computed:            true,
 							Attributes: map[string]schema1.Attribute{
 								"min_node_count": schema1.Int64Attribute{
@@ -563,6 +591,14 @@ func nodePoolListSchema() schema1.Schema {
 								},
 								"max_node_count": schema1.Int64Attribute{
 									MarkdownDescription: "The most nodes the pool keeps, at least `min_node_count`.",
+									Computed:            true,
+								},
+								"scale_down_unneeded_duration": schema1.StringAttribute{
+									MarkdownDescription: "How long a node must be unneeded before the autoscaler removes it, in whole seconds from 1 minute to 24 hours. 10 minutes when not set. Another value is refused with `BAD_REQUEST`. A duration in seconds, such as `90s` or `1.5s`.",
+									Computed:            true,
+								},
+								"scale_down_utilization_threshold_percent": schema1.Int64Attribute{
+									MarkdownDescription: "How little a node must be used to count as unneeded, in percent of its allocatable CPU and memory, 1 to 100: the Pods on it request less than this of each. 50 when not set. Another value is refused with `BAD_REQUEST`.",
 									Computed:            true,
 								},
 							},
