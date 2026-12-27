@@ -32,7 +32,9 @@ Read-Only:
 
 - `autoscaling` (Attributes) Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.
 
-Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is. (see [below for nested schema](#nestedatt--node_pools--autoscaling))
+Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.
+
+An update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself. (see [below for nested schema](#nestedatt--node_pools--autoscaling))
 - `boot_volume_size_gib` (Number) The size of each node's boot volume in GiB, at least 20; 30 when left at 0. A smaller size is refused with `BAD_REQUEST` rather than raised.
 - `create_time` (String) When the node pool was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
@@ -61,6 +63,8 @@ Read-Only:
 
 - `max_node_count` (Number) The most nodes the pool keeps, at least `min_node_count`.
 - `min_node_count` (Number) The fewest nodes the pool keeps, 0 or more.
+- `scale_down_unneeded_duration` (String) How long a node must be unneeded before the autoscaler removes it, in whole seconds from 1 minute to 24 hours. 10 minutes when not set. Another value is refused with `BAD_REQUEST`. A duration in seconds, such as `90s` or `1.5s`.
+- `scale_down_utilization_threshold_percent` (Number) How little a node must be used to count as unneeded, in percent of its allocatable CPU and memory, 1 to 100: the Pods on it request less than this of each. 50 when not set. Another value is refused with `BAD_REQUEST`.
 
 
 <a id="nestedatt--node_pools--node_taints"></a>
