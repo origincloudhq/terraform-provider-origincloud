@@ -19,7 +19,6 @@ A group of a cluster's worker nodes, all alike, in one zone of the cluster's reg
 
 - `cluster` (String) The cluster the node pool is in. Its `id`, the full resource name `//kubernetes.origincloudapis.eu/projects/{project}/regions/{region}/clusters/{cluster}`. `project` and `region` must be the ones it is in. Changing it replaces the node pool.
 - `instance_type` (String) Each node's instance type by its full name, `//compute.origincloudapis.eu/instanceTypes/{instance_type}`, such as `//compute.origincloudapis.eu/instanceTypes/gp1.core.2`: one whose `available` is true. Changing it replaces the node pool.
-- `node_count` (Number) How many nodes the pool keeps. 0 keeps the pool without nodes. Lowering it removes nodes; raising it launches more.
 - `project` (String) The project the node pool is in. Changing it replaces the node pool.
 - `region` (String) The region the node pool is in. Changing it replaces the node pool.
 - `subnet` (String) The subnet the nodes' network interfaces are in, by its full name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/subnets/{subnet}`: one in the cluster's project and in the pool's `zone`. Changing it replaces the node pool.
@@ -27,10 +26,16 @@ A group of a cluster's worker nodes, all alike, in one zone of the cluster's reg
 
 ### Optional
 
+- `autoscaling` (Attributes) Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.
+
+Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is. (see [below for nested schema](#nestedatt--autoscaling))
 - `boot_volume_size_gib` (Number) The size of each node's boot volume in GiB, at least 20; 30 when left at 0. A smaller size is refused with `BAD_REQUEST` rather than raised. Changing it replaces the node pool.
 - `kubernetes_version` (String) The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.
 
 An update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to. Left out, it keeps its current value. An upgrade can't be undone and runs one extra node meanwhile. An update waits for it; one that pauses fails the apply with the API's message, which names the node and the cause, while the pool stays `UPDATING` with the new version until it is done. When the cluster is upgraded in the same apply, it is upgraded first and is `RUNNING` before the node pool is.
+- `node_count` (Number) How many nodes the pool keeps. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more.
+
+While `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.
 - `node_labels` (Map of String) The Kubernetes labels every node of the pool carries, such as `workload: batch`, for workloads to select nodes by. Keys and values follow Kubernetes's label syntax; keys under `kubernetes.io/` and `k8s.io/` are Kubernetes's own and refused.
 - `node_taints` (Attributes List) The Kubernetes taints every node of the pool carries, which keep off the workloads that don't tolerate them. Changing it replaces the node pool. (see [below for nested schema](#nestedatt--node_taints))
 - `security_groups` (List of String) The security groups the nodes' network interfaces are in, by their full names, `//network.origincloudapis.eu/projects/{project}/regions/{region}/securityGroups/{security_group}`, in the cluster's project and region and in the subnet's VPC. Left empty, the VPC's default security group when it has one. Changing it replaces the node pool.
@@ -44,6 +49,18 @@ An update to a newer one upgrades the nodes one by one, by one minor version at 
 - `name` (String) The node pool's resource name. Its last segment is the id the platform assigns, `np-{id}`.
 - `state` (String) Where the node pool is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
 - `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. While its nodes can't be launched, the cause and when it is tried again. Empty otherwise.
+
+<a id="nestedatt--autoscaling"></a>
+### Nested Schema for `autoscaling`
+
+Required:
+
+- `max_node_count` (Number) The most nodes the pool keeps, at least `min_node_count`.
+
+Optional:
+
+- `min_node_count` (Number) The fewest nodes the pool keeps, 0 or more.
+
 
 <a id="nestedatt--node_taints"></a>
 ### Nested Schema for `node_taints`

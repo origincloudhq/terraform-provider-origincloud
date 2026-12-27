@@ -30,6 +30,9 @@ Lists a cluster's node pools, oldest first. Needs `kubernetes.node_pool.list` on
 
 Read-Only:
 
+- `autoscaling` (Attributes) Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.
+
+Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is. (see [below for nested schema](#nestedatt--node_pools--autoscaling))
 - `boot_volume_size_gib` (Number) The size of each node's boot volume in GiB, at least 20; 30 when left at 0. A smaller size is refused with `BAD_REQUEST` rather than raised.
 - `create_time` (String) When the node pool was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
@@ -39,7 +42,9 @@ Read-Only:
 
 An update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to.
 - `name` (String) The node pool's resource name. Its last segment is the id the platform assigns, `np-{id}`.
-- `node_count` (Number) How many nodes the pool keeps. 0 keeps the pool without nodes. Lowering it removes nodes; raising it launches more.
+- `node_count` (Number) How many nodes the pool keeps. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more.
+
+While `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.
 - `node_labels` (Map of String) The Kubernetes labels every node of the pool carries, such as `workload: batch`, for workloads to select nodes by. Keys and values follow Kubernetes's label syntax; keys under `kubernetes.io/` and `k8s.io/` are Kubernetes's own and refused.
 - `node_taints` (Attributes List) The Kubernetes taints every node of the pool carries, which keep off the workloads that don't tolerate them. (see [below for nested schema](#nestedatt--node_pools--node_taints))
 - `security_groups` (List of String) The security groups the nodes' network interfaces are in, by their full names, `//network.origincloudapis.eu/projects/{project}/regions/{region}/securityGroups/{security_group}`, in the cluster's project and region and in the subnet's VPC. Left empty, the VPC's default security group when it has one.
@@ -48,6 +53,15 @@ An update to a newer one upgrades the nodes one by one, by one minor version at 
 - `subnet` (String) The subnet the nodes' network interfaces are in, by its full name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/subnets/{subnet}`: one in the cluster's project and in the pool's `zone`.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows. Tags are on the node pool, not on its nodes: they change nothing inside the cluster.
 - `zone` (String) The zone the nodes run in, by its full name, `//location.origincloudapis.eu/zones/{zone}`: one of the cluster's region. A pool's nodes are all in this one zone; spread a cluster's nodes over zones with a pool in each.
+
+<a id="nestedatt--node_pools--autoscaling"></a>
+### Nested Schema for `node_pools.autoscaling`
+
+Read-Only:
+
+- `max_node_count` (Number) The most nodes the pool keeps, at least `min_node_count`.
+- `min_node_count` (Number) The fewest nodes the pool keeps, 0 or more.
+
 
 <a id="nestedatt--node_pools--node_taints"></a>
 ### Nested Schema for `node_pools.node_taints`
