@@ -43,6 +43,7 @@ type nodePoolModel struct {
 	Creator           types.String `tfsdk:"creator"`
 	KubernetesVersion types.String `tfsdk:"kubernetes_version"`
 	Autoscaling       types.Object `tfsdk:"autoscaling"`
+	Upgrade           types.Object `tfsdk:"upgrade"`
 }
 
 func nodePoolSchema() schema.Schema {
@@ -174,7 +175,7 @@ func nodePoolSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"autoscaling": schema.SingleNestedAttribute{
-				MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.\n\nAn update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself.",
+				MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. While the nodes are being upgraded, the count moves once that is done. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.\n\nAn update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself.",
 				Optional:            true,
 				Attributes: map[string]schema.Attribute{
 					"min_node_count": schema.Int64Attribute{
@@ -198,6 +199,16 @@ func nodePoolSchema() schema.Schema {
 						Computed:            true,
 						Validators:          []validator.Int64{framework.Int32()},
 						PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseNonNullStateForUnknown()},
+					},
+				},
+			},
+			"upgrade": schema.SingleNestedAttribute{
+				MarkdownDescription: "Set while the nodes are being upgraded to `kubernetes_version`, also while the upgrade is paused; not set otherwise. During an upgrade the pool may have one node more than its `node_count`, and the cluster autoscaler doesn't scale it: `ResizeNodePool` and `RemoveNodes` are refused with `FAILED_PRECONDITION`.",
+				Computed:            true,
+				Attributes: map[string]schema.Attribute{
+					"state": schema.StringAttribute{
+						MarkdownDescription: "Where the upgrade stands. One of `RUNNING`, `PAUSED`.",
+						Computed:            true,
 					},
 				},
 			},
@@ -265,6 +276,25 @@ func nodePool_AutoscalingToProto(o types.Object) *v1beta1.NodePool_Autoscaling {
 	}
 }
 
+func nodePool_UpgradeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"state": types.StringType,
+	}
+}
+
+func nodePool_UpgradeFromProto(p *v1beta1.NodePool_Upgrade, prior types.Object) types.Object {
+	return types.ObjectValueMust(nodePool_UpgradeAttrTypes(), map[string]attr.Value{
+		"state": types.StringValue(p.GetState().String()),
+	})
+}
+
+func nodePool_UpgradeToProto(o types.Object) *v1beta1.NodePool_Upgrade {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.NodePool_Upgrade{}
+}
+
 func nodePoolToProto(m *nodePoolModel) *v1beta1.NodePool {
 	return &v1beta1.NodePool{
 		Name:              m.Name.ValueString(),
@@ -311,6 +341,7 @@ func nodePoolFromProto(p *v1beta1.NodePool, m *nodePoolModel) error {
 	m.Creator = types.StringValue(p.GetCreator())
 	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
 	m.Autoscaling = framework.Object(p.GetAutoscaling(), m.Autoscaling, nodePool_AutoscalingAttrTypes(), nodePool_AutoscalingFromProto)
+	m.Upgrade = framework.Object(p.GetUpgrade(), types.ObjectNull(nodePool_UpgradeAttrTypes()), nodePool_UpgradeAttrTypes(), nodePool_UpgradeFromProto)
 	return nil
 }
 
@@ -390,6 +421,7 @@ type nodePoolItemModel struct {
 	Creator           types.String `tfsdk:"creator"`
 	KubernetesVersion types.String `tfsdk:"kubernetes_version"`
 	Autoscaling       types.Object `tfsdk:"autoscaling"`
+	Upgrade           types.Object `tfsdk:"upgrade"`
 }
 
 func nodePoolItem_NodeTaintsAttrTypes() map[string]attr.Type {
@@ -443,6 +475,25 @@ func nodePoolItem_AutoscalingToProto(o types.Object) *v1beta1.NodePool_Autoscali
 	return &v1beta1.NodePool_Autoscaling{}
 }
 
+func nodePoolItem_UpgradeAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"state": types.StringType,
+	}
+}
+
+func nodePoolItem_UpgradeFromProto(p *v1beta1.NodePool_Upgrade, prior types.Object) types.Object {
+	return types.ObjectValueMust(nodePoolItem_UpgradeAttrTypes(), map[string]attr.Value{
+		"state": types.StringValue(p.GetState().String()),
+	})
+}
+
+func nodePoolItem_UpgradeToProto(o types.Object) *v1beta1.NodePool_Upgrade {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.NodePool_Upgrade{}
+}
+
 func nodePoolItemFromProto(p *v1beta1.NodePool, m *nodePoolItemModel) error {
 	id, err := framework.FullName("kubernetes", p.GetName())
 	if err != nil {
@@ -465,6 +516,7 @@ func nodePoolItemFromProto(p *v1beta1.NodePool, m *nodePoolItemModel) error {
 	m.Creator = types.StringValue(p.GetCreator())
 	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
 	m.Autoscaling = framework.Object(p.GetAutoscaling(), types.ObjectNull(nodePoolItem_AutoscalingAttrTypes()), nodePoolItem_AutoscalingAttrTypes(), nodePoolItem_AutoscalingFromProto)
+	m.Upgrade = framework.Object(p.GetUpgrade(), types.ObjectNull(nodePoolItem_UpgradeAttrTypes()), nodePoolItem_UpgradeAttrTypes(), nodePoolItem_UpgradeFromProto)
 	return nil
 }
 
@@ -582,7 +634,7 @@ func nodePoolListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"autoscaling": schema1.SingleNestedAttribute{
-							MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.\n\nAn update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself.",
+							MarkdownDescription: "Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.\n\nTurning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. While the nodes are being upgraded, the count moves once that is done. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.\n\nAn update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself.",
 							Computed:            true,
 							Attributes: map[string]schema1.Attribute{
 								"min_node_count": schema1.Int64Attribute{
@@ -599,6 +651,16 @@ func nodePoolListSchema() schema1.Schema {
 								},
 								"scale_down_utilization_threshold_percent": schema1.Int64Attribute{
 									MarkdownDescription: "How little a node must be used to count as unneeded, in percent of its allocatable CPU and memory, 1 to 100: the Pods on it request less than this of each. 50 when not set. Another value is refused with `BAD_REQUEST`.",
+									Computed:            true,
+								},
+							},
+						},
+						"upgrade": schema1.SingleNestedAttribute{
+							MarkdownDescription: "Set while the nodes are being upgraded to `kubernetes_version`, also while the upgrade is paused; not set otherwise. During an upgrade the pool may have one node more than its `node_count`, and the cluster autoscaler doesn't scale it: `ResizeNodePool` and `RemoveNodes` are refused with `FAILED_PRECONDITION`.",
+							Computed:            true,
+							Attributes: map[string]schema1.Attribute{
+								"state": schema1.StringAttribute{
+									MarkdownDescription: "Where the upgrade stands. One of `RUNNING`, `PAUSED`.",
 									Computed:            true,
 								},
 							},

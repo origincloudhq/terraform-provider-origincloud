@@ -28,7 +28,7 @@ A group of a cluster's worker nodes, all alike, in one zone of the cluster's reg
 
 - `autoscaling` (Attributes) Set, the node pool's `node_count` belongs to the cluster autoscaler, which keeps it within this minimum and maximum. Left out, autoscaling is off and the count is yours. A negative value and a minimum above the maximum are refused with `BAD_REQUEST`.
 
-Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.
+Turning it on, or changing the minimum or the maximum, moves a count outside them to the nearest of them, which launches or removes nodes. While the nodes are being upgraded, the count moves once that is done. Turning it off, by an update whose mask names `autoscaling` without a value for it, keeps the count as it is.
 
 An update replaces it whole: name every value you want to keep, as one left out goes back to its default. Changing only when a node is removed changes no node by itself. (see [below for nested schema](#nestedatt--autoscaling))
 - `boot_volume_size_gib` (Number) The size of each node's boot volume in GiB, at least 20; 30 when left at 0. A smaller size is refused with `BAD_REQUEST` rather than raised. Changing it replaces the node pool.
@@ -51,6 +51,7 @@ While `autoscaling` is on, the count is the autoscaler's. It may be left out at 
 - `name` (String) The node pool's resource name. Its last segment is the id the platform assigns, `np-{id}`.
 - `state` (String) Where the node pool is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
 - `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. While its nodes can't be launched, the cause and when it is tried again. Empty otherwise.
+- `upgrade` (Attributes) Set while the nodes are being upgraded to `kubernetes_version`, also while the upgrade is paused; not set otherwise. During an upgrade the pool may have one node more than its `node_count`, and the cluster autoscaler doesn't scale it: `ResizeNodePool` and `RemoveNodes` are refused with `FAILED_PRECONDITION`. (see [below for nested schema](#nestedatt--upgrade))
 
 <a id="nestedatt--autoscaling"></a>
 ### Nested Schema for `autoscaling`
@@ -77,3 +78,11 @@ Required:
 Optional:
 
 - `value` (String) The taint's value; may be empty.
+
+
+<a id="nestedatt--upgrade"></a>
+### Nested Schema for `upgrade`
+
+Read-Only:
+
+- `state` (String) Where the upgrade stands. One of `RUNNING`, `PAUSED`.
