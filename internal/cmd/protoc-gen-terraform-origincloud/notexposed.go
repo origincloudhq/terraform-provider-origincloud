@@ -41,6 +41,7 @@ type notExposed struct {
 
 var typesNotExposed = []notExposed{
 	{"origincloud.compute.v1beta1.InstanceUserData", "only a permission of its own reads it, which origincloud_compute_instance uses where it needs the value, rather than a data source that puts it in the state of every configuration that reads it", false},
+	{"origincloud.compute.v1beta1.InstanceSerialOutput", "what a guest wrote to its serial port, which can hold secrets: only a permission of its own reads it, and it changes at every read; read it with the CLI or the API", true},
 	{"origincloud.objectstorage.v1beta1.BucketVersioning", "a bucket's versioning, which no resource manages yet; read it with the CLI or the API", true},
 }
 
