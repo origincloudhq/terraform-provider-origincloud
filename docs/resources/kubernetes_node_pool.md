@@ -43,7 +43,7 @@ An update to a newer one upgrades the nodes one by one, by one minor version at 
 - `id` (String) The node pool's full resource name, `//kubernetes.origincloudapis.eu/projects/{project}/regions/{region}/clusters/{cluster}/nodePools/{node_pool}`: what an argument that refers to the node pool takes. `name` is the relative name, without the host.
 - `name` (String) The node pool's resource name. Its last segment is the id the platform assigns, `np-{id}`.
 - `state` (String) Where the node pool is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
-- `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. Empty otherwise.
+- `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. While its nodes can't be launched, the cause and when it is tried again. Empty otherwise.
 
 <a id="nestedatt--node_taints"></a>
 ### Nested Schema for `node_taints`
