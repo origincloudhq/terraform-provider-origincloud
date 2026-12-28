@@ -89,7 +89,7 @@ func nodePoolSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"node_count": schema.Int64Attribute{
-				MarkdownDescription: "How many nodes the pool keeps. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more.\n\nWhile `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.",
+				MarkdownDescription: "How many nodes the pool keeps, at most 100; a larger value is refused with `BAD_REQUEST`. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more, a few at a time.\n\nWhile `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.",
 				Optional:            true,
 				Validators:          []validator.Int64{framework.Int32()},
 			},
@@ -184,7 +184,7 @@ func nodePoolSchema() schema.Schema {
 						Validators:          []validator.Int64{framework.Int32()},
 					},
 					"max_node_count": schema.Int64Attribute{
-						MarkdownDescription: "The most nodes the pool keeps, at least `min_node_count`.",
+						MarkdownDescription: "The most nodes the pool keeps, at least `min_node_count` and at most 100. A larger value is refused with `BAD_REQUEST`.",
 						Required:            true,
 						Validators:          []validator.Int64{framework.Int32()},
 					},
@@ -567,7 +567,7 @@ func nodePoolListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"node_count": schema1.Int64Attribute{
-							MarkdownDescription: "How many nodes the pool keeps. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more.\n\nWhile `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.",
+							MarkdownDescription: "How many nodes the pool keeps, at most 100; a larger value is refused with `BAD_REQUEST`. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more, a few at a time.\n\nWhile `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.",
 							Computed:            true,
 						},
 						"subnet": schema1.StringAttribute{
@@ -642,7 +642,7 @@ func nodePoolListSchema() schema1.Schema {
 									Computed:            true,
 								},
 								"max_node_count": schema1.Int64Attribute{
-									MarkdownDescription: "The most nodes the pool keeps, at least `min_node_count`.",
+									MarkdownDescription: "The most nodes the pool keeps, at least `min_node_count` and at most 100. A larger value is refused with `BAD_REQUEST`.",
 									Computed:            true,
 								},
 								"scale_down_unneeded_duration": schema1.StringAttribute{
