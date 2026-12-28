@@ -51,6 +51,7 @@ type instanceModel struct {
 	ImageConfig              types.String `tfsdk:"image_config"`
 	ImageConfigSchemaVersion types.Int64  `tfsdk:"image_config_schema_version"`
 	SerialConsoleEnabled     types.Bool   `tfsdk:"serial_console_enabled"`
+	Owner                    types.String `tfsdk:"owner"`
 	UserData                 types.String `tfsdk:"user_data"`
 	UserDataBase64           types.String `tfsdk:"user_data_base64"`
 }
@@ -316,6 +317,10 @@ func instanceSchema() schema.Schema {
 				MarkdownDescription: "Whether interactive access to the instance's serial console is allowed: a second lock beside the permission to connect, off until it is switched on for the instance. Interactive access isn't available yet; until it is, this changes nothing but the instance's record. Changeable at any time before the instance is terminated, also while it runs, with no restart. False when left unset at launch.",
 				Optional:            true,
 			},
+			"owner": schema.StringAttribute{
+				MarkdownDescription: "The full name of the resource an Origin Cloud service runs the instance for, such as the database it is a server of, `//database.origincloudapis.eu/projects/{project}/regions/{region}/databases/{database}`. Empty for every instance a service doesn't run. Set by LaunchInstance, and never changed.",
+				Computed:            true,
+			},
 			"user_data": schema.StringAttribute{
 				MarkdownDescription: "Data cloud-init reads at the instance's first boot, served to it as its NoCloud `user-data`: at most 16 KiB (16384 bytes) once decoded, base64 in JSON. Any format cloud-init accepts: a `#cloud-config` document, a script starting with `#!`, a MIME multipart archive, or any of them gzip-compressed; nothing but the size is checked. cloud-init merges it over the platform's own configuration, which creates `login_user` with the key pair, so a `users` list of its own replaces that user. Anyone on the instance can read it, so it is no place for a secret. It is kept with the instance and the template version, and no response returns it. Left empty, the instance gets none. Set as text, sent as its UTF-8 bytes; `user_data_base64` sets it as base64 instead, and only one of them may be set. At most 16384 bytes once decoded. Sensitive: it doesn't show in plan output. The API never returns it: the state keeps the configured value, and an imported instance has it only if the caller holds the permission to read it, which `GetInstanceUserData` needs. Changing it replaces the instance, unless its `state` is `STOPPED`: then it is changed in place.",
 				Optional:            true,
@@ -535,6 +540,7 @@ func instanceFromProto(p *v1beta1.Instance, m *instanceModel) error {
 	m.ImageConfig = framework.Struct(p.GetImageConfig(), m.ImageConfig)
 	m.ImageConfigSchemaVersion = types.Int64Value(int64(p.GetImageConfigSchemaVersion()))
 	m.SerialConsoleEnabled = framework.Optional(m.SerialConsoleEnabled, types.BoolValue(p.GetSerialConsoleEnabled()), !p.GetSerialConsoleEnabled())
+	m.Owner = types.StringValue(p.GetOwner())
 	return nil
 }
 
@@ -659,6 +665,7 @@ type instanceItemModel struct {
 	ImageConfig              types.String `tfsdk:"image_config"`
 	ImageConfigSchemaVersion types.Int64  `tfsdk:"image_config_schema_version"`
 	SerialConsoleEnabled     types.Bool   `tfsdk:"serial_console_enabled"`
+	Owner                    types.String `tfsdk:"owner"`
 }
 
 func instanceItem_BootVolumeAttrTypes() map[string]attr.Type {
@@ -829,6 +836,7 @@ func instanceItemFromProto(p *v1beta1.Instance, m *instanceItemModel) error {
 	m.ImageConfig = framework.Struct(p.GetImageConfig(), types.StringNull())
 	m.ImageConfigSchemaVersion = types.Int64Value(int64(p.GetImageConfigSchemaVersion()))
 	m.SerialConsoleEnabled = types.BoolValue(p.GetSerialConsoleEnabled())
+	m.Owner = types.StringValue(p.GetOwner())
 	return nil
 }
 
@@ -1048,6 +1056,10 @@ func instanceListSchema() schema1.Schema {
 						},
 						"serial_console_enabled": schema1.BoolAttribute{
 							MarkdownDescription: "Whether interactive access to the instance's serial console is allowed: a second lock beside the permission to connect, off until it is switched on for the instance. Interactive access isn't available yet; until it is, this changes nothing but the instance's record. Changeable at any time before the instance is terminated, also while it runs, with no restart. False when left unset at launch.",
+							Computed:            true,
+						},
+						"owner": schema1.StringAttribute{
+							MarkdownDescription: "The full name of the resource an Origin Cloud service runs the instance for, such as the database it is a server of, `//database.origincloudapis.eu/projects/{project}/regions/{region}/databases/{database}`. Empty for every instance a service doesn't run. Set by LaunchInstance, and never changed.",
 							Computed:            true,
 						},
 					},
