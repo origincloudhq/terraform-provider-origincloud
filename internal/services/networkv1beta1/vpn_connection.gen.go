@@ -84,7 +84,7 @@ func vpnConnectionSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"remote_prefixes": schema.ListAttribute{
-				MarkdownDescription: "The prefixes behind the far end that the tunnel carries traffic to, 1 to 20, each in CIDR notation with no bits set past its length, such as `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's IPv4 range, another prefix of the list, or a prefix of another connection of any VPN gateway of the VPC, and may not be the default route (an all-zero address with prefix length 0) or either half of it (the lower or the upper half of the IPv4 space, prefix length 1), which the VPC's internet routing holds.",
+				MarkdownDescription: "The prefixes behind the far end that the tunnel carries traffic to, 1 to 20, each in CIDR notation with no bits set past its length, such as `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's IPv4 range, another prefix of the list, or a prefix of another connection of any VPN gateway of the VPC, and may not be the default route (an all-zero address with prefix length 0) or either half of it (the lower or the upper half of the IPv4 space, prefix length 1), which the VPC's internet routing holds. Nor may it be, or lie in, the range reserved for the platform's own services; a wider prefix may hold it.",
 				Required:            true,
 				ElementType:         types.StringType,
 				Validators:          []validator.List{framework.ElementCheck{}},
@@ -337,7 +337,7 @@ func vpnConnectionListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"remote_prefixes": schema1.ListAttribute{
-							MarkdownDescription: "The prefixes behind the far end that the tunnel carries traffic to, 1 to 20, each in CIDR notation with no bits set past its length, such as `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's IPv4 range, another prefix of the list, or a prefix of another connection of any VPN gateway of the VPC, and may not be the default route (an all-zero address with prefix length 0) or either half of it (the lower or the upper half of the IPv4 space, prefix length 1), which the VPC's internet routing holds.",
+							MarkdownDescription: "The prefixes behind the far end that the tunnel carries traffic to, 1 to 20, each in CIDR notation with no bits set past its length, such as `198.51.100.0/24`. Only IPv4 prefixes are supported so far: an IPv6 prefix is refused with `INVALID_ARGUMENT`. A prefix may not overlap the VPC's IPv4 range, another prefix of the list, or a prefix of another connection of any VPN gateway of the VPC, and may not be the default route (an all-zero address with prefix length 0) or either half of it (the lower or the upper half of the IPv4 space, prefix length 1), which the VPC's internet routing holds. Nor may it be, or lie in, the range reserved for the platform's own services; a wider prefix may hold it.",
 							Computed:            true,
 							ElementType:         types.StringType,
 						},

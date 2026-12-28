@@ -66,7 +66,7 @@ func vpcSchema() schema.Schema {
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
 			},
 			"ipv6_cidr_block": schema.StringAttribute{
-				MarkdownDescription: "The private IPv6 range, unique local space (RFC 4193) from `/48` to `/60`, overlapping none of the organization's other VPCs. A globally routable `/56` from the zone's pool when left empty. Each subnet gets a range 16 bits longer: a `/64` of a `/48`, a `/72` of a `/56`. Changing it replaces the vpc.",
+				MarkdownDescription: "The private IPv6 range, unique local space (RFC 4193) from `/48` to `/60`, overlapping none of the organization's other VPCs, nor the range reserved for the platform's own services. A globally routable `/56` from the zone's pool when left empty. Each subnet gets a range 16 bits longer: a `/64` of a `/48`, a `/72` of a `/56`. Changing it replaces the vpc.",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplaceIfConfigured()},
@@ -261,7 +261,7 @@ func vpcListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"ipv6_cidr_block": schema1.StringAttribute{
-							MarkdownDescription: "The private IPv6 range, unique local space (RFC 4193) from `/48` to `/60`, overlapping none of the organization's other VPCs. A globally routable `/56` from the zone's pool when left empty. Each subnet gets a range 16 bits longer: a `/64` of a `/48`, a `/72` of a `/56`.",
+							MarkdownDescription: "The private IPv6 range, unique local space (RFC 4193) from `/48` to `/60`, overlapping none of the organization's other VPCs, nor the range reserved for the platform's own services. A globally routable `/56` from the zone's pool when left empty. Each subnet gets a range 16 bits longer: a `/64` of a `/48`, a `/72` of a `/56`.",
 							Computed:            true,
 						},
 						"subnet_ipv4_prefix_length": schema1.Int64Attribute{

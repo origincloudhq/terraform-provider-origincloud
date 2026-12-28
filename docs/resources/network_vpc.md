@@ -23,7 +23,7 @@ A private network in one region.
 ### Optional
 
 - `ipv4_cidr_block` (String) The private IPv4 range (RFC 1918), from `/16` to `/28`. A free `/16` of the `172.16` private block when left empty. Subnets are carved from it in equal sizes. Changing it replaces the vpc.
-- `ipv6_cidr_block` (String) The private IPv6 range, unique local space (RFC 4193) from `/48` to `/60`, overlapping none of the organization's other VPCs. A globally routable `/56` from the zone's pool when left empty. Each subnet gets a range 16 bits longer: a `/64` of a `/48`, a `/72` of a `/56`. Changing it replaces the vpc.
+- `ipv6_cidr_block` (String) The private IPv6 range, unique local space (RFC 4193) from `/48` to `/60`, overlapping none of the organization's other VPCs, nor the range reserved for the platform's own services. A globally routable `/56` from the zone's pool when left empty. Each subnet gets a range 16 bits longer: a `/64` of a `/48`, a `/72` of a `/56`. Changing it replaces the vpc.
 - `tags` (Map of String) Labels of your own, at most 50. The `origin:name` tag is the name the console shows.
 
 ### Read-Only
