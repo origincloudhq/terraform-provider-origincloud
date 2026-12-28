@@ -44,7 +44,7 @@ An update replaces it whole: name every value you want to keep, as one left out 
 
 An update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to.
 - `name` (String) The node pool's resource name. Its last segment is the id the platform assigns, `np-{id}`.
-- `node_count` (Number) How many nodes the pool keeps. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more.
+- `node_count` (Number) How many nodes the pool keeps, at most 100; a larger value is refused with `BAD_REQUEST`. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more, a few at a time.
 
 While `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.
 - `node_labels` (Map of String) The Kubernetes labels every node of the pool carries, such as `workload: batch`, for workloads to select nodes by. Keys and values follow Kubernetes's label syntax; keys under `kubernetes.io/` and `k8s.io/` are Kubernetes's own and refused.
@@ -62,7 +62,7 @@ While `autoscaling` is on, the count is the autoscaler's. It may be left out at 
 
 Read-Only:
 
-- `max_node_count` (Number) The most nodes the pool keeps, at least `min_node_count`.
+- `max_node_count` (Number) The most nodes the pool keeps, at least `min_node_count` and at most 100. A larger value is refused with `BAD_REQUEST`.
 - `min_node_count` (Number) The fewest nodes the pool keeps, 0 or more.
 - `scale_down_unneeded_duration` (String) How long a node must be unneeded before the autoscaler removes it, in whole seconds from 1 minute to 24 hours. 10 minutes when not set. Another value is refused with `BAD_REQUEST`. A duration in seconds, such as `90s` or `1.5s`.
 - `scale_down_utilization_threshold_percent` (Number) How little a node must be used to count as unneeded, in percent of its allocatable CPU and memory, 1 to 100: the Pods on it request less than this of each. 50 when not set. Another value is refused with `BAD_REQUEST`.

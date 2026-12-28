@@ -35,7 +35,7 @@ An update replaces it whole: name every value you want to keep, as one left out 
 - `kubernetes_version` (String) The Kubernetes minor version the nodes run, `{major}.{minor}` such as `1.31`: the cluster's `kubernetes_version`, or the minor version before it. The cluster's when left empty at creation. It must be one the region supports; a create with another is refused with `BAD_REQUEST`, and one that is newer than the cluster's, or more than one minor version older, with `FAILED_PRECONDITION`.
 
 An update to a newer one upgrades the nodes one by one, by one minor version at a time and up to the cluster's; an older one, one newer than the cluster's and one that skips a minor version are refused with `FAILED_PRECONDITION`. While the nodes are upgraded, this is the version they are upgraded to. Left out, it keeps its current value. An upgrade can't be undone and runs one extra node meanwhile. An update waits for it; one that pauses fails the apply with the API's message, which names the node and the cause, while the pool stays `UPDATING` with the new version until it is done. When the cluster is upgraded in the same apply, it is upgraded first and is `RUNNING` before the node pool is.
-- `node_count` (Number) How many nodes the pool keeps. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more.
+- `node_count` (Number) How many nodes the pool keeps, at most 100; a larger value is refused with `BAD_REQUEST`. 0, or left out, keeps the pool without nodes. Lowering it removes nodes; raising it launches more, a few at a time.
 
 While `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.
 - `node_labels` (Map of String) The Kubernetes labels every node of the pool carries, such as `workload: batch`, for workloads to select nodes by. Keys and values follow Kubernetes's label syntax; keys under `kubernetes.io/` and `k8s.io/` are Kubernetes's own and refused.
@@ -58,7 +58,7 @@ While `autoscaling` is on, the count is the autoscaler's. It may be left out at 
 
 Required:
 
-- `max_node_count` (Number) The most nodes the pool keeps, at least `min_node_count`.
+- `max_node_count` (Number) The most nodes the pool keeps, at least `min_node_count` and at most 100. A larger value is refused with `BAD_REQUEST`.
 
 Optional:
 
