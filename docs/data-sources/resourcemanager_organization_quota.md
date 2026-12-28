@@ -22,6 +22,9 @@ An organization's quota: the most of each kind of resource its projects may hold
 ### Read-Only
 
 - `id` (String) The organization quota's full resource name, `//resourcemanager.origincloudapis.eu/organizations/{organization}/quota`: what an argument that refers to the organization quota takes. `name` is the relative name, without the host.
+- `max_database_storage_gib` (Number) The most GiB of managed databases' storage, summed over all their nodes: a database with a standby counts twice. Checked for each region on its own.
+- `max_database_vcpu` (Number) The most vCPUs of managed databases, summed over all their nodes: a database with a standby counts twice. Checked for each region on its own.
+- `max_databases` (Number) The most managed databases, in every state until they are gone. Checked for each region on its own.
 - `max_hosted_zones` (Number) The most DNS hosted zones, including those not yet verified.
 - `max_instances` (Number) The most instances that aren't terminated.
 - `max_public_ips` (Number) The most floating IPs.

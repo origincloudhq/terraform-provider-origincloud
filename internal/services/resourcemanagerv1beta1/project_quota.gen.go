@@ -20,17 +20,20 @@ import (
 
 // projectQuotaModel is origincloud_resourcemanager_project_quota's state.
 type projectQuotaModel struct {
-	ID             types.String `tfsdk:"id"`
-	Project        types.String `tfsdk:"project"`
-	Name           types.String `tfsdk:"name"`
-	MaxInstances   types.Int64  `tfsdk:"max_instances"`
-	MaxVcpu        types.Int64  `tfsdk:"max_vcpu"`
-	MaxVolumeGib   types.Int64  `tfsdk:"max_volume_gib"`
-	MaxVpcs        types.Int64  `tfsdk:"max_vpcs"`
-	MaxPublicIps   types.Int64  `tfsdk:"max_public_ips"`
-	MaxHostedZones types.Int64  `tfsdk:"max_hosted_zones"`
-	MaxRecordSets  types.Int64  `tfsdk:"max_record_sets"`
-	Usage          types.Object `tfsdk:"usage"`
+	ID                    types.String `tfsdk:"id"`
+	Project               types.String `tfsdk:"project"`
+	Name                  types.String `tfsdk:"name"`
+	MaxInstances          types.Int64  `tfsdk:"max_instances"`
+	MaxVcpu               types.Int64  `tfsdk:"max_vcpu"`
+	MaxVolumeGib          types.Int64  `tfsdk:"max_volume_gib"`
+	MaxVpcs               types.Int64  `tfsdk:"max_vpcs"`
+	MaxPublicIps          types.Int64  `tfsdk:"max_public_ips"`
+	MaxHostedZones        types.Int64  `tfsdk:"max_hosted_zones"`
+	MaxRecordSets         types.Int64  `tfsdk:"max_record_sets"`
+	MaxDatabases          types.Int64  `tfsdk:"max_databases"`
+	MaxDatabaseVcpu       types.Int64  `tfsdk:"max_database_vcpu"`
+	MaxDatabaseStorageGib types.Int64  `tfsdk:"max_database_storage_gib"`
+	Usage                 types.Object `tfsdk:"usage"`
 }
 
 func projectQuotaSchema() schema.Schema {
@@ -90,6 +93,24 @@ func projectQuotaSchema() schema.Schema {
 			},
 			"max_record_sets": schema.Int64Attribute{
 				MarkdownDescription: "The most DNS record sets, summed over the project's hosted zones; unset means no budget. Left out, Terraform doesn't manage it, and it keeps its current value; removed from the configuration once set, it is unset. See the field's description for what unset means.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+			},
+			"max_databases": schema.Int64Attribute{
+				MarkdownDescription: "The most managed databases, in every state until they are gone; unset means no budget. Checked for each region on its own. Left out, Terraform doesn't manage it, and it keeps its current value; removed from the configuration once set, it is unset. See the field's description for what unset means.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+			},
+			"max_database_vcpu": schema.Int64Attribute{
+				MarkdownDescription: "The most vCPUs of managed databases, summed over all their nodes: a database with a standby counts twice; unset means no budget. Checked for each region on its own. Left out, Terraform doesn't manage it, and it keeps its current value; removed from the configuration once set, it is unset. See the field's description for what unset means.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+			},
+			"max_database_storage_gib": schema.Int64Attribute{
+				MarkdownDescription: "The most GiB of managed databases' storage, summed over all their nodes: a database with a standby counts twice; unset means no budget. Checked for each region on its own. Left out, Terraform doesn't manage it, and it keeps its current value; removed from the configuration once set, it is unset. See the field's description for what unset means.",
 				Optional:            true,
 				Computed:            true,
 				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
@@ -168,14 +189,17 @@ func projectQuota_UsageToProto(o types.Object) *v1beta1.QuotaUsage {
 
 func projectQuotaToProto(m *projectQuotaModel) *v1beta1.ProjectQuota {
 	return &v1beta1.ProjectQuota{
-		Name:           m.Name.ValueString(),
-		MaxInstances:   framework.Int64Ptr(m.MaxInstances),
-		MaxVcpu:        framework.Int64Ptr(m.MaxVcpu),
-		MaxVolumeGib:   framework.Int64Ptr(m.MaxVolumeGib),
-		MaxVpcs:        framework.Int64Ptr(m.MaxVpcs),
-		MaxPublicIps:   framework.Int64Ptr(m.MaxPublicIps),
-		MaxHostedZones: framework.Int64Ptr(m.MaxHostedZones),
-		MaxRecordSets:  framework.Int64Ptr(m.MaxRecordSets),
+		Name:                  m.Name.ValueString(),
+		MaxInstances:          framework.Int64Ptr(m.MaxInstances),
+		MaxVcpu:               framework.Int64Ptr(m.MaxVcpu),
+		MaxVolumeGib:          framework.Int64Ptr(m.MaxVolumeGib),
+		MaxVpcs:               framework.Int64Ptr(m.MaxVpcs),
+		MaxPublicIps:          framework.Int64Ptr(m.MaxPublicIps),
+		MaxHostedZones:        framework.Int64Ptr(m.MaxHostedZones),
+		MaxRecordSets:         framework.Int64Ptr(m.MaxRecordSets),
+		MaxDatabases:          framework.Int64Ptr(m.MaxDatabases),
+		MaxDatabaseVcpu:       framework.Int64Ptr(m.MaxDatabaseVcpu),
+		MaxDatabaseStorageGib: framework.Int64Ptr(m.MaxDatabaseStorageGib),
 	}
 }
 
@@ -198,6 +222,9 @@ func projectQuotaFromProto(p *v1beta1.ProjectQuota, m *projectQuotaModel) error 
 	m.MaxPublicIps = framework.PresentInt64(p.MaxPublicIps)
 	m.MaxHostedZones = framework.PresentInt64(p.MaxHostedZones)
 	m.MaxRecordSets = framework.PresentInt64(p.MaxRecordSets)
+	m.MaxDatabases = framework.PresentInt64(p.MaxDatabases)
+	m.MaxDatabaseVcpu = framework.PresentInt64(p.MaxDatabaseVcpu)
+	m.MaxDatabaseStorageGib = framework.PresentInt64(p.MaxDatabaseStorageGib)
 	m.Usage = framework.Object(p.GetUsage(), types.ObjectNull(projectQuota_UsageAttrTypes()), projectQuota_UsageAttrTypes(), projectQuota_UsageFromProto)
 	return nil
 }
@@ -234,6 +261,15 @@ func projectQuotaResource() framework.ResourceSpec[projectQuotaModel, *v1beta1.P
 			if !plan.MaxRecordSets.Equal(state.MaxRecordSets) {
 				mask = append(mask, "max_record_sets")
 			}
+			if !plan.MaxDatabases.Equal(state.MaxDatabases) {
+				mask = append(mask, "max_databases")
+			}
+			if !plan.MaxDatabaseVcpu.Equal(state.MaxDatabaseVcpu) {
+				mask = append(mask, "max_database_vcpu")
+			}
+			if !plan.MaxDatabaseStorageGib.Equal(state.MaxDatabaseStorageGib) {
+				mask = append(mask, "max_database_storage_gib")
+			}
 			return mask
 		},
 		CreateSync: func(ctx context.Context, client *core.Client, plan *projectQuotaModel) (*v1beta1.ProjectQuota, error) {
@@ -260,6 +296,15 @@ func projectQuotaResource() framework.ResourceSpec[projectQuotaModel, *v1beta1.P
 			}
 			if framework.IsSet(plan.MaxRecordSets) {
 				mask = append(mask, "max_record_sets")
+			}
+			if framework.IsSet(plan.MaxDatabases) {
+				mask = append(mask, "max_databases")
+			}
+			if framework.IsSet(plan.MaxDatabaseVcpu) {
+				mask = append(mask, "max_database_vcpu")
+			}
+			if framework.IsSet(plan.MaxDatabaseStorageGib) {
+				mask = append(mask, "max_database_storage_gib")
 			}
 			if len(mask) == 0 {
 				return v1beta1.NewProjectClient(client).GetProjectQuota(ctx, &v1beta1.GetProjectQuotaRequest{Name: resource.Name})
@@ -289,6 +334,15 @@ func projectQuotaResource() framework.ResourceSpec[projectQuotaModel, *v1beta1.P
 			if !config.MaxRecordSets.IsNull() {
 				fields = append(fields, "max_record_sets")
 			}
+			if !config.MaxDatabases.IsNull() {
+				fields = append(fields, "max_databases")
+			}
+			if !config.MaxDatabaseVcpu.IsNull() {
+				fields = append(fields, "max_database_vcpu")
+			}
+			if !config.MaxDatabaseStorageGib.IsNull() {
+				fields = append(fields, "max_database_storage_gib")
+			}
 			return fields
 		},
 		Release: func(plan, config *projectQuotaModel, owned []string) {
@@ -312,6 +366,15 @@ func projectQuotaResource() framework.ResourceSpec[projectQuotaModel, *v1beta1.P
 			}
 			if config.MaxRecordSets.IsNull() && slices.Contains(owned, "max_record_sets") {
 				plan.MaxRecordSets = types.Int64Unknown()
+			}
+			if config.MaxDatabases.IsNull() && slices.Contains(owned, "max_databases") {
+				plan.MaxDatabases = types.Int64Unknown()
+			}
+			if config.MaxDatabaseVcpu.IsNull() && slices.Contains(owned, "max_database_vcpu") {
+				plan.MaxDatabaseVcpu = types.Int64Unknown()
+			}
+			if config.MaxDatabaseStorageGib.IsNull() && slices.Contains(owned, "max_database_storage_gib") {
+				plan.MaxDatabaseStorageGib = types.Int64Unknown()
 			}
 		},
 		Clear: func(ctx context.Context, client *core.Client, name string, fields []string) error {
