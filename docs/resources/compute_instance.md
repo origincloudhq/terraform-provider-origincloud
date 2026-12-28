@@ -105,6 +105,7 @@ resource "origincloud_compute_instance" "with_user_data" {
 - `image_config_schema_version` (Number) The version of the image family's configuration schema `image_config` was checked against: the one the instance's image implements. 0 for an instance launched without a block.
 - `interface_addresses` (Attributes List) Each network interface's private addresses, in the order of `network_interfaces`; an interface not attached yet has none. (see [below for nested schema](#nestedatt--interface_addresses))
 - `name` (String) The instance's resource name.
+- `owner` (String) The full name of the resource an Origin Cloud service runs the instance for, such as the database it is a server of, `//database.origincloudapis.eu/projects/{project}/regions/{region}/databases/{database}`. Empty for every instance a service doesn't run. Set by LaunchInstance, and never changed.
 - `state` (String) Where the instance is in its lifecycle. One of `INITIALIZING`, `PENDING`, `RUNNING`, `STOPPING`, `STOPPED`, `SHUTTING_DOWN`, `TERMINATED`, `FAILED`.
 - `state_reason` (String) Why the instance is `FAILED`, or why a `STOPPED` instance went down when the machine it ran on failed; empty otherwise.
 
