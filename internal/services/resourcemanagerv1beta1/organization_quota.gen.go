@@ -15,16 +15,19 @@ import (
 
 // organizationQuotaModel is origincloud_resourcemanager_organization_quota's state.
 type organizationQuotaModel struct {
-	ID             types.String `tfsdk:"id"`
-	Name           types.String `tfsdk:"name"`
-	MaxInstances   types.Int64  `tfsdk:"max_instances"`
-	MaxVcpu        types.Int64  `tfsdk:"max_vcpu"`
-	MaxVolumeGib   types.Int64  `tfsdk:"max_volume_gib"`
-	MaxVpcs        types.Int64  `tfsdk:"max_vpcs"`
-	MaxPublicIps   types.Int64  `tfsdk:"max_public_ips"`
-	MaxHostedZones types.Int64  `tfsdk:"max_hosted_zones"`
-	MaxRecordSets  types.Int64  `tfsdk:"max_record_sets"`
-	Usage          types.Object `tfsdk:"usage"`
+	ID                    types.String `tfsdk:"id"`
+	Name                  types.String `tfsdk:"name"`
+	MaxInstances          types.Int64  `tfsdk:"max_instances"`
+	MaxVcpu               types.Int64  `tfsdk:"max_vcpu"`
+	MaxVolumeGib          types.Int64  `tfsdk:"max_volume_gib"`
+	MaxVpcs               types.Int64  `tfsdk:"max_vpcs"`
+	MaxPublicIps          types.Int64  `tfsdk:"max_public_ips"`
+	MaxHostedZones        types.Int64  `tfsdk:"max_hosted_zones"`
+	MaxRecordSets         types.Int64  `tfsdk:"max_record_sets"`
+	MaxDatabases          types.Int64  `tfsdk:"max_databases"`
+	MaxDatabaseVcpu       types.Int64  `tfsdk:"max_database_vcpu"`
+	MaxDatabaseStorageGib types.Int64  `tfsdk:"max_database_storage_gib"`
+	Usage                 types.Object `tfsdk:"usage"`
 }
 
 func organizationQuotaSchema() schema.Schema {
@@ -65,6 +68,18 @@ func organizationQuotaSchema() schema.Schema {
 			},
 			"max_record_sets": schema.Int64Attribute{
 				MarkdownDescription: "The most DNS record sets, summed over every hosted zone.",
+				Computed:            true,
+			},
+			"max_databases": schema.Int64Attribute{
+				MarkdownDescription: "The most managed databases, in every state until they are gone. Checked for each region on its own.",
+				Computed:            true,
+			},
+			"max_database_vcpu": schema.Int64Attribute{
+				MarkdownDescription: "The most vCPUs of managed databases, summed over all their nodes: a database with a standby counts twice. Checked for each region on its own.",
+				Computed:            true,
+			},
+			"max_database_storage_gib": schema.Int64Attribute{
+				MarkdownDescription: "The most GiB of managed databases' storage, summed over all their nodes: a database with a standby counts twice. Checked for each region on its own.",
 				Computed:            true,
 			},
 			"usage": schema.SingleNestedAttribute{
@@ -153,6 +168,9 @@ func organizationQuotaFromProto(p *v1beta1.OrganizationQuota, m *organizationQuo
 	m.MaxPublicIps = types.Int64Value(int64(p.GetMaxPublicIps()))
 	m.MaxHostedZones = types.Int64Value(int64(p.GetMaxHostedZones()))
 	m.MaxRecordSets = types.Int64Value(int64(p.GetMaxRecordSets()))
+	m.MaxDatabases = types.Int64Value(int64(p.GetMaxDatabases()))
+	m.MaxDatabaseVcpu = types.Int64Value(int64(p.GetMaxDatabaseVcpu()))
+	m.MaxDatabaseStorageGib = types.Int64Value(int64(p.GetMaxDatabaseStorageGib()))
 	m.Usage = framework.Object(p.GetUsage(), types.ObjectNull(organizationQuota_UsageAttrTypes()), organizationQuota_UsageAttrTypes(), organizationQuota_UsageFromProto)
 	return nil
 }
