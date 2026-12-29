@@ -16,6 +16,7 @@ func Resources() []func() resource.Resource {
 		framework.NewResource(launchTemplateResource()),
 		framework.NewResource(instanceResource()),
 		framework.NewResource(keyPairResource()),
+		framework.NewResource(networkInterfaceAttachmentResource()),
 		framework.NewResource(placementGroupResource()),
 		framework.NewResource(volumeAttachmentResource()),
 	}
@@ -35,7 +36,6 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(launchTemplateListDataSource()),
 		framework.NewListDataSource(instanceListDataSource()),
 		framework.NewListDataSource(keyPairListDataSource()),
-		framework.NewDataSource(networkInterfaceAttachmentDataSource()),
 		framework.NewListDataSource(networkInterfaceAttachmentListDataSource()),
 		framework.NewListDataSource(placementGroupListDataSource()),
 		framework.NewDataSource(publicImageDataSource()),
