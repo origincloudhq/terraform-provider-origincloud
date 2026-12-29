@@ -23,6 +23,8 @@ func DataSources() []func() datasource.DataSource {
 	return []func() datasource.DataSource{
 		framework.NewDataSource(auditLogEntryDataSource()),
 		framework.NewListDataSource(auditLogEntryListDataSource()),
+		framework.NewDataSource(conditionKeyDataSource()),
+		framework.NewListDataSource(conditionKeyListDataSource()),
 		framework.NewDataSource(federatedCredentialByNameDataSource()),
 		framework.NewListDataSource(federatedCredentialListDataSource()),
 		framework.NewDataSource(hmacKeyDataSource()),
