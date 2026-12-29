@@ -14,13 +14,14 @@ import (
 
 // permissionModel is origincloud_iam_permission's state.
 type permissionModel struct {
-	ID           types.String `tfsdk:"id"`
-	Name         types.String `tfsdk:"name"`
-	Service      types.String `tfsdk:"service"`
-	ResourceType types.String `tfsdk:"resource_type"`
-	Action       types.String `tfsdk:"action"`
-	Title        types.String `tfsdk:"title"`
-	Description  types.String `tfsdk:"description"`
+	ID            types.String `tfsdk:"id"`
+	Name          types.String `tfsdk:"name"`
+	Service       types.String `tfsdk:"service"`
+	ResourceType  types.String `tfsdk:"resource_type"`
+	Action        types.String `tfsdk:"action"`
+	Title         types.String `tfsdk:"title"`
+	Description   types.String `tfsdk:"description"`
+	ConditionKeys types.List   `tfsdk:"condition_keys"`
 }
 
 func permissionSchema() schema.Schema {
@@ -55,6 +56,11 @@ func permissionSchema() schema.Schema {
 				MarkdownDescription: "One sentence on what holding it lets you do, and any consequence its name doesn't show, such as that reading an instance's user data can reveal the secrets passed in it.",
 				Computed:            true,
 			},
+			"condition_keys": schema.ListAttribute{
+				MarkdownDescription: "The condition keys that a call needing this permission can have a value for, such as `compute.instance`, the instance that a network interface is attached to. A condition on a role binding can compare them, and `TestIamPermissionsRequest.context` can give them a value. ListConditionKeys says what each is. The keys that every call has, `request.time` among them, aren't listed here. Empty for a permission without a key of its own.",
+				Computed:            true,
+				ElementType:         types.StringType,
+			},
 		},
 	}
 }
@@ -71,6 +77,7 @@ func permissionFromProto(p *v1beta1.Permission, m *permissionModel) error {
 	m.Action = types.StringValue(p.GetAction())
 	m.Title = types.StringValue(p.GetTitle())
 	m.Description = types.StringValue(p.GetDescription())
+	m.ConditionKeys = framework.StringList(p.GetConditionKeys())
 	return nil
 }
 
@@ -127,6 +134,11 @@ func permissionListSchema() schema.Schema {
 						"description": schema.StringAttribute{
 							MarkdownDescription: "One sentence on what holding it lets you do, and any consequence its name doesn't show, such as that reading an instance's user data can reveal the secrets passed in it.",
 							Computed:            true,
+						},
+						"condition_keys": schema.ListAttribute{
+							MarkdownDescription: "The condition keys that a call needing this permission can have a value for, such as `compute.instance`, the instance that a network interface is attached to. A condition on a role binding can compare them, and `TestIamPermissionsRequest.context` can give them a value. ListConditionKeys says what each is. The keys that every call has, `request.time` among them, aren't listed here. Empty for a permission without a key of its own.",
+							Computed:            true,
+							ElementType:         types.StringType,
 						},
 					},
 				},

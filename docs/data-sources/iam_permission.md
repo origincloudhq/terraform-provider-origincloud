@@ -22,6 +22,7 @@ One action on one kind of resource, which a role grants.
 ### Read-Only
 
 - `action` (String) The action it allows, such as `create`.
+- `condition_keys` (List of String) The condition keys that a call needing this permission can have a value for, such as `compute.instance`, the instance that a network interface is attached to. A condition on a role binding can compare them, and `TestIamPermissionsRequest.context` can give them a value. ListConditionKeys says what each is. The keys that every call has, `request.time` among them, aren't listed here. Empty for a permission without a key of its own.
 - `description` (String) One sentence on what holding it lets you do, and any consequence its name doesn't show, such as that reading an instance's user data can reveal the secrets passed in it.
 - `id` (String) The permission's full resource name, `//iam.origincloudapis.eu/permissions/{permission}`: what an argument that refers to the permission takes. `name` is the relative name, without the host.
 - `resource_type` (String) The kind of resource it applies to, such as `volume`.
