@@ -44,6 +44,7 @@ type nodePoolModel struct {
 	KubernetesVersion types.String `tfsdk:"kubernetes_version"`
 	Autoscaling       types.Object `tfsdk:"autoscaling"`
 	Upgrade           types.Object `tfsdk:"upgrade"`
+	Nodes             types.List   `tfsdk:"nodes"`
 }
 
 func nodePoolSchema() schema.Schema {
@@ -212,6 +213,22 @@ func nodePoolSchema() schema.Schema {
 					},
 				},
 			},
+			"nodes": schema.ListNestedAttribute{
+				MarkdownDescription: "The node pool's nodes, the first launched first. Reading them needs no permission on the instances. A node is listed from when its instance has a name until the instance is gone, so there may be fewer than `node_count` while nodes are launched, and more while some are removed.\n\nA node that `RemoveNodes` or the node pool's deletion chose is `REMOVING` at once. Any other change of an instance shows once the platform next looks: within seconds while the node pool is `PROVISIONING`, `UPDATING` or `DELETING`, and within about a minute while it is `RUNNING` or its upgrade is paused. While the platform can't read the instances, and in a `FAILED` node pool, the nodes are as they were last seen.",
+				Computed:            true,
+				NestedObject: schema.NestedAttributeObject{
+					Attributes: map[string]schema.Attribute{
+						"instance": schema.StringAttribute{
+							MarkdownDescription: "The node's instance, by its full name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`, as `RemoveNodes` takes it.",
+							Computed:            true,
+						},
+						"state": schema.StringAttribute{
+							MarkdownDescription: "Where the node stands. One of `PROVISIONING`, `RUNNING`, `STOPPED`, `REMOVING`, `FAILED`.",
+							Computed:            true,
+						},
+					},
+				},
+			},
 		},
 	}
 }
@@ -295,6 +312,27 @@ func nodePool_UpgradeToProto(o types.Object) *v1beta1.NodePool_Upgrade {
 	return &v1beta1.NodePool_Upgrade{}
 }
 
+func nodePool_NodesAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"instance": types.StringType,
+		"state":    types.StringType,
+	}
+}
+
+func nodePool_NodesFromProto(p *v1beta1.NodePool_Node, prior types.Object) types.Object {
+	return types.ObjectValueMust(nodePool_NodesAttrTypes(), map[string]attr.Value{
+		"instance": types.StringValue(p.GetInstance()),
+		"state":    types.StringValue(p.GetState().String()),
+	})
+}
+
+func nodePool_NodesToProto(o types.Object) *v1beta1.NodePool_Node {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.NodePool_Node{}
+}
+
 func nodePoolToProto(m *nodePoolModel) *v1beta1.NodePool {
 	return &v1beta1.NodePool{
 		Name:              m.Name.ValueString(),
@@ -342,6 +380,7 @@ func nodePoolFromProto(p *v1beta1.NodePool, m *nodePoolModel) error {
 	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
 	m.Autoscaling = framework.Object(p.GetAutoscaling(), m.Autoscaling, nodePool_AutoscalingAttrTypes(), nodePool_AutoscalingFromProto)
 	m.Upgrade = framework.Object(p.GetUpgrade(), types.ObjectNull(nodePool_UpgradeAttrTypes()), nodePool_UpgradeAttrTypes(), nodePool_UpgradeFromProto)
+	m.Nodes = framework.MessageList(nodePool_NodesAttrTypes(), p.GetNodes(), types.ListNull(types.ObjectType{AttrTypes: nodePool_NodesAttrTypes()}), nodePool_NodesFromProto)
 	return nil
 }
 
@@ -422,6 +461,7 @@ type nodePoolItemModel struct {
 	KubernetesVersion types.String `tfsdk:"kubernetes_version"`
 	Autoscaling       types.Object `tfsdk:"autoscaling"`
 	Upgrade           types.Object `tfsdk:"upgrade"`
+	Nodes             types.List   `tfsdk:"nodes"`
 }
 
 func nodePoolItem_NodeTaintsAttrTypes() map[string]attr.Type {
@@ -494,6 +534,27 @@ func nodePoolItem_UpgradeToProto(o types.Object) *v1beta1.NodePool_Upgrade {
 	return &v1beta1.NodePool_Upgrade{}
 }
 
+func nodePoolItem_NodesAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"instance": types.StringType,
+		"state":    types.StringType,
+	}
+}
+
+func nodePoolItem_NodesFromProto(p *v1beta1.NodePool_Node, prior types.Object) types.Object {
+	return types.ObjectValueMust(nodePoolItem_NodesAttrTypes(), map[string]attr.Value{
+		"instance": types.StringValue(p.GetInstance()),
+		"state":    types.StringValue(p.GetState().String()),
+	})
+}
+
+func nodePoolItem_NodesToProto(o types.Object) *v1beta1.NodePool_Node {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.NodePool_Node{}
+}
+
 func nodePoolItemFromProto(p *v1beta1.NodePool, m *nodePoolItemModel) error {
 	id, err := framework.FullName("kubernetes", p.GetName())
 	if err != nil {
@@ -517,6 +578,7 @@ func nodePoolItemFromProto(p *v1beta1.NodePool, m *nodePoolItemModel) error {
 	m.KubernetesVersion = types.StringValue(p.GetKubernetesVersion())
 	m.Autoscaling = framework.Object(p.GetAutoscaling(), types.ObjectNull(nodePoolItem_AutoscalingAttrTypes()), nodePoolItem_AutoscalingAttrTypes(), nodePoolItem_AutoscalingFromProto)
 	m.Upgrade = framework.Object(p.GetUpgrade(), types.ObjectNull(nodePoolItem_UpgradeAttrTypes()), nodePoolItem_UpgradeAttrTypes(), nodePoolItem_UpgradeFromProto)
+	m.Nodes = framework.MessageList(nodePoolItem_NodesAttrTypes(), p.GetNodes(), types.ListNull(types.ObjectType{AttrTypes: nodePoolItem_NodesAttrTypes()}), nodePoolItem_NodesFromProto)
 	return nil
 }
 
@@ -662,6 +724,22 @@ func nodePoolListSchema() schema1.Schema {
 								"state": schema1.StringAttribute{
 									MarkdownDescription: "Where the upgrade stands. One of `RUNNING`, `PAUSED`.",
 									Computed:            true,
+								},
+							},
+						},
+						"nodes": schema1.ListNestedAttribute{
+							MarkdownDescription: "The node pool's nodes, the first launched first. Reading them needs no permission on the instances. A node is listed from when its instance has a name until the instance is gone, so there may be fewer than `node_count` while nodes are launched, and more while some are removed.\n\nA node that `RemoveNodes` or the node pool's deletion chose is `REMOVING` at once. Any other change of an instance shows once the platform next looks: within seconds while the node pool is `PROVISIONING`, `UPDATING` or `DELETING`, and within about a minute while it is `RUNNING` or its upgrade is paused. While the platform can't read the instances, and in a `FAILED` node pool, the nodes are as they were last seen.",
+							Computed:            true,
+							NestedObject: schema1.NestedAttributeObject{
+								Attributes: map[string]schema1.Attribute{
+									"instance": schema1.StringAttribute{
+										MarkdownDescription: "The node's instance, by its full name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`, as `RemoveNodes` takes it.",
+										Computed:            true,
+									},
+									"state": schema1.StringAttribute{
+										MarkdownDescription: "Where the node stands. One of `PROVISIONING`, `RUNNING`, `STOPPED`, `REMOVING`, `FAILED`.",
+										Computed:            true,
+									},
 								},
 							},
 						},

@@ -49,6 +49,9 @@ While `autoscaling` is on, the count is the autoscaler's. It may be left out at 
 - `creator` (String) The principal that created the node pool, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, or `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`.
 - `id` (String) The node pool's full resource name, `//kubernetes.origincloudapis.eu/projects/{project}/regions/{region}/clusters/{cluster}/nodePools/{node_pool}`: what an argument that refers to the node pool takes. `name` is the relative name, without the host.
 - `name` (String) The node pool's resource name. Its last segment is the id the platform assigns, `np-{id}`.
+- `nodes` (Attributes List) The node pool's nodes, the first launched first. Reading them needs no permission on the instances. A node is listed from when its instance has a name until the instance is gone, so there may be fewer than `node_count` while nodes are launched, and more while some are removed.
+
+A node that `RemoveNodes` or the node pool's deletion chose is `REMOVING` at once. Any other change of an instance shows once the platform next looks: within seconds while the node pool is `PROVISIONING`, `UPDATING` or `DELETING`, and within about a minute while it is `RUNNING` or its upgrade is paused. While the platform can't read the instances, and in a `FAILED` node pool, the nodes are as they were last seen. (see [below for nested schema](#nestedatt--nodes))
 - `state` (String) Where the node pool is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
 - `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. While its nodes can't be launched, the cause and when it is tried again. Empty otherwise.
 - `upgrade` (Attributes) Set while the nodes are being upgraded to `kubernetes_version`, also while the upgrade is paused; not set otherwise. During an upgrade the pool may have one node more than its `node_count`, and the cluster autoscaler doesn't scale it: `ResizeNodePool` and `RemoveNodes` are refused with `FAILED_PRECONDITION`. (see [below for nested schema](#nestedatt--upgrade))
@@ -78,6 +81,15 @@ Required:
 Optional:
 
 - `value` (String) The taint's value; may be empty.
+
+
+<a id="nestedatt--nodes"></a>
+### Nested Schema for `nodes`
+
+Read-Only:
+
+- `instance` (String) The node's instance, by its full name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`, as `RemoveNodes` takes it.
+- `state` (String) Where the node stands. One of `PROVISIONING`, `RUNNING`, `STOPPED`, `REMOVING`, `FAILED`.
 
 
 <a id="nestedatt--upgrade"></a>

@@ -49,6 +49,9 @@ An update to a newer one upgrades the nodes one by one, by one minor version at 
 While `autoscaling` is on, the count is the autoscaler's. It may be left out at creation, and one outside the minimum and the maximum is moved to the nearest of them. An update whose mask names it is refused with `FAILED_PRECONDITION`; one with the mask `*` leaves it as it is.
 - `node_labels` (Map of String) The Kubernetes labels every node of the pool carries, such as `workload: batch`, for workloads to select nodes by. Keys and values follow Kubernetes's label syntax; keys under `kubernetes.io/` and `k8s.io/` are Kubernetes's own and refused.
 - `node_taints` (Attributes List) The Kubernetes taints every node of the pool carries, which keep off the workloads that don't tolerate them. (see [below for nested schema](#nestedatt--node_pools--node_taints))
+- `nodes` (Attributes List) The node pool's nodes, the first launched first. Reading them needs no permission on the instances. A node is listed from when its instance has a name until the instance is gone, so there may be fewer than `node_count` while nodes are launched, and more while some are removed.
+
+A node that `RemoveNodes` or the node pool's deletion chose is `REMOVING` at once. Any other change of an instance shows once the platform next looks: within seconds while the node pool is `PROVISIONING`, `UPDATING` or `DELETING`, and within about a minute while it is `RUNNING` or its upgrade is paused. While the platform can't read the instances, and in a `FAILED` node pool, the nodes are as they were last seen. (see [below for nested schema](#nestedatt--node_pools--nodes))
 - `security_groups` (List of String) The security groups the nodes' network interfaces are in, by their full names, `//network.origincloudapis.eu/projects/{project}/regions/{region}/securityGroups/{security_group}`, in the cluster's project and region and in the subnet's VPC. Left empty, the VPC's default security group when it has one.
 - `state` (String) Where the node pool is in its lifecycle. One of `PROVISIONING`, `RUNNING`, `UPDATING`, `DELETING`, `FAILED`.
 - `state_reason` (String) Why the node pool is `FAILED`. While it is `PROVISIONING` or `UPDATING`, how many of its nodes aren't registered in the cluster yet, when any aren't, and during an upgrade how many run the new version, or the node and the cause that pause it. While its nodes can't be launched, the cause and when it is tried again. Empty otherwise.
@@ -76,6 +79,15 @@ Read-Only:
 - `effect` (String) What the taint does. One of `NO_SCHEDULE`, `PREFER_NO_SCHEDULE`, `NO_EXECUTE`.
 - `key` (String) The taint's key, in Kubernetes's label key syntax, such as `dedicated`.
 - `value` (String) The taint's value; may be empty.
+
+
+<a id="nestedatt--node_pools--nodes"></a>
+### Nested Schema for `node_pools.nodes`
+
+Read-Only:
+
+- `instance` (String) The node's instance, by its full name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`, as `RemoveNodes` takes it.
+- `state` (String) Where the node stands. One of `PROVISIONING`, `RUNNING`, `STOPPED`, `REMOVING`, `FAILED`.
 
 
 <a id="nestedatt--node_pools--upgrade"></a>
