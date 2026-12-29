@@ -28,6 +28,8 @@ A network interface: private addresses in one subnet, filtered by security group
 
 ### Read-Only
 
+- `attachment` (String) The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none.
+- `attachment_state` (String) Where that attachment is; unset while there is none. One of `ATTACHMENT_CREATING`, `ATTACHMENT_ATTACHING`, `ATTACHMENT_ATTACHED`, `ATTACHMENT_DETACHING`, `ATTACHMENT_RELEASING`, `ATTACHMENT_RELEASE_ABANDONED`, `ATTACHMENT_FAILED`.
 - `create_time` (String) When the network interface was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The principal that created the network interface, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The network interface's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/networkInterfaces/{network_interface}`: what an argument that refers to the network interface takes. `name` is the relative name, without the host.

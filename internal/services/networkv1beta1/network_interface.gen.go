@@ -34,6 +34,8 @@ type networkInterfaceModel struct {
 	CreateTime         types.String `tfsdk:"create_time"`
 	Creator            types.String `tfsdk:"creator"`
 	Tags               types.Map    `tfsdk:"tags"`
+	Attachment         types.String `tfsdk:"attachment"`
+	AttachmentState    types.String `tfsdk:"attachment_state"`
 }
 
 func networkInterfaceSchema() schema.Schema {
@@ -107,6 +109,14 @@ func networkInterfaceSchema() schema.Schema {
 				ElementType:         types.StringType,
 				Validators:          []validator.Map{framework.ElementCheck{}},
 			},
+			"attachment": schema.StringAttribute{
+				MarkdownDescription: "The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none.",
+				Computed:            true,
+			},
+			"attachment_state": schema.StringAttribute{
+				MarkdownDescription: "Where that attachment is; unset while there is none. One of `ATTACHMENT_CREATING`, `ATTACHMENT_ATTACHING`, `ATTACHMENT_ATTACHED`, `ATTACHMENT_DETACHING`, `ATTACHMENT_RELEASING`, `ATTACHMENT_RELEASE_ABANDONED`, `ATTACHMENT_FAILED`.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -143,6 +153,8 @@ func networkInterfaceFromProto(p *v1beta1.NetworkInterface, m *networkInterfaceM
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
+	m.Attachment = types.StringValue(p.GetAttachment())
+	m.AttachmentState = types.StringValue(p.GetAttachmentState().String())
 	return nil
 }
 
@@ -151,7 +163,7 @@ func networkInterfaceResource() framework.ResourceSpec[networkInterfaceModel, *v
 		TypeName:   "_network_network_interface",
 		Pattern:    "projects/{project}/zones/{zone}/networkInterfaces/{network_interface}",
 		Service:    "network",
-		References: map[string]string{"subnet": "network", "instance": "compute"},
+		References: map[string]string{"subnet": "network", "instance": "compute", "attachment": "compute"},
 		Schema:     networkInterfaceSchema(),
 		Name:       func(m *networkInterfaceModel) string { return m.Name.ValueString() },
 		ToProto:    networkInterfaceToProto,
@@ -207,6 +219,8 @@ type networkInterfaceItemModel struct {
 	CreateTime         types.String `tfsdk:"create_time"`
 	Creator            types.String `tfsdk:"creator"`
 	Tags               types.Map    `tfsdk:"tags"`
+	Attachment         types.String `tfsdk:"attachment"`
+	AttachmentState    types.String `tfsdk:"attachment_state"`
 }
 
 func networkInterfaceItemFromProto(p *v1beta1.NetworkInterface, m *networkInterfaceItemModel) error {
@@ -226,6 +240,8 @@ func networkInterfaceItemFromProto(p *v1beta1.NetworkInterface, m *networkInterf
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.Creator = types.StringValue(p.GetCreator())
 	m.Tags = framework.StringMap(p.GetTags())
+	m.Attachment = types.StringValue(p.GetAttachment())
+	m.AttachmentState = types.StringValue(p.GetAttachmentState().String())
 	return nil
 }
 
@@ -302,6 +318,14 @@ func networkInterfaceListSchema() schema1.Schema {
 							MarkdownDescription: "Labels of your own, at most 50. The `origin:name` tag is the name the console shows.",
 							Computed:            true,
 							ElementType:         types.StringType,
+						},
+						"attachment": schema1.StringAttribute{
+							MarkdownDescription: "The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none.",
+							Computed:            true,
+						},
+						"attachment_state": schema1.StringAttribute{
+							MarkdownDescription: "Where that attachment is; unset while there is none. One of `ATTACHMENT_CREATING`, `ATTACHMENT_ATTACHING`, `ATTACHMENT_ATTACHED`, `ATTACHMENT_DETACHING`, `ATTACHMENT_RELEASING`, `ATTACHMENT_RELEASE_ABANDONED`, `ATTACHMENT_FAILED`.",
+							Computed:            true,
 						},
 					},
 				},
