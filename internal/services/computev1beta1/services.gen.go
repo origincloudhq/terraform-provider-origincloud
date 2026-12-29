@@ -35,6 +35,8 @@ func DataSources() []func() datasource.DataSource {
 		framework.NewListDataSource(launchTemplateListDataSource()),
 		framework.NewListDataSource(instanceListDataSource()),
 		framework.NewListDataSource(keyPairListDataSource()),
+		framework.NewDataSource(networkInterfaceAttachmentDataSource()),
+		framework.NewListDataSource(networkInterfaceAttachmentListDataSource()),
 		framework.NewListDataSource(placementGroupListDataSource()),
 		framework.NewDataSource(publicImageDataSource()),
 		framework.NewListDataSource(publicImageListDataSource()),
