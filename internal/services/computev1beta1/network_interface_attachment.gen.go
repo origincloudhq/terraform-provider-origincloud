@@ -5,7 +5,11 @@ package computev1beta1
 
 import (
 	context "context"
-	schema "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	schema1 "github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	schema "github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	int64planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	planmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	stringplanmodifier "github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	validator "github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	types "github.com/hashicorp/terraform-plugin-framework/types"
 	framework "github.com/origincloudhq/terraform-provider-origincloud/internal/framework"
@@ -16,6 +20,9 @@ import (
 // networkInterfaceAttachmentModel is origincloud_compute_network_interface_attachment's state.
 type networkInterfaceAttachmentModel struct {
 	ID                  types.String `tfsdk:"id"`
+	Project             types.String `tfsdk:"project"`
+	Zone                types.String `tfsdk:"zone"`
+	Instance            types.String `tfsdk:"instance"`
 	Name                types.String `tfsdk:"name"`
 	NetworkInterface    types.String `tfsdk:"network_interface"`
 	DeviceIndex         types.Int64  `tfsdk:"device_index"`
@@ -33,18 +40,41 @@ func networkInterfaceAttachmentSchema() schema.Schema {
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The network interface attachment's full resource name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}/networkInterfaceAttachments/{network_interface_attachment}`: what an argument that refers to the network interface attachment takes. `name` is the relative name, without the host.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+			},
+			"project": schema.StringAttribute{
+				MarkdownDescription: "The project the network interface attachment is in. Changing it replaces the network interface attachment.",
+				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"zone": schema.StringAttribute{
+				MarkdownDescription: "The zone the network interface attachment is in. Changing it replaces the network interface attachment.",
+				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+			},
+			"instance": schema.StringAttribute{
+				MarkdownDescription: "The instance the network interface attachment is in. Its `id`, the full resource name `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`. `project` and `zone` must be the ones it is in. Changing it replaces the network interface attachment.",
+				Required:            true,
+				Validators:          []validator.String{framework.ParentReference("compute", "projects/{project}/zones/{zone}/instances/{instance}", "instance")},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"name": schema.StringAttribute{
 				MarkdownDescription: "The attachment's resource name.",
-				Required:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"network_interface": schema.StringAttribute{
-				MarkdownDescription: "The network interface's full name, in the instance's zone. Empty while the interface is being created.",
-				Computed:            true,
+				MarkdownDescription: "The network interface's full name, in the instance's zone. Empty while the interface is being created. Changing it replaces the network interface attachment.",
+				Required:            true,
+				Validators:          []validator.String{framework.FullNameReference()},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"device_index": schema.Int64Attribute{
-				MarkdownDescription: "The interface's place on the instance, unique there. 0 is the primary interface, which the instance was launched with.",
+				MarkdownDescription: "The interface's place on the instance, unique there. 0 is the primary interface, which the instance was launched with, and can't be given to another one. The lowest free one when left out. Changing it replaces the network interface attachment.",
+				Optional:            true,
 				Computed:            true,
+				Validators:          []validator.Int64{framework.Int32()},
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown(), int64planmodifier.RequiresReplaceIfConfigured()},
 			},
 			"delete_on_termination": schema.BoolAttribute{
 				MarkdownDescription: "Whether the interface is deleted when the instance is terminated: `true` for one the launch created. One that existed before is kept, and is `AVAILABLE` again.",
@@ -63,14 +93,94 @@ func networkInterfaceAttachmentSchema() schema.Schema {
 				Computed:            true,
 			},
 			"creator": schema.StringAttribute{
-				MarkdownDescription: "The principal that created the attachment, by its full name on iam: the one that launched the instance. `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
+				MarkdownDescription: "The principal that created the attachment, by its full name on iam: the one that attached the interface, or launched the instance with it. `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
 				Computed:            true,
 			},
 		},
 	}
 }
 
+func networkInterfaceAttachmentToProto(m *networkInterfaceAttachmentModel) *v1beta1.NetworkInterfaceAttachment {
+	return &v1beta1.NetworkInterfaceAttachment{
+		Name:             m.Name.ValueString(),
+		NetworkInterface: m.NetworkInterface.ValueString(),
+		DeviceIndex:      framework.Int32Ptr(m.DeviceIndex),
+	}
+}
+
 func networkInterfaceAttachmentFromProto(p *v1beta1.NetworkInterfaceAttachment, m *networkInterfaceAttachmentModel) error {
+	values, err := framework.NameValues("projects/{project}/zones/{zone}/instances/{instance}/networkInterfaceAttachments/{network_interface_attachment}", p.GetName())
+	if err != nil {
+		return err
+	}
+	id, err := framework.FullName("compute", p.GetName())
+	if err != nil {
+		return err
+	}
+	m.ID = id
+	m.Project = types.StringValue(values[0])
+	m.Zone = types.StringValue(values[1])
+	m.Instance = framework.ParentOf("compute", p.GetName())
+	m.Name = types.StringValue(p.GetName())
+	m.NetworkInterface = types.StringValue(p.GetNetworkInterface())
+	m.DeviceIndex = framework.PresentInt32(p.DeviceIndex)
+	m.DeleteOnTermination = types.BoolValue(p.GetDeleteOnTermination())
+	m.State = types.StringValue(p.GetState().String())
+	m.StateReason = types.StringValue(p.GetStateReason())
+	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
+	m.Creator = types.StringValue(p.GetCreator())
+	return nil
+}
+
+func networkInterfaceAttachmentResource() framework.ResourceSpec[networkInterfaceAttachmentModel, *v1beta1.NetworkInterfaceAttachment] {
+	return framework.ResourceSpec[networkInterfaceAttachmentModel, *v1beta1.NetworkInterfaceAttachment]{
+		TypeName:   "_compute_network_interface_attachment",
+		Pattern:    "projects/{project}/zones/{zone}/instances/{instance}/networkInterfaceAttachments/{network_interface_attachment}",
+		Service:    "compute",
+		References: map[string]string{"network_interface": "network"},
+		Parent:     "instance",
+		Schema:     networkInterfaceAttachmentSchema(),
+		Name:       func(m *networkInterfaceAttachmentModel) string { return m.Name.ValueString() },
+		ToProto:    networkInterfaceAttachmentToProto,
+		FromProto:  networkInterfaceAttachmentFromProto,
+		UpdateMask: func(plan, state *networkInterfaceAttachmentModel) []string {
+			var mask []string
+			return mask
+		},
+		Create: func(ctx context.Context, client *core.Client, plan *networkInterfaceAttachmentModel) (*core.Operation[*v1beta1.NetworkInterfaceAttachment], error) {
+			return v1beta1.NewNetworkInterfaceAttachmentClient(client).CreateNetworkInterfaceAttachment(ctx, &v1beta1.CreateNetworkInterfaceAttachmentRequest{
+				Parent:                     framework.ParentPath(plan.Instance),
+				NetworkInterfaceAttachment: networkInterfaceAttachmentToProto(plan),
+			})
+		},
+		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.NetworkInterfaceAttachment, error) {
+			return v1beta1.NewNetworkInterfaceAttachmentClient(client).GetNetworkInterfaceAttachment(ctx, &v1beta1.GetNetworkInterfaceAttachmentRequest{Name: name})
+		},
+		Delete: func(ctx context.Context, client *core.Client, name string) error {
+			op, err := v1beta1.NewNetworkInterfaceAttachmentClient(client).DeleteNetworkInterfaceAttachment(ctx, &v1beta1.DeleteNetworkInterfaceAttachmentRequest{Name: name})
+			if err != nil {
+				return err
+			}
+			_, err = op.Wait(ctx)
+			return err
+		},
+	}
+}
+
+// networkInterfaceAttachmentItemModel is an item of origincloud_compute_network_interface_attachments.
+type networkInterfaceAttachmentItemModel struct {
+	ID                  types.String `tfsdk:"id"`
+	Name                types.String `tfsdk:"name"`
+	NetworkInterface    types.String `tfsdk:"network_interface"`
+	DeviceIndex         types.Int64  `tfsdk:"device_index"`
+	DeleteOnTermination types.Bool   `tfsdk:"delete_on_termination"`
+	State               types.String `tfsdk:"state"`
+	StateReason         types.String `tfsdk:"state_reason"`
+	CreateTime          types.String `tfsdk:"create_time"`
+	Creator             types.String `tfsdk:"creator"`
+}
+
+func networkInterfaceAttachmentItemFromProto(p *v1beta1.NetworkInterfaceAttachment, m *networkInterfaceAttachmentItemModel) error {
 	id, err := framework.FullName("compute", p.GetName())
 	if err != nil {
 		return err
@@ -87,82 +197,70 @@ func networkInterfaceAttachmentFromProto(p *v1beta1.NetworkInterfaceAttachment, 
 	return nil
 }
 
-func networkInterfaceAttachmentDataSource() framework.DataSourceSpec[networkInterfaceAttachmentModel, *v1beta1.NetworkInterfaceAttachment] {
-	return framework.DataSourceSpec[networkInterfaceAttachmentModel, *v1beta1.NetworkInterfaceAttachment]{
-		TypeName:  "_compute_network_interface_attachment",
-		Schema:    networkInterfaceAttachmentSchema(),
-		Name:      func(m *networkInterfaceAttachmentModel) string { return m.Name.ValueString() },
-		FromProto: networkInterfaceAttachmentFromProto,
-		Get: func(ctx context.Context, client *core.Client, name string) (*v1beta1.NetworkInterfaceAttachment, error) {
-			return v1beta1.NewNetworkInterfaceAttachmentClient(client).GetNetworkInterfaceAttachment(ctx, &v1beta1.GetNetworkInterfaceAttachmentRequest{Name: name})
-		},
-	}
-}
-
 // networkInterfaceAttachmentListModel is origincloud_compute_network_interface_attachments's state.
 type networkInterfaceAttachmentListModel struct {
-	Project                     types.String                      `tfsdk:"project"`
-	Zone                        types.String                      `tfsdk:"zone"`
-	Instance                    types.String                      `tfsdk:"instance"`
-	NetworkInterfaceAttachments []networkInterfaceAttachmentModel `tfsdk:"network_interface_attachments"`
+	Project                     types.String                          `tfsdk:"project"`
+	Zone                        types.String                          `tfsdk:"zone"`
+	Instance                    types.String                          `tfsdk:"instance"`
+	NetworkInterfaceAttachments []networkInterfaceAttachmentItemModel `tfsdk:"network_interface_attachments"`
 }
 
-func networkInterfaceAttachmentListSchema() schema.Schema {
-	return schema.Schema{
+func networkInterfaceAttachmentListSchema() schema1.Schema {
+	return schema1.Schema{
 		MarkdownDescription: "Lists an instance's network interface attachments by device index. With `-` for the instance, lists every instance's in the zone. Attachments whose interface has been released aren't listed.",
-		Attributes: map[string]schema.Attribute{
-			"project": schema.StringAttribute{
+		Attributes: map[string]schema1.Attribute{
+			"project": schema1.StringAttribute{
 				MarkdownDescription: "The project whose network interface attachments to list.",
 				Required:            true,
 			},
-			"zone": schema.StringAttribute{
+			"zone": schema1.StringAttribute{
 				MarkdownDescription: "The zone whose network interface attachments to list.",
 				Required:            true,
 			},
-			"instance": schema.StringAttribute{
+			"instance": schema1.StringAttribute{
 				MarkdownDescription: "The instance whose network interface attachments to list. Its `id`, the full resource name `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}`. `project` and `zone` must be the ones it is in.",
 				Required:            true,
 				Validators:          []validator.String{framework.ParentReference("compute", "projects/{project}/zones/{zone}/instances/{instance}", "instance")},
 			},
-			"network_interface_attachments": schema.ListNestedAttribute{
+			"network_interface_attachments": schema1.ListNestedAttribute{
 				MarkdownDescription: "The network interface attachments listed, from every page.",
 				Computed:            true,
-				NestedObject: schema.NestedAttributeObject{
-					Attributes: map[string]schema.Attribute{
-						"id": schema.StringAttribute{
+				NestedObject: schema1.NestedAttributeObject{
+					Attributes: map[string]schema1.Attribute{
+						"id": schema1.StringAttribute{
 							MarkdownDescription: "The network interface attachment's full resource name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}/networkInterfaceAttachments/{network_interface_attachment}`: what an argument that refers to the network interface attachment takes. `name` is the relative name, without the host.",
 							Computed:            true,
 						},
-						"name": schema.StringAttribute{
+						"name": schema1.StringAttribute{
 							MarkdownDescription: "The attachment's resource name.",
 							Computed:            true,
 						},
-						"network_interface": schema.StringAttribute{
+						"network_interface": schema1.StringAttribute{
 							MarkdownDescription: "The network interface's full name, in the instance's zone. Empty while the interface is being created.",
 							Computed:            true,
 						},
-						"device_index": schema.Int64Attribute{
-							MarkdownDescription: "The interface's place on the instance, unique there. 0 is the primary interface, which the instance was launched with.",
+						"device_index": schema1.Int64Attribute{
+							MarkdownDescription: "The interface's place on the instance, unique there. 0 is the primary interface, which the instance was launched with, and can't be given to another one. The lowest free one when left out.",
 							Computed:            true,
 						},
-						"delete_on_termination": schema.BoolAttribute{
+						"delete_on_termination": schema1.BoolAttribute{
 							MarkdownDescription: "Whether the interface is deleted when the instance is terminated: `true` for one the launch created. One that existed before is kept, and is `AVAILABLE` again.",
 							Computed:            true,
 						},
-						"state": schema.StringAttribute{
+						"state": schema1.StringAttribute{
 							MarkdownDescription: "Where the attachment is. One of `CREATING`, `ATTACHING`, `ATTACHED`, `DETACHING`, `RELEASING`, `RELEASE_ABANDONED`, `FAILED`.",
 							Computed:            true,
 						},
-						"state_reason": schema.StringAttribute{
+						"state_reason": schema1.StringAttribute{
 							MarkdownDescription: "Why the attachment is `FAILED` or `RELEASE_ABANDONED`; empty otherwise.",
 							Computed:            true,
 						},
-						"create_time": schema.StringAttribute{
+						"create_time": schema1.StringAttribute{
 							MarkdownDescription: "When the attachment was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.",
 							Computed:            true,
 						},
-						"creator": schema.StringAttribute{
-							MarkdownDescription: "The principal that created the attachment, by its full name on iam: the one that launched the instance. `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
+						"creator": schema1.StringAttribute{
+							MarkdownDescription: "The principal that created the attachment, by its full name on iam: the one that attached the interface, or launched the instance with it. `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.",
 							Computed:            true,
 						},
 					},
@@ -177,13 +275,13 @@ func networkInterfaceAttachmentListDataSource() framework.ListDataSourceSpec[net
 		TypeName: "_compute_network_interface_attachments",
 		Schema:   networkInterfaceAttachmentListSchema(),
 		List: func(ctx context.Context, client *core.Client, m *networkInterfaceAttachmentListModel) error {
-			m.NetworkInterfaceAttachments = []networkInterfaceAttachmentModel{}
+			m.NetworkInterfaceAttachments = []networkInterfaceAttachmentItemModel{}
 			for p, err := range v1beta1.NewNetworkInterfaceAttachmentClient(client).AllNetworkInterfaceAttachments(ctx, &v1beta1.ListNetworkInterfaceAttachmentsRequest{Parent: framework.ParentPath(m.Instance)}) {
 				if err != nil {
 					return err
 				}
-				var item networkInterfaceAttachmentModel
-				if err := networkInterfaceAttachmentFromProto(p, &item); err != nil {
+				var item networkInterfaceAttachmentItemModel
+				if err := networkInterfaceAttachmentItemFromProto(p, &item); err != nil {
 					return err
 				}
 				m.NetworkInterfaceAttachments = append(m.NetworkInterfaceAttachments, item)

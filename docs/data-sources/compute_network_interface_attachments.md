@@ -31,9 +31,9 @@ Lists an instance's network interface attachments by device index. With `-` for 
 Read-Only:
 
 - `create_time` (String) When the attachment was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
-- `creator` (String) The principal that created the attachment, by its full name on iam: the one that launched the instance. `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
+- `creator` (String) The principal that created the attachment, by its full name on iam: the one that attached the interface, or launched the instance with it. `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `delete_on_termination` (Boolean) Whether the interface is deleted when the instance is terminated: `true` for one the launch created. One that existed before is kept, and is `AVAILABLE` again.
-- `device_index` (Number) The interface's place on the instance, unique there. 0 is the primary interface, which the instance was launched with.
+- `device_index` (Number) The interface's place on the instance, unique there. 0 is the primary interface, which the instance was launched with, and can't be given to another one. The lowest free one when left out.
 - `id` (String) The network interface attachment's full resource name, `//compute.origincloudapis.eu/projects/{project}/zones/{zone}/instances/{instance}/networkInterfaceAttachments/{network_interface_attachment}`: what an argument that refers to the network interface attachment takes. `name` is the relative name, without the host.
 - `name` (String) The attachment's resource name.
 - `network_interface` (String) The network interface's full name, in the instance's zone. Empty while the interface is being created.
