@@ -3,12 +3,12 @@
 page_title: "origincloud_iam_role_binding Resource - origincloud"
 subcategory: ""
 description: |-
-  One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.
+  One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there, and only under a condition. Only its list of resources and its condition's clauses can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another. Copy a binding with its condition: without it, the copy grants more.
 ---
 
 # origincloud_iam_role_binding (Resource)
 
-One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.
+One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there, and only under a condition. Only its list of resources and its condition's clauses can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another. Copy a binding with its `condition`: without it, the copy grants more.
 
 ## Example Usage
 
@@ -76,9 +76,10 @@ resource "origincloud_iam_role_binding" "deploy_token_creator" {
 
 ### Optional
 
+- `condition` (Attributes) What has to hold for the binding to grant. Absent: it grants whatever the call. Never set on a pending binding. UpdateRoleBinding can replace its clauses, and never adds or removes the condition itself. Whatever it says, it never grants what leaves its member access after the call, such as creating a key or a project: that needs a binding without a condition. (see [below for nested schema](#nestedatt--condition))
 - `organization` (String) The id of the organization the role binding is on. Set exactly one of `organization` and `project`. Changing it replaces the role binding.
 - `project` (String) The id of the project the role binding is on. Set exactly one of `organization` and `project`. Changing it replaces the role binding.
-- `resources` (Set of String) The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.
+- `resources` (Set of String) The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. UpdateRoleBinding can change it.
 
 ### Read-Only
 
@@ -87,6 +88,24 @@ resource "origincloud_iam_role_binding" "deploy_token_creator" {
 - `id` (String) The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}` or `//iam.origincloudapis.eu/projects/{project}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.
 - `name` (String) The binding's resource name, under the place it grants on: `organizations/{organization}/roleBindings/{role_binding}` or `projects/{project}/roleBindings/{role_binding}`. A pending binding keeps its name when it becomes active.
 - `state` (String) Whether the binding grants its role yet. One of `ACTIVE`, `PENDING`.
+
+<a id="nestedatt--condition"></a>
+### Nested Schema for `condition`
+
+Required:
+
+- `clauses` (Attributes Set) The clauses, 1 to 10, no two alike. Answered sorted by key, operator and values. There is no "or" between them: that is two bindings. (see [below for nested schema](#nestedatt--condition--clauses))
+
+<a id="nestedatt--condition--clauses"></a>
+### Nested Schema for `condition.clauses`
+
+Required:
+
+- `key` (String) The condition key: which fact about the call is compared. Each key has one type of value. Every permission of the binding's role must have a value for the key. The keys: - `request.time`: when the call is made. Every permission has it. Takes `BEFORE` and `AFTER`. - `compute.instance`: the instance a network interface is attached to, or that runs as a service account. `network.interface.attach` and `iam.service_account.act_as` have it. Takes `EQUALS` and `UNDER`. - `compute.instance.owner.database`: the database that instance is run for, if it is run for one. `network.interface.attach` and `iam.service_account.act_as` have it. Takes `EQUALS` and `UNDER`. - `network.interface`: the network interface attached to an instance. `compute.instance.attach_network_interface` has it. Takes `EQUALS` and `UNDER`.
+- `operator` (String) How the key's value is compared with `values`: one of the operators the key takes. - `EQUALS`: it is one of `values`, 1 to 100 full resource names of the key's type. - `UNDER`: it is a resource in one of the projects in `values`, 1 to 100 full names, `//resourcemanager.origincloudapis.eu/projects/{project}`. - `BEFORE`: it is earlier than the one time in `values`. - `AFTER`: it is the one time in `values` or later.
+
+`OPERATOR_UNSPECIFIED` is refused on create and update. It is answered for a comparison this version of the API doesn't know: such a binding grants nothing. One of `EQUALS`, `UNDER`, `BEFORE`, `AFTER`.
+- `values` (Set of String) What the key's value is compared with, each listed once. For a key of a resource, full names, spelled as the resource's own name is. For a time, RFC 3339 in UTC and whole seconds, such as `2027-04-01T00:00:00Z`.
 
 ## Import
 

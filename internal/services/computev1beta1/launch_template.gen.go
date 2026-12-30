@@ -110,7 +110,7 @@ func launchTemplateSchema() schema.Schema {
 						Validators:          []validator.Map{framework.ElementCheck{}},
 					},
 					"network_interfaces": schema.ListNestedAttribute{
-						MarkdownDescription: "The instance's network interfaces, in device order, the boot interface first; at most one today. Left empty, the instance gets one interface created from an empty spec: in the project's default subnet, with the VPC's default security group.",
+						MarkdownDescription: "The instance's network interfaces, in the order of their `device_index`, the primary first: at most the instance type's `max_network_interfaces`. New ones and existing ones can be mixed; an existing one is named once. A launch is refused for interfaces in different VPCs whose address ranges overlap, and checks the number against the type it launches. Left empty, the instance gets one interface created from an empty spec: in the project's default subnet, with the VPC's default security group.",
 						Optional:            true,
 						Validators:          []validator.List{framework.ElementCheck{}},
 						NestedObject: schema.NestedAttributeObject{
@@ -566,7 +566,7 @@ func launchTemplateByNameSchema() schema1.Schema {
 						ElementType:         types.StringType,
 					},
 					"network_interfaces": schema1.ListNestedAttribute{
-						MarkdownDescription: "The instance's network interfaces, in device order, the boot interface first; at most one today. Left empty, the instance gets one interface created from an empty spec: in the project's default subnet, with the VPC's default security group.",
+						MarkdownDescription: "The instance's network interfaces, in the order of their `device_index`, the primary first: at most the instance type's `max_network_interfaces`. New ones and existing ones can be mixed; an existing one is named once. A launch is refused for interfaces in different VPCs whose address ranges overlap, and checks the number against the type it launches. Left empty, the instance gets one interface created from an empty spec: in the project's default subnet, with the VPC's default security group.",
 						Computed:            true,
 						NestedObject: schema1.NestedAttributeObject{
 							Attributes: map[string]schema1.Attribute{
@@ -896,7 +896,7 @@ func launchTemplateRevisionsSchema() schema1.Schema {
 									ElementType:         types.StringType,
 								},
 								"network_interfaces": schema1.ListNestedAttribute{
-									MarkdownDescription: "The instance's network interfaces, in device order, the boot interface first; at most one today. Left empty, the instance gets one interface created from an empty spec: in the project's default subnet, with the VPC's default security group.",
+									MarkdownDescription: "The instance's network interfaces, in the order of their `device_index`, the primary first: at most the instance type's `max_network_interfaces`. New ones and existing ones can be mixed; an existing one is named once. A launch is refused for interfaces in different VPCs whose address ranges overlap, and checks the number against the type it launches. Left empty, the instance gets one interface created from an empty spec: in the project's default subnet, with the VPC's default security group.",
 									Computed:            true,
 									NestedObject: schema1.NestedAttributeObject{
 										Attributes: map[string]schema1.Attribute{
@@ -1256,7 +1256,7 @@ func launchTemplateListSchema() schema1.Schema {
 									ElementType:         types.StringType,
 								},
 								"network_interfaces": schema1.ListNestedAttribute{
-									MarkdownDescription: "The instance's network interfaces, in device order, the boot interface first; at most one today. Left empty, the instance gets one interface created from an empty spec: in the project's default subnet, with the VPC's default security group.",
+									MarkdownDescription: "The instance's network interfaces, in the order of their `device_index`, the primary first: at most the instance type's `max_network_interfaces`. New ones and existing ones can be mixed; an existing one is named once. A launch is refused for interfaces in different VPCs whose address ranges overlap, and checks the number against the type it launches. Left empty, the instance gets one interface created from an empty spec: in the project's default subnet, with the VPC's default security group.",
 									Computed:            true,
 									NestedObject: schema1.NestedAttributeObject{
 										Attributes: map[string]schema1.Attribute{

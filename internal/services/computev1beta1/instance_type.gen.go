@@ -30,6 +30,7 @@ type instanceTypeModel struct {
 	LaunchCpuCredits          types.String `tfsdk:"launch_cpu_credits"`
 	NetworkBandwidthMbit      types.Int64  `tfsdk:"network_bandwidth_mbit"`
 	NetworkBurstBandwidthMbit types.Int64  `tfsdk:"network_burst_bandwidth_mbit"`
+	MaxNetworkInterfaces      types.Int64  `tfsdk:"max_network_interfaces"`
 }
 
 func instanceTypeSchema() schema.Schema {
@@ -100,6 +101,10 @@ func instanceTypeSchema() schema.Schema {
 				MarkdownDescription: "The rate an instance of the type can burst to above `network_bandwidth_mbit`, in megabits per second. Unset when it can't burst.",
 				Computed:            true,
 			},
+			"max_network_interfaces": schema.Int64Attribute{
+				MarkdownDescription: "The most network interfaces an instance of the type can have, its primary one included.",
+				Computed:            true,
+			},
 		},
 	}
 }
@@ -125,6 +130,7 @@ func instanceTypeFromProto(p *v1beta1.InstanceType, m *instanceTypeModel) error 
 	m.LaunchCpuCredits = framework.PresentString(p.LaunchCpuCredits)
 	m.NetworkBandwidthMbit = framework.PresentInt32(p.NetworkBandwidthMbit)
 	m.NetworkBurstBandwidthMbit = framework.PresentInt32(p.NetworkBurstBandwidthMbit)
+	m.MaxNetworkInterfaces = types.Int64Value(int64(p.GetMaxNetworkInterfaces()))
 	return nil
 }
 
@@ -216,6 +222,10 @@ func instanceTypeListSchema() schema.Schema {
 						},
 						"network_burst_bandwidth_mbit": schema.Int64Attribute{
 							MarkdownDescription: "The rate an instance of the type can burst to above `network_bandwidth_mbit`, in megabits per second. Unset when it can't burst.",
+							Computed:            true,
+						},
+						"max_network_interfaces": schema.Int64Attribute{
+							MarkdownDescription: "The most network interfaces an instance of the type can have, its primary one included.",
 							Computed:            true,
 						},
 					},

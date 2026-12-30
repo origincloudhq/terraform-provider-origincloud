@@ -141,7 +141,7 @@ func instanceSchema() schema.Schema {
 				},
 			},
 			"network_interfaces": schema.ListAttribute{
-				MarkdownDescription: "The network interfaces' full names, in device order, the boot interface first; exactly one today. Each is an existing interface in the instance's project and zone that nothing else holds, created with the network service: its subnet and security groups are the instance's. Terminating the instance releases it, and it stays. An instance launched from a recipe with an interface spec, or before interfaces were named at launch, shows the interface created for it once it exists, which is deleted with the instance. Changing it replaces the instance. Required unless `launch_template` is set; left out, it is the template's.",
+				MarkdownDescription: "The network interfaces' full names, in the order of their `device_index`, the primary first: at least one, and at most the instance type's `max_network_interfaces`. Each is an existing interface in the instance's project and zone that nothing else holds, created with the network service, and is named once. Interfaces in different VPCs whose address ranges overlap are refused. Terminating the instance releases it, and it stays. An instance launched from a recipe with an interface spec, or before interfaces were named at launch, shows the interface created for it once it exists, which is deleted with the instance. Changing it replaces the instance. Required unless `launch_template` is set; left out, it is the template's.",
 				Optional:            true,
 				Computed:            true,
 				ElementType:         types.StringType,
@@ -911,7 +911,7 @@ func instanceListSchema() schema1.Schema {
 							},
 						},
 						"network_interfaces": schema1.ListAttribute{
-							MarkdownDescription: "The network interfaces' full names, in device order, the boot interface first; exactly one today. Each is an existing interface in the instance's project and zone that nothing else holds, created with the network service: its subnet and security groups are the instance's. Terminating the instance releases it, and it stays. An instance launched from a recipe with an interface spec, or before interfaces were named at launch, shows the interface created for it once it exists, which is deleted with the instance.",
+							MarkdownDescription: "The network interfaces' full names, in the order of their `device_index`, the primary first: at least one, and at most the instance type's `max_network_interfaces`. Each is an existing interface in the instance's project and zone that nothing else holds, created with the network service, and is named once. Interfaces in different VPCs whose address ranges overlap are refused. Terminating the instance releases it, and it stays. An instance launched from a recipe with an interface spec, or before interfaces were named at launch, shows the interface created for it once it exists, which is deleted with the instance.",
 							Computed:            true,
 							ElementType:         types.StringType,
 						},

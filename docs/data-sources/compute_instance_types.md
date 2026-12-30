@@ -33,6 +33,7 @@ Read-Only:
 - `kind` (String) The hardware kind, such as `gp1`.
 - `launch_cpu_credits` (String) The CPU credits an instance of the type begins with each time it is started, at its launch or after a stop, as a decimal string. Unset for a `DEDICATED` type.
 - `max_cpu_credits` (String) The most CPU credits an instance of the type can hold, as a decimal string; at the limit it earns no more until it spends some. Unset for a `DEDICATED` type.
+- `max_network_interfaces` (Number) The most network interfaces an instance of the type can have, its primary one included.
 - `memory_mib` (Number) The memory an instance of the type has, in MiB.
 - `name` (String) The type's resource name, `instanceTypes/gp1.core.2`.
 - `network_bandwidth_mbit` (Number) The most an instance of the type sends, and the most it receives, across all its network interfaces together, in megabits per second, whether the traffic stays in its VPC or not. Unset when the type states no limit.
