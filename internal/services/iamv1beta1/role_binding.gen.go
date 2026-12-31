@@ -15,6 +15,7 @@ import (
 	framework "github.com/origincloudhq/terraform-provider-origincloud/internal/framework"
 	core "go.origincloud.eu/sdk/core"
 	v1beta1 "go.origincloud.eu/sdk/iam/v1beta1"
+	proto "google.golang.org/protobuf/proto"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
@@ -30,11 +31,12 @@ type roleBindingModel struct {
 	CreateTime   types.String `tfsdk:"create_time"`
 	State        types.String `tfsdk:"state"`
 	Resources    types.Set    `tfsdk:"resources"`
+	Condition    types.Object `tfsdk:"condition"`
 }
 
 func roleBindingSchema() schema.Schema {
 	return schema.Schema{
-		MarkdownDescription: "One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.",
+		MarkdownDescription: "One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there, and only under a condition. Only its list of resources and its condition's clauses can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another. Copy a binding with its `condition`: without it, the copy grants more.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}` or `//iam.origincloudapis.eu/projects/{project}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
@@ -83,12 +85,90 @@ func roleBindingSchema() schema.Schema {
 				Computed:            true,
 			},
 			"resources": schema.SetAttribute{
-				MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.",
+				MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. UpdateRoleBinding can change it.",
 				Optional:            true,
 				ElementType:         types.StringType,
 				Validators:          []validator.Set{framework.ElementCheck{FullNames: true}},
 			},
+			"condition": schema.SingleNestedAttribute{
+				MarkdownDescription: "What has to hold for the binding to grant. Absent: it grants whatever the call. Never set on a pending binding. UpdateRoleBinding can replace its clauses, and never adds or removes the condition itself. Whatever it says, it never grants what leaves its member access after the call, such as creating a key or a project: that needs a binding without a condition.",
+				Optional:            true,
+				Attributes: map[string]schema.Attribute{
+					"clauses": schema.SetNestedAttribute{
+						MarkdownDescription: "The clauses, 1 to 10, no two alike. Answered sorted by key, operator and values. There is no \"or\" between them: that is two bindings.",
+						Required:            true,
+						Validators:          []validator.Set{framework.ElementCheck{}},
+						NestedObject: schema.NestedAttributeObject{
+							Attributes: map[string]schema.Attribute{
+								"key": schema.StringAttribute{
+									MarkdownDescription: "The condition key: which fact about the call is compared. Each key has one type of value. Every permission of the binding's role must have a value for the key. The keys: - `request.time`: when the call is made. Every permission has it. Takes `BEFORE` and `AFTER`. - `compute.instance`: the instance a network interface is attached to, or that runs as a service account. `network.interface.attach` and `iam.service_account.act_as` have it. Takes `EQUALS` and `UNDER`. - `compute.instance.owner.database`: the database that instance is run for, if it is run for one. `network.interface.attach` and `iam.service_account.act_as` have it. Takes `EQUALS` and `UNDER`. - `network.interface`: the network interface attached to an instance. `compute.instance.attach_network_interface` has it. Takes `EQUALS` and `UNDER`.",
+									Required:            true,
+								},
+								"operator": schema.StringAttribute{
+									MarkdownDescription: "How the key's value is compared with `values`: one of the operators the key takes. - `EQUALS`: it is one of `values`, 1 to 100 full resource names of the key's type. - `UNDER`: it is a resource in one of the projects in `values`, 1 to 100 full names, `//resourcemanager.origincloudapis.eu/projects/{project}`. - `BEFORE`: it is earlier than the one time in `values`. - `AFTER`: it is the one time in `values` or later.\n\n`OPERATOR_UNSPECIFIED` is refused on create and update. It is answered for a comparison this version of the API doesn't know: such a binding grants nothing. One of `EQUALS`, `UNDER`, `BEFORE`, `AFTER`.",
+									Required:            true,
+									Validators:          []validator.String{framework.OneOf("EQUALS", "UNDER", "BEFORE", "AFTER")},
+								},
+								"values": schema.SetAttribute{
+									MarkdownDescription: "What the key's value is compared with, each listed once. For a key of a resource, full names, spelled as the resource's own name is. For a time, RFC 3339 in UTC and whole seconds, such as `2027-04-01T00:00:00Z`.",
+									Required:            true,
+									ElementType:         types.StringType,
+									Validators:          []validator.Set{framework.ElementCheck{}},
+								},
+							},
+						},
+					},
+				},
+			},
 		},
+	}
+}
+
+func roleBinding_ConditionAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"clauses": types.SetType{ElemType: types.ObjectType{AttrTypes: roleBinding_Condition_ClausesAttrTypes()}},
+	}
+}
+
+func roleBinding_ConditionFromProto(p *v1beta1.Condition, prior types.Object) types.Object {
+	return types.ObjectValueMust(roleBinding_ConditionAttrTypes(), map[string]attr.Value{
+		"clauses": framework.MessageSet(roleBinding_Condition_ClausesAttrTypes(), p.GetClauses(), framework.Attr(prior, "clauses", types.SetNull(types.ObjectType{AttrTypes: roleBinding_Condition_ClausesAttrTypes()})), roleBinding_Condition_ClausesFromProto, roleBinding_Condition_ClausesToProto),
+	})
+}
+
+func roleBinding_ConditionToProto(o types.Object) *v1beta1.Condition {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.Condition{
+		Clauses: framework.Elements(framework.Attr(o, "clauses", types.SetNull(types.ObjectType{AttrTypes: roleBinding_Condition_ClausesAttrTypes()})), func(e attr.Value) *v1beta1.Clause { return roleBinding_Condition_ClausesToProto(e.(types.Object)) }),
+	}
+}
+
+func roleBinding_Condition_ClausesAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"key":      types.StringType,
+		"operator": types.StringType,
+		"values":   types.SetType{ElemType: types.StringType},
+	}
+}
+
+func roleBinding_Condition_ClausesFromProto(p *v1beta1.Clause, prior types.Object) types.Object {
+	return types.ObjectValueMust(roleBinding_Condition_ClausesAttrTypes(), map[string]attr.Value{
+		"key":      types.StringValue(p.GetKey()),
+		"operator": types.StringValue(p.GetOperator().String()),
+		"values":   framework.StringSet(p.GetValues()),
+	})
+}
+
+func roleBinding_Condition_ClausesToProto(o types.Object) *v1beta1.Clause {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.Clause{
+		Key:      framework.Attr(o, "key", types.StringNull()).ValueString(),
+		Operator: v1beta1.ConditionKey_Operator(v1beta1.ConditionKey_Operator_value[framework.Attr(o, "operator", types.StringNull()).ValueString()]),
+		Values:   framework.Elements(framework.Attr(o, "values", types.SetNull(types.StringType)), func(e attr.Value) string { return e.(types.String).ValueString() }),
 	}
 }
 
@@ -98,6 +178,7 @@ func roleBindingToProto(m *roleBindingModel) *v1beta1.RoleBinding {
 		Member:    m.Member.ValueString(),
 		Role:      m.Role.ValueString(),
 		Resources: framework.Elements(m.Resources, func(e attr.Value) string { return e.(types.String).ValueString() }),
+		Condition: roleBinding_ConditionToProto(m.Condition),
 	}
 }
 
@@ -120,6 +201,7 @@ func roleBindingFromProto(p *v1beta1.RoleBinding, m *roleBindingModel) error {
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.State = types.StringValue(p.GetState().String())
 	m.Resources = framework.Optional(m.Resources, framework.StringSet(p.GetResources()), len(p.GetResources()) == 0)
+	m.Condition = framework.Object(p.GetCondition(), m.Condition, roleBinding_ConditionAttrTypes(), roleBinding_ConditionFromProto)
 	return nil
 }
 
@@ -138,6 +220,9 @@ func roleBindingResource() framework.ResourceSpec[roleBindingModel, *v1beta1.Rol
 			var mask []string
 			if !plan.Resources.Equal(state.Resources) {
 				mask = append(mask, "resources")
+			}
+			if !proto.Equal(roleBinding_ConditionToProto(plan.Condition), roleBinding_ConditionToProto(state.Condition)) {
+				mask = append(mask, "condition")
 			}
 			return mask
 		},
@@ -170,11 +255,12 @@ type roleBindingByNameModel struct {
 	CreateTime types.String `tfsdk:"create_time"`
 	State      types.String `tfsdk:"state"`
 	Resources  types.Set    `tfsdk:"resources"`
+	Condition  types.Object `tfsdk:"condition"`
 }
 
 func roleBindingByNameSchema() schema1.Schema {
 	return schema1.Schema{
-		MarkdownDescription: "One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there. Only its list of resources can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another.",
+		MarkdownDescription: "One role granted to one member, on its parent: an organization, or one of its projects. Optionally only on a list of resources there, and only under a condition. Only its list of resources and its condition's clauses can be changed, with UpdateRoleBinding; to change anything else, delete the binding and create another. Copy a binding with its `condition`: without it, the copy grants more.",
 		Attributes: map[string]schema1.Attribute{
 			"id": schema1.StringAttribute{
 				MarkdownDescription: "The role binding's full resource name, `//iam.origincloudapis.eu/organizations/{organization}/roleBindings/{role_binding}` or `//iam.origincloudapis.eu/projects/{project}/roleBindings/{role_binding}`: what an argument that refers to the role binding takes. `name` is the relative name, without the host.",
@@ -205,12 +291,81 @@ func roleBindingByNameSchema() schema1.Schema {
 				Computed:            true,
 			},
 			"resources": schema1.SetAttribute{
-				MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.",
+				MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. UpdateRoleBinding can change it.",
 				Computed:            true,
 				ElementType:         types.StringType,
 			},
+			"condition": schema1.SingleNestedAttribute{
+				MarkdownDescription: "What has to hold for the binding to grant. Absent: it grants whatever the call. Never set on a pending binding. UpdateRoleBinding can replace its clauses, and never adds or removes the condition itself. Whatever it says, it never grants what leaves its member access after the call, such as creating a key or a project: that needs a binding without a condition.",
+				Computed:            true,
+				Attributes: map[string]schema1.Attribute{
+					"clauses": schema1.SetNestedAttribute{
+						MarkdownDescription: "The clauses, 1 to 10, no two alike. Answered sorted by key, operator and values. There is no \"or\" between them: that is two bindings.",
+						Computed:            true,
+						NestedObject: schema1.NestedAttributeObject{
+							Attributes: map[string]schema1.Attribute{
+								"key": schema1.StringAttribute{
+									MarkdownDescription: "The condition key: which fact about the call is compared. Each key has one type of value. Every permission of the binding's role must have a value for the key. The keys: - `request.time`: when the call is made. Every permission has it. Takes `BEFORE` and `AFTER`. - `compute.instance`: the instance a network interface is attached to, or that runs as a service account. `network.interface.attach` and `iam.service_account.act_as` have it. Takes `EQUALS` and `UNDER`. - `compute.instance.owner.database`: the database that instance is run for, if it is run for one. `network.interface.attach` and `iam.service_account.act_as` have it. Takes `EQUALS` and `UNDER`. - `network.interface`: the network interface attached to an instance. `compute.instance.attach_network_interface` has it. Takes `EQUALS` and `UNDER`.",
+									Computed:            true,
+								},
+								"operator": schema1.StringAttribute{
+									MarkdownDescription: "How the key's value is compared with `values`: one of the operators the key takes. - `EQUALS`: it is one of `values`, 1 to 100 full resource names of the key's type. - `UNDER`: it is a resource in one of the projects in `values`, 1 to 100 full names, `//resourcemanager.origincloudapis.eu/projects/{project}`. - `BEFORE`: it is earlier than the one time in `values`. - `AFTER`: it is the one time in `values` or later.\n\n`OPERATOR_UNSPECIFIED` is refused on create and update. It is answered for a comparison this version of the API doesn't know: such a binding grants nothing. One of `EQUALS`, `UNDER`, `BEFORE`, `AFTER`.",
+									Computed:            true,
+								},
+								"values": schema1.SetAttribute{
+									MarkdownDescription: "What the key's value is compared with, each listed once. For a key of a resource, full names, spelled as the resource's own name is. For a time, RFC 3339 in UTC and whole seconds, such as `2027-04-01T00:00:00Z`.",
+									Computed:            true,
+									ElementType:         types.StringType,
+								},
+							},
+						},
+					},
+				},
+			},
 		},
 	}
+}
+
+func roleBindingByName_ConditionAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"clauses": types.SetType{ElemType: types.ObjectType{AttrTypes: roleBindingByName_Condition_ClausesAttrTypes()}},
+	}
+}
+
+func roleBindingByName_ConditionFromProto(p *v1beta1.Condition, prior types.Object) types.Object {
+	return types.ObjectValueMust(roleBindingByName_ConditionAttrTypes(), map[string]attr.Value{
+		"clauses": framework.MessageSet(roleBindingByName_Condition_ClausesAttrTypes(), p.GetClauses(), types.SetNull(types.ObjectType{AttrTypes: roleBindingByName_Condition_ClausesAttrTypes()}), roleBindingByName_Condition_ClausesFromProto, roleBindingByName_Condition_ClausesToProto),
+	})
+}
+
+func roleBindingByName_ConditionToProto(o types.Object) *v1beta1.Condition {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.Condition{}
+}
+
+func roleBindingByName_Condition_ClausesAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"key":      types.StringType,
+		"operator": types.StringType,
+		"values":   types.SetType{ElemType: types.StringType},
+	}
+}
+
+func roleBindingByName_Condition_ClausesFromProto(p *v1beta1.Clause, prior types.Object) types.Object {
+	return types.ObjectValueMust(roleBindingByName_Condition_ClausesAttrTypes(), map[string]attr.Value{
+		"key":      types.StringValue(p.GetKey()),
+		"operator": types.StringValue(p.GetOperator().String()),
+		"values":   framework.StringSet(p.GetValues()),
+	})
+}
+
+func roleBindingByName_Condition_ClausesToProto(o types.Object) *v1beta1.Clause {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.Clause{}
 }
 
 func roleBindingByNameFromProto(p *v1beta1.RoleBinding, m *roleBindingByNameModel) error {
@@ -226,6 +381,7 @@ func roleBindingByNameFromProto(p *v1beta1.RoleBinding, m *roleBindingByNameMode
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.State = types.StringValue(p.GetState().String())
 	m.Resources = framework.StringSet(p.GetResources())
+	m.Condition = framework.Object(p.GetCondition(), types.ObjectNull(roleBindingByName_ConditionAttrTypes()), roleBindingByName_ConditionAttrTypes(), roleBindingByName_ConditionFromProto)
 	return nil
 }
 
@@ -251,6 +407,49 @@ type roleBindingItemModel struct {
 	CreateTime types.String `tfsdk:"create_time"`
 	State      types.String `tfsdk:"state"`
 	Resources  types.Set    `tfsdk:"resources"`
+	Condition  types.Object `tfsdk:"condition"`
+}
+
+func roleBindingItem_ConditionAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"clauses": types.SetType{ElemType: types.ObjectType{AttrTypes: roleBindingItem_Condition_ClausesAttrTypes()}},
+	}
+}
+
+func roleBindingItem_ConditionFromProto(p *v1beta1.Condition, prior types.Object) types.Object {
+	return types.ObjectValueMust(roleBindingItem_ConditionAttrTypes(), map[string]attr.Value{
+		"clauses": framework.MessageSet(roleBindingItem_Condition_ClausesAttrTypes(), p.GetClauses(), types.SetNull(types.ObjectType{AttrTypes: roleBindingItem_Condition_ClausesAttrTypes()}), roleBindingItem_Condition_ClausesFromProto, roleBindingItem_Condition_ClausesToProto),
+	})
+}
+
+func roleBindingItem_ConditionToProto(o types.Object) *v1beta1.Condition {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.Condition{}
+}
+
+func roleBindingItem_Condition_ClausesAttrTypes() map[string]attr.Type {
+	return map[string]attr.Type{
+		"key":      types.StringType,
+		"operator": types.StringType,
+		"values":   types.SetType{ElemType: types.StringType},
+	}
+}
+
+func roleBindingItem_Condition_ClausesFromProto(p *v1beta1.Clause, prior types.Object) types.Object {
+	return types.ObjectValueMust(roleBindingItem_Condition_ClausesAttrTypes(), map[string]attr.Value{
+		"key":      types.StringValue(p.GetKey()),
+		"operator": types.StringValue(p.GetOperator().String()),
+		"values":   framework.StringSet(p.GetValues()),
+	})
+}
+
+func roleBindingItem_Condition_ClausesToProto(o types.Object) *v1beta1.Clause {
+	if o.IsNull() || o.IsUnknown() {
+		return nil
+	}
+	return &v1beta1.Clause{}
 }
 
 func roleBindingItemFromProto(p *v1beta1.RoleBinding, m *roleBindingItemModel) error {
@@ -266,6 +465,7 @@ func roleBindingItemFromProto(p *v1beta1.RoleBinding, m *roleBindingItemModel) e
 	m.CreateTime = framework.Timestamp(p.GetCreateTime(), types.StringNull())
 	m.State = types.StringValue(p.GetState().String())
 	m.Resources = framework.StringSet(p.GetResources())
+	m.Condition = framework.Object(p.GetCondition(), types.ObjectNull(roleBindingItem_ConditionAttrTypes()), roleBindingItem_ConditionAttrTypes(), roleBindingItem_ConditionFromProto)
 	return nil
 }
 
@@ -324,9 +524,36 @@ func roleBindingListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"resources": schema1.SetAttribute{
-							MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. The one field UpdateRoleBinding changes.",
+							MarkdownDescription: "The full names of the resources the binding is limited to within its organization or project, such as `//secretmanager.origincloudapis.eu/projects/{project}/regions/{region}/secrets/{secret}`, in name order; at most 100. The binding grants its role on these resources alone, and nothing on the rest of its parent or on the organization or the project itself. Empty for a binding on its whole parent. Each entry must be a resource in the binding's parent, of a kind that can be listed. Never set on a pending binding. A resource deleted after the binding was created stays listed, and the binding covers a resource created later under the same name. UpdateRoleBinding can change it.",
 							Computed:            true,
 							ElementType:         types.StringType,
+						},
+						"condition": schema1.SingleNestedAttribute{
+							MarkdownDescription: "What has to hold for the binding to grant. Absent: it grants whatever the call. Never set on a pending binding. UpdateRoleBinding can replace its clauses, and never adds or removes the condition itself. Whatever it says, it never grants what leaves its member access after the call, such as creating a key or a project: that needs a binding without a condition.",
+							Computed:            true,
+							Attributes: map[string]schema1.Attribute{
+								"clauses": schema1.SetNestedAttribute{
+									MarkdownDescription: "The clauses, 1 to 10, no two alike. Answered sorted by key, operator and values. There is no \"or\" between them: that is two bindings.",
+									Computed:            true,
+									NestedObject: schema1.NestedAttributeObject{
+										Attributes: map[string]schema1.Attribute{
+											"key": schema1.StringAttribute{
+												MarkdownDescription: "The condition key: which fact about the call is compared. Each key has one type of value. Every permission of the binding's role must have a value for the key. The keys: - `request.time`: when the call is made. Every permission has it. Takes `BEFORE` and `AFTER`. - `compute.instance`: the instance a network interface is attached to, or that runs as a service account. `network.interface.attach` and `iam.service_account.act_as` have it. Takes `EQUALS` and `UNDER`. - `compute.instance.owner.database`: the database that instance is run for, if it is run for one. `network.interface.attach` and `iam.service_account.act_as` have it. Takes `EQUALS` and `UNDER`. - `network.interface`: the network interface attached to an instance. `compute.instance.attach_network_interface` has it. Takes `EQUALS` and `UNDER`.",
+												Computed:            true,
+											},
+											"operator": schema1.StringAttribute{
+												MarkdownDescription: "How the key's value is compared with `values`: one of the operators the key takes. - `EQUALS`: it is one of `values`, 1 to 100 full resource names of the key's type. - `UNDER`: it is a resource in one of the projects in `values`, 1 to 100 full names, `//resourcemanager.origincloudapis.eu/projects/{project}`. - `BEFORE`: it is earlier than the one time in `values`. - `AFTER`: it is the one time in `values` or later.\n\n`OPERATOR_UNSPECIFIED` is refused on create and update. It is answered for a comparison this version of the API doesn't know: such a binding grants nothing. One of `EQUALS`, `UNDER`, `BEFORE`, `AFTER`.",
+												Computed:            true,
+											},
+											"values": schema1.SetAttribute{
+												MarkdownDescription: "What the key's value is compared with, each listed once. For a key of a resource, full names, spelled as the resource's own name is. For a time, RFC 3339 in UTC and whole seconds, such as `2027-04-01T00:00:00Z`.",
+												Computed:            true,
+												ElementType:         types.StringType,
+											},
+										},
+									},
+								},
+							},
 						},
 					},
 				},
