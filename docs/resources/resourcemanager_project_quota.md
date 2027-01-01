@@ -46,6 +46,9 @@ Every project has its project quota, which exists with it: creating this resourc
 
 Read-Only:
 
+- `database_storage_gib` (Number) GiB of managed databases' storage, summed over all their nodes in every region: a database with a standby counts twice; unset while it can't be counted, the other figures answered all the same.
+- `database_vcpu` (Number) vCPUs of managed databases, summed over all their nodes in every region: a database with a standby counts twice; unset while they can't be counted, the other figures answered all the same.
+- `databases` (Number) Managed databases, in every state until they are gone, summed over every region; unset while they can't be counted, the other figures answered all the same.
 - `hosted_zones` (Number) DNS hosted zones, including those not yet verified; unset while they can't be counted, the other figures answered all the same.
 - `instances` (Number) Instances that aren't terminated.
 - `public_ips` (Number) Floating IPs.

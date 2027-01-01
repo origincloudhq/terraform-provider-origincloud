@@ -114,6 +114,18 @@ func organizationQuotaSchema() schema.Schema {
 						MarkdownDescription: "DNS record sets; unset while they can't be counted, the other figures answered all the same.",
 						Computed:            true,
 					},
+					"databases": schema.Int64Attribute{
+						MarkdownDescription: "Managed databases, in every state until they are gone, summed over every region; unset while they can't be counted, the other figures answered all the same.",
+						Computed:            true,
+					},
+					"database_vcpu": schema.Int64Attribute{
+						MarkdownDescription: "vCPUs of managed databases, summed over all their nodes in every region: a database with a standby counts twice; unset while they can't be counted, the other figures answered all the same.",
+						Computed:            true,
+					},
+					"database_storage_gib": schema.Int64Attribute{
+						MarkdownDescription: "GiB of managed databases' storage, summed over all their nodes in every region: a database with a standby counts twice; unset while it can't be counted, the other figures answered all the same.",
+						Computed:            true,
+					},
 				},
 			},
 		},
@@ -122,13 +134,16 @@ func organizationQuotaSchema() schema.Schema {
 
 func organizationQuota_UsageAttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
-		"instances":    types.Int64Type,
-		"vcpu":         types.Int64Type,
-		"volume_gib":   types.Int64Type,
-		"vpcs":         types.Int64Type,
-		"public_ips":   types.Int64Type,
-		"hosted_zones": types.Int64Type,
-		"record_sets":  types.Int64Type,
+		"instances":            types.Int64Type,
+		"vcpu":                 types.Int64Type,
+		"volume_gib":           types.Int64Type,
+		"vpcs":                 types.Int64Type,
+		"public_ips":           types.Int64Type,
+		"hosted_zones":         types.Int64Type,
+		"record_sets":          types.Int64Type,
+		"databases":            types.Int64Type,
+		"database_vcpu":        types.Int64Type,
+		"database_storage_gib": types.Int64Type,
 	}
 }
 
@@ -137,13 +152,16 @@ func organizationQuota_UsageFromProto(p *v1beta1.QuotaUsage, prior types.Object)
 		p = &v1beta1.QuotaUsage{}
 	}
 	return types.ObjectValueMust(organizationQuota_UsageAttrTypes(), map[string]attr.Value{
-		"instances":    types.Int64Value(int64(p.GetInstances())),
-		"vcpu":         types.Int64Value(int64(p.GetVcpu())),
-		"volume_gib":   types.Int64Value(int64(p.GetVolumeGib())),
-		"vpcs":         types.Int64Value(int64(p.GetVpcs())),
-		"public_ips":   types.Int64Value(int64(p.GetPublicIps())),
-		"hosted_zones": framework.PresentInt64(p.HostedZones),
-		"record_sets":  framework.PresentInt64(p.RecordSets),
+		"instances":            types.Int64Value(int64(p.GetInstances())),
+		"vcpu":                 types.Int64Value(int64(p.GetVcpu())),
+		"volume_gib":           types.Int64Value(int64(p.GetVolumeGib())),
+		"vpcs":                 types.Int64Value(int64(p.GetVpcs())),
+		"public_ips":           types.Int64Value(int64(p.GetPublicIps())),
+		"hosted_zones":         framework.PresentInt64(p.HostedZones),
+		"record_sets":          framework.PresentInt64(p.RecordSets),
+		"databases":            framework.PresentInt64(p.Databases),
+		"database_vcpu":        framework.PresentInt64(p.DatabaseVcpu),
+		"database_storage_gib": framework.PresentInt64(p.DatabaseStorageGib),
 	})
 }
 
