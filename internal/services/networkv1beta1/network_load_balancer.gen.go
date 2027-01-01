@@ -99,7 +99,7 @@ func networkLoadBalancerSchema() schema.Schema {
 				},
 			},
 			"dns_name": schema.StringAttribute{
-				MarkdownDescription: "The name the network load balancer is reached by, which answers with the address of each zonal part that has a healthy target. Empty until the name is published.",
+				MarkdownDescription: "The name the network load balancer is reached by, which answers with the address of each zonal part that has a healthy target, or of every zonal part while none has one. Empty until the name is published.",
 				Computed:            true,
 			},
 			"state": schema.StringAttribute{
@@ -351,7 +351,7 @@ func networkLoadBalancerListSchema() schema1.Schema {
 							},
 						},
 						"dns_name": schema1.StringAttribute{
-							MarkdownDescription: "The name the network load balancer is reached by, which answers with the address of each zonal part that has a healthy target. Empty until the name is published.",
+							MarkdownDescription: "The name the network load balancer is reached by, which answers with the address of each zonal part that has a healthy target, or of every zonal part while none has one. Empty until the name is published.",
 							Computed:            true,
 						},
 						"state": schema1.StringAttribute{
