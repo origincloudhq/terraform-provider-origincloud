@@ -36,7 +36,7 @@ Read-Only:
 - `id` (String) The network interface's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/networkInterfaces/{network_interface}`: what an argument that refers to the network interface takes. `name` is the relative name, without the host.
 - `instance` (String) The full name of the instance the interface is attached to, on the compute service; empty while it is `AVAILABLE`. An instance attaches interfaces when it is launched.
 - `ipv4_address` (String) The interface's private IPv4 address.
-- `ipv6_address` (String) The interface's IPv6 address.
+- `ipv6_address` (String) The interface's IPv6 address. Empty for an interface that has IPv4 alone, which an Origin Cloud service can make. Every interface you create has one.
 - `name` (String) The interface's resource name.
 - `security_groups` (Set of String) The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed. An interface is created in no security group: a create request that sets this field is refused with `INVALID_ARGUMENT`.
 - `source_address_check` (Boolean) Whether a packet the instance sends must carry the interface's own MAC and IP address as its source; `true` when left unset. Turn it off for an instance that forwards traffic for other addresses, such as a router, a NAT instance or a shared virtual IP.

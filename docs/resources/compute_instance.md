@@ -171,7 +171,7 @@ Read-Only:
 Read-Only:
 
 - `ipv4_address` (String) Its private IPv4 address.
-- `ipv6_address` (String) Its IPv6 address.
+- `ipv6_address` (String) Its IPv6 address. Empty for an interface that has IPv4 alone, which an Origin Cloud service can make.
 - `network_interface` (String) The network interface's full name.
 
 ## Import
