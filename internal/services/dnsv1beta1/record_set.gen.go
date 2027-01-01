@@ -101,7 +101,7 @@ func recordSetSchema() schema.Schema {
 						Validators:          []validator.String{framework.FullNameReference(), framework.Oneof{Others: []string{"network_load_balancer"}, Required: true}},
 					},
 					"network_load_balancer": schema.StringAttribute{
-						MarkdownDescription: "The full name of the network load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.",
+						MarkdownDescription: "The full name of the network load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, or of all of them while none is, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.",
 						Optional:            true,
 						Validators:          []validator.String{framework.FullNameReference(), framework.Oneof{Others: []string{"floating_ip"}}},
 					},
@@ -394,7 +394,7 @@ func recordSetListSchema() schema1.Schema {
 									Computed:            true,
 								},
 								"network_load_balancer": schema1.StringAttribute{
-									MarkdownDescription: "The full name of the network load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.",
+									MarkdownDescription: "The full name of the network load balancer whose addresses the record set answers with: those of its zonal parts that are healthy now, or of all of them while none is, as its own `dns_name` answers. Only in a public zone. The record set's TTL is 60 seconds, whatever `ttl` says, so that a zone that stops serving leaves resolvers' caches within about a minute and a half.",
 									Computed:            true,
 								},
 							},
