@@ -240,7 +240,7 @@ func instanceSchema() schema.Schema {
 							Computed:            true,
 						},
 						"ipv6_address": schema.StringAttribute{
-							MarkdownDescription: "Its IPv6 address.",
+							MarkdownDescription: "Its IPv6 address. Empty for an interface that has IPv4 alone, which an Origin Cloud service can make.",
 							Computed:            true,
 						},
 					},
@@ -1004,7 +1004,7 @@ func instanceListSchema() schema1.Schema {
 										Computed:            true,
 									},
 									"ipv6_address": schema1.StringAttribute{
-										MarkdownDescription: "Its IPv6 address.",
+										MarkdownDescription: "Its IPv6 address. Empty for an interface that has IPv4 alone, which an Origin Cloud service can make.",
 										Computed:            true,
 									},
 								},

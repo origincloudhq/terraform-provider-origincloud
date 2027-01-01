@@ -84,7 +84,7 @@ func networkInterfaceSchema() schema.Schema {
 				Computed:            true,
 			},
 			"ipv6_address": schema.StringAttribute{
-				MarkdownDescription: "The interface's IPv6 address.",
+				MarkdownDescription: "The interface's IPv6 address. Empty for an interface that has IPv4 alone, which an Origin Cloud service can make. Every interface you create has one.",
 				Computed:            true,
 			},
 			"state": schema.StringAttribute{
@@ -295,7 +295,7 @@ func networkInterfaceListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"ipv6_address": schema1.StringAttribute{
-							MarkdownDescription: "The interface's IPv6 address.",
+							MarkdownDescription: "The interface's IPv6 address. Empty for an interface that has IPv4 alone, which an Origin Cloud service can make. Every interface you create has one.",
 							Computed:            true,
 						},
 						"state": schema1.StringAttribute{
