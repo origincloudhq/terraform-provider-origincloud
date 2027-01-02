@@ -29,16 +29,19 @@ Lists the network interfaces in a zone, oldest first.
 
 Read-Only:
 
-- `attachment` (String) The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none.
+- `attachment` (String) The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none, and always when `managed_by` is set.
 - `attachment_state` (String) Where that attachment is; unset while there is none. One of `ATTACHMENT_CREATING`, `ATTACHMENT_ATTACHING`, `ATTACHMENT_ATTACHED`, `ATTACHMENT_DETACHING`, `ATTACHMENT_RELEASING`, `ATTACHMENT_RELEASE_ABANDONED`, `ATTACHMENT_FAILED`.
+- `consent` (String) The full name of the consent to place the interface in the subnet. Only Origin Cloud's own services name one, for an interface they place in your network: a request of anyone else's that sets it is refused with `INVALID_ARGUMENT`. A consent makes one interface: a repeated create returns that interface, whatever its `request_id`, and is refused with `FAILED_PRECONDITION` once the interface is deleted. It is never returned.
 - `create_time` (String) When the network interface was created. An RFC 3339 timestamp, such as `2026-11-01T12:00:00Z`.
 - `creator` (String) The principal that created the network interface, by its full name on iam: `//iam.origincloudapis.eu/users/{user}`, `//iam.origincloudapis.eu/organizations/{organization}/serviceAccounts/{service_account}`, `//iam.origincloudapis.eu/projects/{project}/serviceAccounts/{service_account}`, or a platform service agent's or service's name when the platform did.
 - `id` (String) The network interface's full resource name, `//network.origincloudapis.eu/projects/{project}/zones/{zone}/networkInterfaces/{network_interface}`: what an argument that refers to the network interface takes. `name` is the relative name, without the host.
-- `instance` (String) The full name of the instance the interface is attached to, on the compute service; empty while it is `AVAILABLE`. An instance attaches interfaces when it is launched.
+- `instance` (String) The full name of the instance the interface is attached to, on the compute service; empty while it is `AVAILABLE`, and always when `managed_by` is set. An instance attaches interfaces when it is launched.
 - `ipv4_address` (String) The interface's private IPv4 address.
 - `ipv6_address` (String) The interface's IPv6 address. Empty for an interface that has IPv4 alone, which an Origin Cloud service can make. Every interface you create has one.
+- `managed_by` (String) The full name of the resource an Origin Cloud service placed the interface for, such as a managed database. Empty for every other interface. While it is set, `instance` and `attachment` stay empty: what the interface is attached to belongs to the service.
 - `name` (String) The interface's resource name.
 - `security_groups` (Set of String) The full names of the security groups that filter the interface's traffic, as its security group associations (each a `SecurityGroupAssociation`) set them. The interface admits the traffic any of them allows. With none, it admits and sends nothing except replies to its own traffic and address resolution (ARP and IPv6 neighbor discovery): it is closed. An interface is created in no security group: a create request that sets this field is refused with `INVALID_ARGUMENT`.
+- `service_ports` (Set of Number) The TCP ports the service answers on, when `managed_by` is set. Nothing else gets in, whatever the security groups allow.
 - `source_address_check` (Boolean) Whether a packet the instance sends must carry the interface's own MAC and IP address as its source; `true` when left unset. Turn it off for an instance that forwards traffic for other addresses, such as a router, a NAT instance or a shared virtual IP.
 - `state` (String) Whether the interface is in use. One of `AVAILABLE`, `ATTACHED`.
 - `subnet` (String) The full name of the subnet the interface has its addresses in, in the same project and zone.

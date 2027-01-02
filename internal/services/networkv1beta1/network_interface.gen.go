@@ -36,6 +36,9 @@ type networkInterfaceModel struct {
 	Tags               types.Map    `tfsdk:"tags"`
 	Attachment         types.String `tfsdk:"attachment"`
 	AttachmentState    types.String `tfsdk:"attachment_state"`
+	Consent            types.String `tfsdk:"consent"`
+	ManagedBy          types.String `tfsdk:"managed_by"`
+	ServicePorts       types.Set    `tfsdk:"service_ports"`
 }
 
 func networkInterfaceSchema() schema.Schema {
@@ -92,7 +95,7 @@ func networkInterfaceSchema() schema.Schema {
 				Computed:            true,
 			},
 			"instance": schema.StringAttribute{
-				MarkdownDescription: "The full name of the instance the interface is attached to, on the compute service; empty while it is `AVAILABLE`. An instance attaches interfaces when it is launched.",
+				MarkdownDescription: "The full name of the instance the interface is attached to, on the compute service; empty while it is `AVAILABLE`, and always when `managed_by` is set. An instance attaches interfaces when it is launched.",
 				Computed:            true,
 			},
 			"create_time": schema.StringAttribute{
@@ -110,12 +113,26 @@ func networkInterfaceSchema() schema.Schema {
 				Validators:          []validator.Map{framework.ElementCheck{}},
 			},
 			"attachment": schema.StringAttribute{
-				MarkdownDescription: "The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none.",
+				MarkdownDescription: "The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none, and always when `managed_by` is set.",
 				Computed:            true,
 			},
 			"attachment_state": schema.StringAttribute{
 				MarkdownDescription: "Where that attachment is; unset while there is none. One of `ATTACHMENT_CREATING`, `ATTACHMENT_ATTACHING`, `ATTACHMENT_ATTACHED`, `ATTACHMENT_DETACHING`, `ATTACHMENT_RELEASING`, `ATTACHMENT_RELEASE_ABANDONED`, `ATTACHMENT_FAILED`.",
 				Computed:            true,
+			},
+			"consent": schema.StringAttribute{
+				MarkdownDescription: "The full name of the consent to place the interface in the subnet. Only Origin Cloud's own services name one, for an interface they place in your network: a request of anyone else's that sets it is refused with `INVALID_ARGUMENT`. A consent makes one interface: a repeated create returns that interface, whatever its `request_id`, and is refused with `FAILED_PRECONDITION` once the interface is deleted. It is never returned. The API never returns it: the state keeps the configured value, and an imported network interface has none.",
+				Optional:            true,
+				Validators:          []validator.String{framework.FullNameReference()},
+			},
+			"managed_by": schema.StringAttribute{
+				MarkdownDescription: "The full name of the resource an Origin Cloud service placed the interface for, such as a managed database. Empty for every other interface. While it is set, `instance` and `attachment` stay empty: what the interface is attached to belongs to the service.",
+				Computed:            true,
+			},
+			"service_ports": schema.SetAttribute{
+				MarkdownDescription: "The TCP ports the service answers on, when `managed_by` is set. Nothing else gets in, whatever the security groups allow.",
+				Computed:            true,
+				ElementType:         types.Int64Type,
 			},
 		},
 	}
@@ -127,6 +144,7 @@ func networkInterfaceToProto(m *networkInterfaceModel) *v1beta1.NetworkInterface
 		Subnet:             m.Subnet.ValueString(),
 		SourceAddressCheck: framework.BoolPtr(m.SourceAddressCheck),
 		Tags:               framework.StringMapToProto(m.Tags),
+		Consent:            m.Consent.ValueString(),
 	}
 }
 
@@ -155,6 +173,8 @@ func networkInterfaceFromProto(p *v1beta1.NetworkInterface, m *networkInterfaceM
 	m.Tags = framework.Optional(m.Tags, framework.StringMap(p.GetTags()), len(p.GetTags()) == 0)
 	m.Attachment = types.StringValue(p.GetAttachment())
 	m.AttachmentState = types.StringValue(p.GetAttachmentState().String())
+	m.ManagedBy = types.StringValue(p.GetManagedBy())
+	m.ServicePorts = framework.SetOf(types.Int64Type, p.GetServicePorts(), func(v int32) types.Int64 { return types.Int64Value(int64(v)) })
 	return nil
 }
 
@@ -175,6 +195,9 @@ func networkInterfaceResource() framework.ResourceSpec[networkInterfaceModel, *v
 			}
 			if !plan.Tags.Equal(state.Tags) {
 				mask = append(mask, "tags")
+			}
+			if !plan.Consent.Equal(state.Consent) {
+				mask = append(mask, "consent")
 			}
 			return mask
 		},
@@ -221,6 +244,9 @@ type networkInterfaceItemModel struct {
 	Tags               types.Map    `tfsdk:"tags"`
 	Attachment         types.String `tfsdk:"attachment"`
 	AttachmentState    types.String `tfsdk:"attachment_state"`
+	Consent            types.String `tfsdk:"consent"`
+	ManagedBy          types.String `tfsdk:"managed_by"`
+	ServicePorts       types.Set    `tfsdk:"service_ports"`
 }
 
 func networkInterfaceItemFromProto(p *v1beta1.NetworkInterface, m *networkInterfaceItemModel) error {
@@ -242,6 +268,9 @@ func networkInterfaceItemFromProto(p *v1beta1.NetworkInterface, m *networkInterf
 	m.Tags = framework.StringMap(p.GetTags())
 	m.Attachment = types.StringValue(p.GetAttachment())
 	m.AttachmentState = types.StringValue(p.GetAttachmentState().String())
+	m.Consent = types.StringValue(p.GetConsent())
+	m.ManagedBy = types.StringValue(p.GetManagedBy())
+	m.ServicePorts = framework.SetOf(types.Int64Type, p.GetServicePorts(), func(v int32) types.Int64 { return types.Int64Value(int64(v)) })
 	return nil
 }
 
@@ -303,7 +332,7 @@ func networkInterfaceListSchema() schema1.Schema {
 							Computed:            true,
 						},
 						"instance": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the instance the interface is attached to, on the compute service; empty while it is `AVAILABLE`. An instance attaches interfaces when it is launched.",
+							MarkdownDescription: "The full name of the instance the interface is attached to, on the compute service; empty while it is `AVAILABLE`, and always when `managed_by` is set. An instance attaches interfaces when it is launched.",
 							Computed:            true,
 						},
 						"create_time": schema1.StringAttribute{
@@ -320,12 +349,25 @@ func networkInterfaceListSchema() schema1.Schema {
 							ElementType:         types.StringType,
 						},
 						"attachment": schema1.StringAttribute{
-							MarkdownDescription: "The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none.",
+							MarkdownDescription: "The full name of the network interface attachment that holds the interface, on the compute service; empty while there is none, and always when `managed_by` is set.",
 							Computed:            true,
 						},
 						"attachment_state": schema1.StringAttribute{
 							MarkdownDescription: "Where that attachment is; unset while there is none. One of `ATTACHMENT_CREATING`, `ATTACHMENT_ATTACHING`, `ATTACHMENT_ATTACHED`, `ATTACHMENT_DETACHING`, `ATTACHMENT_RELEASING`, `ATTACHMENT_RELEASE_ABANDONED`, `ATTACHMENT_FAILED`.",
 							Computed:            true,
+						},
+						"consent": schema1.StringAttribute{
+							MarkdownDescription: "The full name of the consent to place the interface in the subnet. Only Origin Cloud's own services name one, for an interface they place in your network: a request of anyone else's that sets it is refused with `INVALID_ARGUMENT`. A consent makes one interface: a repeated create returns that interface, whatever its `request_id`, and is refused with `FAILED_PRECONDITION` once the interface is deleted. It is never returned.",
+							Computed:            true,
+						},
+						"managed_by": schema1.StringAttribute{
+							MarkdownDescription: "The full name of the resource an Origin Cloud service placed the interface for, such as a managed database. Empty for every other interface. While it is set, `instance` and `attachment` stay empty: what the interface is attached to belongs to the service.",
+							Computed:            true,
+						},
+						"service_ports": schema1.SetAttribute{
+							MarkdownDescription: "The TCP ports the service answers on, when `managed_by` is set. Nothing else gets in, whatever the security groups allow.",
+							Computed:            true,
+							ElementType:         types.Int64Type,
 						},
 					},
 				},
